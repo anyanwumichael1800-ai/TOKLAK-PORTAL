@@ -14,6 +14,8 @@ Live status is on the **Integrations** page in the app and on the Super Admin Co
 | Firebase Cloud Messaging | Optional | **Configured, not verified**: HTTP v1 with a signed service-account token; tested with simulated responses | Push notifications | Turn on push in Preferences, send yourself a message |
 | Google Maps (Embed API) | Optional | **Configured, not verified**: directions embed through a route's stops | Transport → Routes → Map | Open a route map |
 | Daily | Optional | **Configured, not verified**: private rooms + meeting tokens; tested with simulated responses | School Connect video calls | Call a second account |
+| OpenAI voice (speech-to-text, text-to-speech) | Optional (same key as Omega) | **Configured, not verified**: tested with simulated responses | Omega 🎤 talk and spoken replies | Talk to Omega once |
+| ElevenLabs | Optional | **Configured, not verified**: Instant Voice Cloning + text-to-speech; tested with simulated responses | Omega "My own voice" (owner-only) | Make your own voice once |
 | Agora | Not used | Daily does the calls; keys not needed | — | — |
 | Sentry | Optional | **Configured, not verified**: server errors with personal data stripped | Monitoring | Check the first event after deploy |
 | PostHog | Optional | **Configured, not verified**: anonymous server-side page views | Analytics | See page views in PostHog |

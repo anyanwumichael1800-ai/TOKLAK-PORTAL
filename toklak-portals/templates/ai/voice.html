@@ -1,0 +1,51 @@
+{% extends "app_base.html" %}
+{% block page_title %}Omega's voice{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ai:home' %}">Omega</a></div><h1>🔊 Omega's voice</h1>
+<p class="muted small" style="margin:0">Tap 🎤 in the Omega box and talk in any language. Omega answers out loud, in the same language, with the voice you choose here.</p></div></div>
+
+<form method="post" class="card" style="max-width:760px">{% csrf_token %}
+  <h3 style="margin-top:0">Choose a voice</h3>
+  <div class="voice-grid">
+  {% if prof.own_voice_id %}
+    <label class="voice-opt"><input type="radio" name="voice" value="own" {% if prof.use_own %}checked{% endif %}>
+      <span><strong>✨ My own voice</strong><span class="small muted">Omega speaks to you in your voice</span></span>
+      <button type="button" class="btn btn-sm" data-preview="own" aria-label="Play a sample of my own voice">▶</button></label>
+  {% endif %}
+  {% for key, label in presets %}
+    <label class="voice-opt"><input type="radio" name="voice" value="{{ key }}" {% if not prof.use_own and prof.preset == key %}checked{% endif %}>
+      <span><strong>{{ key|capfirst }}</strong><span class="small muted">{{ label }}</span></span>
+      <button type="button" class="btn btn-sm" data-preview="{{ key }}" aria-label="Play a sample of {{ key }}">▶</button></label>
+  {% endfor %}
+  </div>
+  <p class="small muted">These voices speak every language Omega speaks; they sound most natural in English.</p>
+  <button class="btn btn-primary">Save voice</button>
+</form>
+
+{% if can_clone %}
+<div class="card" style="max-width:760px;margin-top:1rem" id="own-voice" data-url="{% url 'ai:own_voice_create' %}" data-csrf="{{ csrf_token }}" data-min="{{ min_seconds }}">
+  <h3 style="margin-top:0">✨ Make Omega sound like you</h3>
+  {% if not clone_ready %}
+    <div class="alert alert-info">This isn't switched on for TOKLAK PORTALS yet (the platform owner needs to add an ElevenLabs key).</div>
+  {% else %}
+  <p class="small">Omega can learn your voice and use it <strong>only when it talks to you</strong>. It is never used for messages, calls or anything other people hear, and you can delete it at any time.</p>
+  {% if prof.own_voice_id %}
+    <div class="alert alert-ok">You have a copied voice (made {{ prof.own_voice_created_at|date:"j M Y" }}). Record again to replace it.</div>
+  {% endif %}
+  <ol class="small">
+    <li>Find a quiet place. Tap <strong>Start recording</strong> and read <strong>both</strong> paragraphs below out loud, in your normal voice.</li>
+    <li>Tap <strong>Stop</strong>, tick the box and tap <strong>Make my voice</strong>.</li>
+  </ol>
+  <blockquote class="read-me"><strong>{{ consent }}</strong><br><br>{{ reading }}</blockquote>
+  <div class="toolbar"><button type="button" class="btn btn-gold" id="rec-start">🎤 Start recording</button><button type="button" class="btn" id="rec-stop" hidden>■ Stop</button><span class="small" id="rec-time" aria-live="polite"></span></div>
+  <label class="checks"><input type="checkbox" id="rec-consent"> This is my own voice, I am the person named above, and I agree to Omega using a copy of it only to talk to me.</label>
+  <div class="toolbar"><button type="button" class="btn btn-primary" id="rec-send" disabled>Make my voice</button><span class="small" id="rec-status" aria-live="polite"></span></div>
+  {% endif %}
+  {% if prof.own_voice_id %}
+  <form method="post" action="{% url 'ai:own_voice_delete' %}" onsubmit="return confirm('Delete your copied voice for good?')">{% csrf_token %}<button class="btn btn-sm">🗑 Delete my copied voice</button></form>
+  {% endif %}
+</div>
+{% endif %}
+<div id="voice-urls" data-preview="{% url 'ai:voice_preview' 'NAME' %}" data-csrf="{{ csrf_token }}" hidden></div>
+{% load static %}<script src="{% static 'js/omega-voice-settings.js' %}"></script>
+{% endblock %}

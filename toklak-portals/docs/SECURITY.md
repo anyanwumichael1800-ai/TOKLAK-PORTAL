@@ -80,6 +80,11 @@
 
 - Pictures are private: a person's picture is visible only to people who share a school with them; a student's photo only to staff who can see that student, the child's verified parents and the student; a school logo only to its members. Uploads are checked as real images, shrunk to 512 px and stripped of location data; old pictures are deleted when replaced. The general file route never serves them.
 
+## Omega's voice
+- Voice recordings go to OpenAI only to be written down; TOKLAK does not store them. Omega reads aloud only its own replies in the listener's own conversations (no arbitrary text-to-speech), rate-limited to 120 spoken replies an hour per person, and paused during CBT.
+- The microphone is allowed for TOKLAK's own pages only (`Permissions-Policy: microphone=(self)`); audio plays from `blob:` URLs only.
+- "My own voice" (voice copying): adults only (never students or anyone linked to a student record); recorded live in the browser while reading a consent statement that includes the person's own name, which is transcribed and checked before any copy is made (a random clip of someone else is refused); used only to read Omega's replies to that same person, never for messages, calls, notices or anything other people hear; one-tap delete removes it from ElevenLabs and TOKLAK; creation and deletion are audited.
+
 ## Credential rotation
 1. Create the new key at the provider.
 2. Update it in Render → Environment → Save (service restarts).

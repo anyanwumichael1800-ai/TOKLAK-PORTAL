@@ -68,6 +68,14 @@ def _phone_sent(channel, start):
     return Delivery.objects.filter(channel=channel, status=Delivery.SENT, created_at__gte=start).count()
 
 
+def _voice_minutes(kind, start):
+    from django.db.models import Sum
+
+    from apps.ai.models import VoiceUsage
+    secs = VoiceUsage.objects.filter(kind=kind, created_at__gte=start).aggregate(s=Sum("seconds"))["s"] or 0
+    return (Decimal(secs) / 60).quantize(Decimal("0.1"))
+
+
 def measure():
     start, _, _ = month_bounds()
     size = db_size_mb()
@@ -78,13 +86,16 @@ def measure():
         "ai_tokens_thousands": (Decimal(tokens_this_month()) / 1000).quantize(Decimal("0.1")),
         "sms_sent": Decimal(_phone_sent("sms", start)),
         "whatsapp_sent": Decimal(_phone_sent("whatsapp", start)),
+        "voice_heard_minutes": _voice_minutes("heard", start),
+        "voice_spoken_minutes": _voice_minutes("spoken", start),
         "failed_emails": EmailLog.objects.filter(sent=False, created_at__gte=start).count(),
         "schools": School.objects.filter(status=School.ACTIVE).count(),
     }
 
 
 # Metrics that accumulate through the month (projected); others are levels (not projected).
-CUMULATIVE = {"emails_sent", "ai_tokens_thousands", "sms_sent", "whatsapp_sent"}
+CUMULATIVE = {"emails_sent", "ai_tokens_thousands", "sms_sent", "whatsapp_sent", "voice_heard_minutes",
+              "voice_spoken_minutes"}
 
 
 def _money(x):

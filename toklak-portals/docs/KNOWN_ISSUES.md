@@ -50,3 +50,6 @@
 | K40 | Firebase push, Google Maps, Daily calls, Sentry, PostHog and Google Cloud Vision are **configured, not verified** live | Each is tested with simulated responses only | Add the keys (DEPLOY_ONCE.md 4d) and try each once |
 | K41 | iPhone push only works when TOKLAK is added to the Home Screen (iOS 16.4+) | iPhone users who use Safari tabs get no push | Explained on the preferences page |
 | K42 | Route maps use stop names, so vague stop names can map to the wrong place | Wrong pins | Use specific stop names; pick-on-map editor later |
+| K43 | Omega's voice and "My own voice" are **configured, not verified** live | Tested with simulated responses only | Talk to Omega once after deploy; make your own voice once if ElevenLabs is added |
+| K44 | OpenAI's preset voices are tuned for English; other languages are spoken with a slight English-style accent | Yorùbá, Igbo and Hausa may sound less natural | "My own voice" (ElevenLabs multilingual) sounds more natural; native-speaker review planned |
+| K45 | A copied voice can only be checked by what was said (the consent statement with the person's name), not by who said it | Someone reading the statement in another person's presence with that person's name could still try | Adults only, audited, owner-only use, one-tap delete; report misuse to the Head Admin |

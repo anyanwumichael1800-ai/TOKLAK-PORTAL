@@ -31,6 +31,8 @@ class CostItem(models.Model):
         ("ai_tokens_thousands", "AI tokens (thousands)"),
         ("sms_sent", "SMS sent"),
         ("whatsapp_sent", "WhatsApp messages sent"),
+        ("voice_heard_minutes", "Omega voice: minutes heard"),
+        ("voice_spoken_minutes", "Omega voice: minutes spoken"),
     ]
     CURRENCIES = [("USD", "US$"), ("NGN", "₦")]
 

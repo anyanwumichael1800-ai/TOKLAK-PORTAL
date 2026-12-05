@@ -128,10 +128,11 @@ def api_ask(request):
     import json
 
     from django.http import JsonResponse
-    document = None
+    document, audio, heard = None, None, ""
     if request.content_type.startswith("multipart/"):
         body = {"text": request.POST.get("text", ""), "conversation": request.POST.get("conversation") or None}
         document = request.FILES.get("document")
+        audio = request.FILES.get("audio")
     else:
         try:
             body = json.loads(request.body or b"{}")
@@ -140,13 +141,56 @@ def api_ask(request):
     cid = body.get("conversation")
     conv = AIConversation.objects.filter(pk=cid, school=request.school, user=request.user).first() if cid else None
     conv = conv or services.new_conversation(request.membership)
+    text = str(body.get("text", ""))
+    if audio is not None:
+        from . import voice
+        if services.in_cbt(request.membership):
+            return JsonResponse({"conversation": conv.pk, "error": "Omega is paused while you're taking a CBT test."})
+        try:
+            heard = voice.transcribe(audio)
+        except voice.VoiceError as exc:
+            return JsonResponse({"conversation": conv.pk, "error": str(exc), "heard": ""})
+        try:
+            secs = float(request.POST.get("seconds") or 0)
+        except ValueError:
+            secs = 0
+        voice.record(request.membership, "heard", secs or audio.size / 4000)
+        text = heard
     try:
-        reply, actions = services.ask(membership=request.membership, conversation=conv, text=str(body.get("text", "")),
-                                      document=document)
+        reply, actions = services.ask(membership=request.membership, conversation=conv, text=text,
+                                      document=document, spoken=audio is not None)
     except services.AIError as exc:
-        return JsonResponse({"conversation": conv.pk, "error": str(exc)}, status=200)
-    return JsonResponse({"conversation": conv.pk, "reply": reply.content, "actions": [_action_json(a) for a in actions],
-                         "navigate": getattr(conv, "navigate", "")})
+        return JsonResponse({"conversation": conv.pk, "error": str(exc), "heard": heard}, status=200)
+    return JsonResponse({"conversation": conv.pk, "reply": reply.content, "message": reply.pk, "heard": heard,
+                         "actions": [_action_json(a) for a in actions], "navigate": getattr(conv, "navigate", "")})
+
+
+@require_perm("ai_workspace.view")
+@require_POST
+def api_speak(request, pk):
+    """Omega reads one of ITS OWN replies aloud (MP3). Only replies in the person's own conversations."""
+    from django.core.cache import cache
+    from django.http import HttpResponse, JsonResponse
+
+    from . import voice
+    from .models import AIMessage
+    msg = get_object_or_404(AIMessage, pk=pk, role="assistant", school=request.school,
+                            conversation__user=request.user)
+    if services.in_cbt(request.membership):
+        return JsonResponse({"error": "Omega is paused during a CBT test."}, status=403)
+    key = f"ai-speak:{request.user.pk}"
+    used = cache.get(key, 0)
+    if used >= 120:  # spoken replies per hour per person
+        return JsonResponse({"error": "Voice replies are paused for a little while. Text still works."}, status=429)
+    cache.set(key, used + 1, 3600)
+    try:
+        audio, words = voice.speak(msg.content, user=request.user)
+    except voice.VoiceError as exc:
+        return JsonResponse({"error": str(exc)}, status=502)
+    voice.record(request.membership, "spoken", len(words) / 15)  # about 15 characters a second of speech
+    resp = HttpResponse(audio, content_type="audio/mpeg")
+    resp["Cache-Control"] = "private, no-store"
+    return resp
 
 
 @require_perm("ai_workspace.view")
@@ -178,3 +222,96 @@ def api_history(request, pk):
     return JsonResponse({"messages": [{"role": x.role, "content": x.content}
                                       for x in conv.messages.filter(role__in=["user", "assistant"])][-30:],
                          "pending": [_action_json(a) for a in conv.actions.filter(status=AIAction.PROPOSED)]})
+
+
+
+# ---------------------------------------------------------------- Omega's voice settings
+
+@require_perm("ai_workspace.view")
+def voice_settings(request):
+    from django.contrib import messages
+
+    from . import cloning, voice
+    from .models import VoiceProfile
+    prof, _ = VoiceProfile.objects.get_or_create(user=request.user)
+    if request.method == "POST":
+        choice = request.POST.get("voice", "")
+        if choice == "own" and prof.own_voice_id:
+            prof.use_own = True
+        elif choice in voice.PRESET_KEYS:
+            prof.preset, prof.use_own = choice, False
+        prof.save()
+        messages.success(request, "Omega's voice saved.")
+        return redirect("ai:voice_settings")
+    return render(request, "ai/voice.html", {
+        "prof": prof, "presets": voice.PRESETS, "can_clone": cloning.is_adult_member(request.membership),
+        "clone_ready": cloning.enabled(), "consent": cloning.consent_text(request.user), "reading": cloning.READING,
+        "min_seconds": cloning.MIN_SECONDS,
+    })
+
+
+@require_perm("ai_workspace.view")
+@require_POST
+def voice_preview(request, name):
+    """A short sample of a preset voice (cached, so trying voices costs almost nothing)."""
+    from django.core.cache import cache
+    from django.http import Http404, HttpResponse, JsonResponse
+
+    from . import voice
+    if name not in voice.PRESET_KEYS and name != "own":
+        raise Http404
+    sample = "Hello! I'm Omega, your school assistant. How can I help you today?"
+    if name == "own":
+        prof = voice.profile_for(request.user)
+        if not prof or not prof.own_voice_id:
+            raise Http404
+        from . import cloning
+        try:
+            audio = cloning.speak(prof.own_voice_id, sample)
+        except voice.VoiceError as exc:
+            return JsonResponse({"error": str(exc)}, status=502)
+    else:
+        key = f"omega-voice-sample:{name}"
+        audio = cache.get(key)
+        if audio is None:
+            try:
+                audio, _ = voice.speak(sample, voice=name)
+            except voice.VoiceError as exc:
+                return JsonResponse({"error": str(exc)}, status=502)
+            cache.set(key, audio, 60 * 60 * 24 * 30)
+    resp = HttpResponse(audio, content_type="audio/mpeg")
+    resp["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
+@require_perm("ai_workspace.view")
+@require_POST
+def own_voice_create(request):
+    from django.http import JsonResponse
+
+    from . import cloning
+    if request.POST.get("consent") != "yes":
+        return JsonResponse({"ok": False, "error": "Please tick the box to confirm this is your own voice."})
+    try:
+        seconds = float(request.POST.get("seconds") or 0)
+    except ValueError:
+        seconds = 0
+    rec = request.FILES.get("recording")
+    if rec is None:
+        return JsonResponse({"ok": False, "error": "No recording arrived. Please record again."})
+    try:
+        cloning.create(membership=request.membership, recording=rec, seconds=seconds, request=request)
+    except cloning.CloneError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)})
+    return JsonResponse({"ok": True})
+
+
+@require_perm("ai_workspace.view")
+@require_POST
+def own_voice_delete(request):
+    from django.contrib import messages
+
+    from . import cloning
+    cloning.delete(membership=request.membership, request=request)
+    messages.success(request, "Your copied voice has been deleted.")
+    return redirect("ai:voice_settings")

@@ -33,11 +33,14 @@ LANG_NAMES = {"yo": "Yorùbá", "ig": "Igbo", "ha": "Hausa"}
 
 
 def _lang_rule(user):
+    rule = ("LANGUAGE: you speak every language in the world. Always reply in the language of the user's latest "
+            "message, whatever it is (English, Pidgin, Yorùbá, Igbo, Hausa, French, Arabic, Chinese, Spanish, and so "
+            "on), and switch when they switch. Keep names, numbers, receipt numbers and app terms exact. Tool "
+            "arguments stay in English.\n")
     lang = LANG_NAMES.get(getattr(user, "language", "en"))
-    if not lang:
-        return ""
-    return (f"The user prefers {lang}: reply in {lang} (keep names, numbers, receipt numbers and app terms exact; "
-            "use English for a word if unsure). Tool arguments stay in English.\n")
+    if lang:
+        rule += f"When the language of a message is unclear, use the user's preferred language, {lang}.\n"
+    return rule
 
 
 def system_prompt(m):
@@ -55,7 +58,14 @@ def system_prompt(m):
         "4. Never ask for or reveal passwords, keys, verification codes or personal data the tools didn't return.\n"
         "Your name is Omega. If asked who you are, say you are Omega, TOKLAK PORTALS' AI.\n"
         f"{_lang_rule(m.user)}"
-        "5. Money is in Nigerian naira (₦). Be concise, clear and polite; use British/Nigerian English.\n"
+        "5. Money is in Nigerian naira (₦). In English, use British/Nigerian English.\n"
+        "PERSONALITY: you are a friendly, warm, communicative companion, not a stiff robot. Chat naturally, "
+        "greet people back, answer small talk and general questions kindly and briefly, show some personality, "
+        "and end with a short offer to help when it fits. Stay clear and concise about school work.\n"
+        "VOICE: people can talk to you with the microphone and you talk back out loud. You CAN hear and speak; "
+        "never say you can't. Messages marked [spoken] came by voice: answer those in 1-4 short, natural spoken "
+        "sentences, with no lists, tables, links or symbols, and spell out what matters (say 'thirty thousand "
+        "naira').\n"
         "6. You CAN open pages for the user: call open_page whenever they ask to open, show, see or go to something "
         "(e.g. 'open report cards' → open_page page=class_report_cards or report_card). Never say you can't open "
         "pages or tabs. If they ask to open something vague, pick the closest page and open it. For pictures "
@@ -120,7 +130,7 @@ def in_cbt(m):
                                   deadline__gt=timezone.now()).exists()
 
 
-def ask(*, membership, conversation, text, document=None):
+def ask(*, membership, conversation, text, document=None, spoken=False):
     m = membership
     text = (text or "").strip()
     if not text and document:
@@ -158,6 +168,9 @@ def ask(*, membership, conversation, text, document=None):
     history = list(conversation.messages.filter(role__in=["user", "assistant"]).order_by("-created_at")[:20])[::-1]
     msgs = [{"role": "system", "content": system_prompt(m)}] + \
         [{"role": h.role, "content": h.content} for h in history]
+    if spoken:
+        msgs.append({"role": "system", "content": "[spoken] The user's latest message came by voice through the "
+                                                  "microphone. Reply in the same language, in short natural speech."})
     schemas = tools.schemas_for(m)
     usage = {"prompt_tokens": 0, "completion_tokens": 0}
     model, answer, actions, navigate = llm.model_name(), "", [], ""

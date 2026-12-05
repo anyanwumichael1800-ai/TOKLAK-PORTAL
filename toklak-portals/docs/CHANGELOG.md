@@ -6,6 +6,8 @@
 - Push notifications via Firebase Cloud Messaging (`apps/notifications/push.py`, `DeviceToken`, `Preference.push`, `static/js/push.js`, push handlers in the service worker).
 - Google Maps route maps (`ops:route_map`), Daily video calls (`apps/connect/calls.py`, `CallRoom`), Google Cloud Vision / OpenAI document reading for Omega (`apps/ai/vision.py`, 📎 in the dock).
 - Pictures: `User.photo`, `Student.photo`, `School.logo` (private StoredFiles; `apps/core/photos.py`, `{% load photos %}` tags, `/app/photos/...` routes with their own access checks). Upload on My profile, School profile, Register/Edit student, the student page and HR's staff page. Shown in the top bar, menu, student list, staff list, members, parent portal and on PDF report cards.
+- Omega voice: mic in the Omega box (MediaRecorder + silence detection, hands-free loop), `api_ask` accepts `audio` (OpenAI transcription), `api_speak/<message>` (OpenAI TTS, owner's own replies only), friendly any-language persona; `VoiceUsage` + cost-meter metrics `voice_heard_minutes` / `voice_spoken_minutes`.
+- Omega voice settings (`/app/ai/voice/`): 13 preset voices with cached samples; "My own voice" via ElevenLabs Instant Voice Cloning (`apps/ai/cloning.py`, `VoiceProfile`), adults only, spoken-consent check, owner-only use, delete. New env: `ELEVENLABS_API_KEY`, `ELEVENLABS_MODEL`, `OPENAI_TTS_VOICE`, `OPENAI_TTS_MODEL`, `OPENAI_TRANSCRIBE_MODEL`.
 - Sentry (scrubbed) and PostHog (server-side, anonymous) — `apps/core/analytics.py`.
 - New env: `FCM_WEB_API_KEY`, `FCM_SENDER_ID`, `FCM_APP_ID`, `FCM_VAPID_KEY`, `GOOGLE_CLOUD_VISION_API_KEY`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`. Removed: `GOOGLE_CLOUD_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS`. Agora is not used.
 

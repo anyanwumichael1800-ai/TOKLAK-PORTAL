@@ -51,5 +51,7 @@ class LanguageTests(TestCase):
         self.mum.refresh_from_db()
         self.assertEqual(self.mum.language, "ha")
         m = Membership.objects.get(user=self.mum)
-        self.assertIn("reply in Hausa", system_prompt(m))
-        self.assertNotIn("reply in", system_prompt(Membership.objects.get(user=self.head)))
+        self.assertIn("preferred language, Hausa", system_prompt(m))
+        head_prompt = system_prompt(Membership.objects.get(user=self.head))
+        self.assertNotIn("preferred language", head_prompt)
+        self.assertIn("reply in the language of the user's latest message", head_prompt)  # any language, for everyone

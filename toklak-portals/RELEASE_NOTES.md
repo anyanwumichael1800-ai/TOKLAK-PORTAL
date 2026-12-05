@@ -79,6 +79,7 @@ One combined release of everything built so far. Deploy with `DEPLOY_ONCE.md`.
 - **Push notifications** on phones and computers (Firebase), chosen per type in Notifications → Preferences.
 - **Bus route maps** (Google Maps), **video calls** in one-to-one School Connect chats (Daily), and **Omega reads photos of documents** (📎).
 - **Pictures everywhere:** everyone can add a profile picture; the school can upload its logo (shown in the menu and printed on report cards); each student can have a photo (when registering, editing, or from the student's page), printed on their report card; HR can add staff pictures.
+- **Talk to Omega:** tap 🎤 and speak in any language; Omega answers out loud in the same language and keeps listening for a natural back-and-forth. Pick from 13 voices, or (adults only) let Omega talk to you in **your own voice**.
 - **Sentry** error alerts and **PostHog** usage analytics, both without personal data.
 Set the keys up with `DEPLOY_ONCE.md` step 4d.
 

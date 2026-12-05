@@ -231,6 +231,8 @@ Statuses: NOT STARTED · PLANNED · IN PROGRESS · IMPLEMENTED · TESTED · VERI
 | Video calls in School Connect (Daily) | TESTED (mocked) | CallTests |
 | Omega reads photos of documents (Vision / OpenAI fallback) | TESTED (mocked) | VisionTests |
 | Profile pictures, school logo, student photos (also on report cards); HR staff pictures | VERIFIED | test_photos.py + browser |
+| Omega voice: 🎤 talk in any language, Omega answers out loud in the same language, hands-free back-and-forth | TESTED (mocked) | TalkTests |
+| Omega voice picker (13 voices with samples) and owner-only "My own voice" with spoken consent check | TESTED (mocked) | TalkTests, OwnVoiceTests |
 | Sentry error monitoring, PostHog analytics (anonymous) | TESTED (mocked) | SentryTests, AnalyticsTests |
 
 ## Later phases

@@ -112,6 +112,14 @@ Names, emails, cookies and form data are removed before anything is sent.
 posthog.com → sign up (choose **US** or **EU** cloud) → **Project settings → Project API key** (starts with `phc_`) → `POSTHOG_API_KEY`. Set `POSTHOG_HOST` to `https://us.i.posthog.com` or `https://eu.i.posthog.com` to match.
 TOKLAK sends page views from the server with hashed IDs and numbers removed from links; no names, emails or children's data, and no tracking script in the browser.
 
+**7) Omega's voice (talk to Omega, it talks back), no new key needed**
+Talking and listening use your existing `OPENAI_API_KEY`. Optional: set `OPENAI_TTS_VOICE` (default `marin`) for people who haven't picked a voice. Everyone can choose their own voice in Omega → 🎙.
+Test: open Omega → tap 🎤 → allow the microphone → say "Hello Omega, how are you?" → it answers out loud.
+
+**8) ElevenLabs ("My own voice"), 1 key, optional**
+elevenlabs.io → sign up → choose a paid plan that includes **Instant Voice Cloning** (Starter or above) → profile icon → **API keys** → create a key → put it in `ELEVENLABS_API_KEY`.
+Then adults (not students) can open Omega → 🎙 → **Make Omega sound like you**, read the consent text aloud, and Omega will talk to them in their own voice. Only they ever hear it; they can delete it any time. Leave the key empty to keep this switched off.
+
 ## 5. Your owner account
 Render → service → **Shell**:
 ```bash

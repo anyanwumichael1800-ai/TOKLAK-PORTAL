@@ -53,6 +53,8 @@ PROVIDERS = (
              used_by=("Transport → Routes → Map",), phase="H"),
     Provider("daily", "Daily", "Private video calls in School Connect", OPTIONAL, ("DAILY_API_KEY",),
              used_by=("School Connect video calls",), phase="D"),
+    Provider("elevenlabs", "ElevenLabs", "Lets adults give Omega a copy of their own voice (owner-only)", OPTIONAL,
+             ("ELEVENLABS_API_KEY",), used_by=("Omega: My own voice",), phase="G"),
     Provider("agora", "Agora", "Not needed: TOKLAK uses Daily for calls", OPTIONAL,
              ("AGORA_APP_ID", "AGORA_APP_CERTIFICATE"), used_by=(), phase="D"),
     Provider("sentry", "Sentry", "Error monitoring (no personal data sent)", OPTIONAL, ("SENTRY_DSN",), used_by=("Monitoring",), phase="J"),

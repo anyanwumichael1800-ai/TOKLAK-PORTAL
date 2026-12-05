@@ -62,38 +62,184 @@
     var text = $("ai-text").value.trim();
     var file = $("ai-file") && $("ai-file").files[0];
     if ((!text && !file) || state.busy) return;
+    V.talk = false;  // typing ends a spoken conversation
     $("ai-text").value = "";
     log("user", (file ? "📎 " + file.name + (text ? "\n" : "") : "") + text);
-    state.busy = true; save();
-    var thinking = document.createElement("div");
-    thinking.className = "ai-msg ai-assistant ai-thinking"; thinking.textContent = "Working…";
-    $("ai-log").appendChild(thinking);
     var request;
     if (file) {
       var fd = new FormData();
       fd.append("text", text); fd.append("document", file);
       if (state.conv) fd.append("conversation", state.conv);
       $("ai-file").value = ""; $("ai-form").classList.remove("has-file");
-      request = fetch(dock.dataset.ask, { method: "POST", credentials: "same-origin",
-        headers: { "X-CSRFToken": dock.dataset.csrf }, body: fd }).then(function (r) { return r.json(); });
+      request = postForm(fd);
     } else {
       request = post(dock.dataset.ask, { text: text, conversation: state.conv });
     }
+    ask(request, false, null);
+  };
+  $("ai-text").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("ai-form").requestSubmit ? $("ai-form").requestSubmit() : $("ai-form").onsubmit(e); }
+  });
+  function postForm(fd) {
+    return fetch(dock.dataset.ask, { method: "POST", credentials: "same-origin",
+      headers: { "X-CSRFToken": dock.dataset.csrf }, body: fd }).then(function (r) { return r.json(); });
+  }
+
+  function ask(request, spoken, placeholder) {
+    state.busy = true; save();
+    var thinking = document.createElement("div");
+    thinking.className = "ai-msg ai-assistant ai-thinking"; thinking.textContent = spoken ? "Listening to you…" : "Working…";
+    $("ai-log").appendChild(thinking);
     request.then(function (res) {
       thinking.remove();
       state.busy = false;
+      if (placeholder) { placeholder.remove(); if (res.heard) log("user", "🎤 " + res.heard); }
       if (res.conversation) state.conv = res.conversation;
-      if (res.error) { log("assistant", "⚠ " + res.error); return; }
+      if (res.error) { log("assistant", "⚠ " + res.error); V.talk = false; save(); return; }
       log("assistant", res.reply || "");
       state.queue = (res.actions || []).map(function (a) { return { id: a.id, summary: a.summary, steps: a.steps || [], i: 0 }; });
       save();
-      if (res.navigate && res.navigate.charAt(0) === "/" && res.navigate.charAt(1) !== "/") {
-        sayText("Opening…");
-        setTimeout(function () { location.href = res.navigate; }, slow ? 600 : 50);
-        return;
+      var nav = res.navigate && res.navigate.charAt(0) === "/" && res.navigate.charAt(1) !== "/";
+      function after() {
+        if (nav) { location.href = res.navigate; return; }
+        next();
+        // Keep the conversation going: listen again after Omega has spoken.
+        if (spoken && V.talk && !(state.queue && state.queue.length)) listen();
       }
-      next();
-    }).catch(function () { thinking.remove(); state.busy = false; save(); log("assistant", "⚠ Couldn't reach the server."); });
+      if (nav) sayText("Opening…");
+      if (spoken && V.on) { speak(res.message, res.reply).then(after); }
+      else if (nav) { setTimeout(after, slow ? 600 : 50); }
+      else after();
+    }).catch(function () {
+      thinking.remove(); if (placeholder) placeholder.remove();
+      state.busy = false; V.talk = false; save(); log("assistant", "⚠ Couldn't reach the server.");
+    });
+  }
+
+  // ---------------------------------------------------------------- voice: talk to Omega, Omega talks back
+  var VOICE_KEY = "toklak-omega-voice-on";
+  var SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  var V = { on: true, listening: false, talk: false, rec: null, ctx: null, timer: null, doneSpeak: null };
+  try { V.on = localStorage.getItem(VOICE_KEY) !== "off"; } catch (e) { /* storage may be blocked */ }
+  var player = new Audio();
+  var mic = $("ai-mic");
+  function vstatus(t) { $("ai-voice-status").textContent = t || ""; }
+  function showMute() { $("ai-mute").textContent = V.on ? "🔊" : "🔇"; $("ai-mute").setAttribute("aria-pressed", V.on ? "false" : "true"); }
+  showMute();
+  $("ai-mute").onclick = function () {
+    V.on = !V.on; showMute();
+    try { localStorage.setItem(VOICE_KEY, V.on ? "on" : "off"); } catch (e) { /* ignore */ }
+    if (!V.on) stopSpeaking();
+  };
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) mic.hidden = true;
+
+  function stopSpeaking() {
+    try { player.pause(); } catch (e) { /* ignore */ }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    mic.classList.remove("speaking"); vstatus("");
+    if (V.doneSpeak) { var d = V.doneSpeak; V.doneSpeak = null; d(); }
+  }
+  function browserSay(text) {
+    if (!window.speechSynthesis || !text) return Promise.resolve();
+    return new Promise(function (done) {
+      V.doneSpeak = done;
+      var u = new SpeechSynthesisUtterance(String(text).replace(/[*_#`>|]/g, ""));
+      u.onend = u.onerror = function () { V.doneSpeak = null; done(); };
+      window.speechSynthesis.speak(u);
+    });
+  }
+  function speak(msgId, text) {
+    if (!V.on || !msgId) return Promise.resolve();
+    mic.classList.add("speaking"); vstatus("🔊 Omega is speaking… tap 🎤 to interrupt");
+    return fetch(dock.dataset.speak.replace(/0\/$/, msgId + "/"), {
+      method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": dock.dataset.csrf }
+    }).then(function (r) {
+      if (!r.ok) throw new Error("no audio");
+      return r.blob();
+    }).then(function (blob) {
+      return new Promise(function (done) {
+        V.doneSpeak = done;
+        player.onended = player.onerror = function () { V.doneSpeak = null; done(); };
+        player.src = URL.createObjectURL(blob);
+        var p = player.play();
+        if (p && p.catch) p.catch(function () { V.doneSpeak = null; done(); });
+      });
+    }).catch(function () { return browserSay(text); }).then(function () { mic.classList.remove("speaking"); vstatus(""); });
+  }
+
+  function listen() {
+    if (state.busy || V.listening) return;
+    stopSpeaking();
+    try { player.src = SILENT; var p = player.play(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* unlocks audio on phones */ }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .then(function (stream) {
+        var type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].filter(function (t) {
+          return MediaRecorder.isTypeSupported(t); })[0];
+        var rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [];
+        V.rec = rec; V.listening = true; V.heard = false; V.cancel = false; V.began = Date.now();
+        mic.classList.add("listening"); vstatus("● Listening… speak now");
+        rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.onstop = function () {
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          clearInterval(V.timer);
+          if (V.src) { try { V.src.disconnect(); } catch (e) { /* ignore */ } V.src = null; }
+          V.listening = false; mic.classList.remove("listening");
+          if (V.cancel || !V.heard) {
+            vstatus(V.cancel ? "" : (V.talk ? "Conversation paused. Tap 🎤 to talk again." : "I didn't hear anything. Tap 🎤 to talk."));
+            V.talk = false; return;
+          }
+          vstatus("");
+          sendVoice(new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] }), (Date.now() - V.began) / 1000);
+        };
+        rec.start(250);
+        try {  // stop by itself when you pause
+          var ctx = audioCtx();
+          if (!ctx) throw new Error("no audio context");
+          if (ctx.state === "suspended" && ctx.resume) ctx.resume();
+          var an = ctx.createAnalyser(); an.fftSize = 1024;
+          V.src = ctx.createMediaStreamSource(stream);
+          V.src.connect(an);
+          var buf = new Uint8Array(an.fftSize), last = Date.now();
+          V.timer = setInterval(function () {
+            an.getByteTimeDomainData(buf);
+            var sum = 0;
+            for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
+            var now = Date.now();
+            if (Math.sqrt(sum / buf.length) > 0.03) { V.heard = true; last = now; vstatus("● Listening… (I'll answer when you pause)"); }
+            if ((V.heard && now - last > 1500) || (!V.heard && now - V.began > 8000) || now - V.began > 90000) stopListening();
+          }, 100);
+        } catch (e) { V.heard = true; vstatus("● Listening… tap 🎤 when you finish"); }
+      }).catch(function () { vstatus("Please allow the microphone to talk to Omega."); V.talk = false; });
+  }
+  // One audio context for the whole visit, created by a tap (browsers keep it paused otherwise).
+  function audioCtx() {
+    if (!V.ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { V.ctx = new AC(); } catch (e) { return null; }
+    }
+    return V.ctx;
+  }
+  function stopListening(cancel) { V.cancel = !!cancel; if (V.rec && V.rec.state !== "inactive") V.rec.stop(); }
+  function sendVoice(blob, secs) {
+    var fd = new FormData();
+    fd.append("audio", blob, "voice." + (blob.type.indexOf("mp4") >= 0 ? "m4a" : blob.type.indexOf("ogg") >= 0 ? "ogg" : "webm"));
+    fd.append("seconds", String(Math.round(secs)));
+    if (state.conv) fd.append("conversation", state.conv);
+    var ph = document.createElement("div");
+    ph.className = "ai-msg ai-user"; ph.textContent = "🎤 …";
+    $("ai-log").appendChild(ph); $("ai-log").scrollTop = $("ai-log").scrollHeight;
+    ask(postForm(fd), true, ph);
+  }
+  mic.onclick = function () {
+    var ctx = audioCtx();
+    if (ctx && ctx.state === "suspended" && ctx.resume) ctx.resume();
+    if (V.listening) {                                      // done talking: send it now
+      if (Date.now() - V.began > 800) V.heard = true;
+      stopListening(); return;
+    }
+    if (mic.classList.contains("speaking")) stopSpeaking();  // interrupt Omega
+    V.talk = true; listen();
   };
 
   // ---------------------------------------------------------------- the walk-through

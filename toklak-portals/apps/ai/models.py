@@ -68,3 +68,25 @@ class ImportJob(TenantScopedModel):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class VoiceUsage(models.Model):
+    """Seconds of speech Omega heard (transcription) or spoke (text-to-speech), for the cost meter."""
+    HEARD, SPOKEN = "heard", "spoken"
+    school = models.ForeignKey("tenants.School", on_delete=models.CASCADE, related_name="+")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    kind = models.CharField(max_length=6, choices=[(HEARD, "Heard"), (SPOKEN, "Spoken")])
+    seconds = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+class VoiceProfile(models.Model):
+    """A person's Omega voice: a preset voice, or (adults only, with consent) a copy of their OWN voice
+    that is used only when Omega speaks to them."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="omega_voice")
+    preset = models.CharField(max_length=20, default="marin")
+    own_voice_id = models.CharField(max_length=80, blank=True)   # ElevenLabs voice id
+    own_voice_created_at = models.DateTimeField(null=True, blank=True)
+    consent_text = models.TextField(blank=True)                   # what they said aloud when creating it
+    use_own = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)

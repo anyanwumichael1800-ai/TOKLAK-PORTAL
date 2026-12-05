@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ module.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="breadcrumbs">{{ module.group }}</div>
+    <h1>{{ module.name }} <span class="badge badge-warn">Not yet built</span></h1>
+  </div>
+</div>
+<div class="card">
+  <p>This module is scheduled for <strong>Phase {{ module.phase }} — {{ phase_name }}</strong>. Nothing on this page performs real operations yet, so it intentionally has no buttons.</p>
+  <h3>Planned features</h3>
+  <ul class="feature-list">{% for f in module.features %}<li>{{ f }}</li>{% endfor %}</ul>
+</div>
+{% endblock %}

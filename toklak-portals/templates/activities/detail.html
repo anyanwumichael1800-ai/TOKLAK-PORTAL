@@ -1,0 +1,40 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ a.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'activities:home' %}">Activities</a></div>
+<h1>{{ a.title }}</h1><p class="muted small" style="margin:0">{{ a.school_class.name }} · {{ a.activity_date|date:"l j F Y" }}{% if staff_view %} · by {{ a.author.full_name|default:"—" }} · <span class="badge status-act-{{ a.status }}">{{ a.get_status_display }}</span>{% endif %}</p></div></div>
+{% if staff_view and a.review_note and a.status != "published" %}<div class="alert alert-{% if a.status == 'rejected' %}error{% else %}warning{% endif %}">Reviewer's note: {{ a.review_note }}</div>{% endif %}
+
+<div class="grid side-layout">
+  <div class="card">
+    {% if a.description %}<p style="white-space:pre-wrap">{{ a.description }}</p>{% endif %}
+    <div class="gallery">{% for m in media %}<figure>
+      {% if m.file.kind == "image" %}<a href="{% url 'file' m.file.pk %}" target="_blank" rel="noopener"><img src="{% url 'file' m.file.pk %}" alt="{{ m.caption|default:'Activity photo' }}" loading="lazy"></a>
+      {% else %}<video src="{% url 'file' m.file.pk %}" controls preload="metadata"></video>{% endif %}
+      {% if m.caption %}<figcaption>{{ m.caption }}</figcaption>{% endif %}
+      {% if can_edit %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="media" value="{{ m.pk }}"><button class="btn btn-sm btn-danger" name="action" value="remove_media">Remove</button></form>{% endif %}
+    </figure>{% empty %}<p class="muted small">No photos or videos yet.</p>{% endfor %}</div>
+  </div>
+  <div>
+    {% if can_edit %}
+    <form method="post" enctype="multipart/form-data" class="card" novalidate>{% csrf_token %}<h2>Edit draft</h2>
+      <div class="field"><label>Title</label><input type="text" name="title" value="{{ a.title }}" maxlength="160"></div>
+      <div class="field"><label>Date</label><input type="date" name="activity_date" value="{{ a.activity_date|date:'Y-m-d' }}"></div>
+      <div class="field"><label>Description</label><textarea name="description" rows="4">{{ a.description }}</textarea></div>
+      <div class="field"><label>Add photos or videos</label><input type="file" name="files" multiple accept="image/*,video/mp4" capture="environment"><input type="text" name="caption" placeholder="Caption (optional)" maxlength="200" style="margin-top:.4rem"></div>
+      <div class="toolbar"><button class="btn" name="action" value="save">Save</button><button class="btn btn-primary" name="action" value="submit" onclick="return confirm('Submit for review? You can't edit while it's being reviewed.')">Submit for review</button></div>
+    </form>{% endif %}
+    {% if is_reviewer and a.status == "submitted" %}
+    <form method="post" class="card">{% csrf_token %}<h2>Review</h2>
+      <p class="small muted">Check every photo before approving: no child should appear whose family hasn't consented (<a href="{% url 'safeguard:approvals' %}">see who hasn't</a>), and nothing private should be visible.</p>
+      <input type="text" name="note" placeholder="Note to the teacher (required to reject or request changes)" maxlength="300" style="margin-bottom:.5rem">
+      <div class="toolbar"><button class="btn btn-primary" name="action" value="approve">Approve</button><button class="btn" name="action" value="changes">Request changes</button><button class="btn btn-danger" name="action" value="reject">Reject</button></div>
+    </form>{% endif %}
+    {% if is_reviewer and a.status == "approved" %}
+    <form method="post" class="card">{% csrf_token %}<h2>Publish</h2><p class="small muted">Families of {{ a.school_class.name }} will see this and be notified.</p><button class="btn btn-primary" name="action" value="publish">Publish to families</button></form>{% endif %}
+    {% if is_reviewer and a.status == "published" %}
+    <form method="post" class="card">{% csrf_token %}<h2>Take down</h2><input type="text" name="note" placeholder="Reason" maxlength="300" required style="margin-bottom:.5rem"><button class="btn btn-danger" name="action" value="unpublish">Unpublish</button></form>{% endif %}
+    {% if staff_view %}<div class="card"><h2>History</h2><ul class="activity">{% for e in events %}<li><strong>{{ e.action|capfirst }}</strong> · {{ e.by.full_name|default:"—" }}<br><span class="small muted">{{ e.created_at|date:"j M, H:i" }}</span>{% if e.note %}<br><span class="small">{{ e.note }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

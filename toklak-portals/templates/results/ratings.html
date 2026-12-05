@@ -1,0 +1,13 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ cls.name }} ratings{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'results:class_reports' cls.pk %}?term={{ term.pk }}">{{ cls.name }}</a></div>
+<h1>Character ratings · {{ cls.name }}</h1><p class="muted small" style="margin:0">{{ term }} · 5 Excellent · 4 Very good · 3 Good · 2 Fair · 1 Poor</p></div></div>
+{% if not items %}<div class="card empty">No rating items yet. {% if "results.manage" in request.membership.permission_codes %}<a href="{% url 'results:setup' %}">Add them in Grading & components</a>.{% else %}Ask an administrator to add them.{% endif %}</div>
+{% else %}
+<form method="post" class="card table-wrap">{% csrf_token %}
+<table class="table score-grid"><thead><tr><th>Student</th>{% for it in items %}<th title="{{ it.get_category_display }}">{{ it.name }}</th>{% endfor %}</tr></thead>
+<tbody>{% for r in rows %}<tr><td>{{ r.s.full_name }}</td>{% for it, v in r.cells %}<td><select name="r_{{ r.s.pk }}_{{ it.pk }}" aria-label="{{ r.s.full_name }} {{ it.name }}" style="width:auto;padding:.25rem"><option value="">–</option>{% for n, l in scale %}<option value="{{ n }}" {% if v == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></td>{% endfor %}</tr>{% empty %}<tr><td class="empty">No students.</td></tr>{% endfor %}</tbody></table>
+<div style="margin-top:1rem"><button class="btn btn-primary">Save ratings</button></div></form>
+{% endif %}
+{% endblock %}

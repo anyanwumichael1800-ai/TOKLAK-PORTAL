@@ -1,0 +1,13 @@
+{% extends "auth_base.html" %}
+{% block title %}Join {{ school.name }} as Admin{% endblock %}
+{% block card %}
+<h1>Join {{ school.name }}</h1>
+<p class="muted small">You were invited to join as <strong>Admin</strong>.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if account_form %}{% with form=account_form %}{% include "partials/form.html" %}{% endwith %}
+  <p class="small muted">Already have an account? <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Sign in first</a>.</p>
+  {% else %}<p class="small">Signed in as {{ request.user.email }}.</p>{% endif %}
+  <button class="btn btn-primary btn-block">Join as Admin</button>
+</form>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% block page_title %}{% endblock %} · {{ request.school.name }} · TOKLAK{% endblock %}
+{% block body_attrs %}style="--brand: {{ request.school.primary_color }}"{% endblock %}
+{% block body %}
+<div class="shell" x-data="{open:false}" :class="open && 'nav-open'">
+  <aside class="sidebar" aria-label="Main navigation">
+    <div class="brand">
+      <div class="logo">{{ request.school.name|slice:":1"|upper }}</div>
+      <div>
+        <div class="school">{{ request.school.name }}</div>
+        <div class="role">{{ request.membership.role.name }}{% if request.membership.is_head %} · owner{% endif %}</div>
+      </div>
+    </div>
+    {% for group in nav_groups %}
+    <details class="nav-group" open>
+      <summary>{{ group.name }}</summary>
+      <ul>
+        {% for item in group.items %}
+        <li><a href="{{ item.url }}" class="{% if item.active %}active{% endif %}">
+          <span class="ico" aria-hidden="true">{{ item.module.icon }}</span>{{ item.module.name }}
+          {% if item.locked %}<span class="soon" title="Not in your school's plan">Upgrade</span>{% elif not item.ready %}<span class="soon">Phase {{ item.module.phase }}</span>{% endif %}
+        </a></li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endfor %}
+    {% if request.user.is_platform_admin %}
+    <details class="nav-group" open>
+      <summary>Platform Administration</summary>
+      <ul><li><a href="{% url 'platform_admin:overview' %}"><span class="ico">◆</span>Super Admin Console</a></li></ul>
+    </details>
+    {% endif %}
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-sm menu-btn" @click="open=!open" aria-label="Toggle menu">☰</button>
+      <div class="spacer"></div>
+      {% if other_memberships %}
+      <form method="post" action="{% url 'accounts:switch_school' %}" class="inline-form">
+        {% csrf_token %}
+        <select name="school_id" onchange="this.form.submit()" aria-label="Switch school">
+          <option selected disabled>{% translate "Switch school…" %}</option>
+          {% for m in other_memberships %}<option value="{{ m.school_id }}">{{ m.school.name }} ({{ m.role.name }})</option>{% endfor %}
+        </select>
+      </form>
+      {% endif %}
+      <button type="button" class="btn btn-sm" id="install-app" hidden>⤓ {% translate "Install app" %}</button>
+      <a class="btn btn-sm" href="{% url 'notifications:inbox' %}" aria-label="Notifications" title="Notifications">🔔{% if unread_notifications %} <span class="badge badge-bad" style="margin-left:.2rem">{{ unread_notifications }}</span>{% endif %}</a>
+      <span class="small muted">{{ request.user.full_name }}</span>
+      <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm">{% translate "Log out" %}</button></form>
+    </header>
+    <main class="content">
+      {% include "partials/messages.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% if ai_dock %}{% include "ai/_dock.html" %}{% endif %}
+{% endblock %}

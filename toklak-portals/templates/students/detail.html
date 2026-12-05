@@ -1,0 +1,135 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ s.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="person">
+    <div class="avatar">{{ s.first_name|slice:":1" }}{{ s.last_name|slice:":1" }}</div>
+    <div>
+      <div class="breadcrumbs"><a href="{% url 'students:list' %}">Students</a></div>
+      <h1>{{ s.full_name }}</h1>
+      <p class="muted small" style="margin:0"><span class="mono">{{ s.admission_number }}</span> · {{ s.current_class|default:"No class yet" }} ·
+        {% if s.status == "active" %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge">{{ s.get_status_display }}</span>{% endif %}</p>
+    </div>
+  </div>
+  {% if can_manage %}
+  <div class="toolbar" style="margin:0">
+    <a class="btn" href="{% url 'students:edit' s.pk %}">Edit</a>
+    <form method="post" action="{% url 'students:status' s.pk %}" class="inline-form" onsubmit="return confirm('Change this student\'s status?')">{% csrf_token %}
+      {{ status_form.status }}<button class="btn btn-sm">Set status</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<div class="grid grid-2" style="align-items:start">
+  <div>
+    <div class="card">
+      <h2>Profile</h2>
+      <table class="kv"><tbody>
+        <tr><td>Gender</td><td>{{ s.get_gender_display }}</td></tr>
+        <tr><td>Date of birth</td><td>{{ s.date_of_birth|date:"j M Y"|default:"—" }}</td></tr>
+        <tr><td>Admitted</td><td>{{ s.admission_date|date:"j M Y"|default:"—" }}</td></tr>
+        <tr><td>State of origin</td><td>{{ s.state_of_origin|default:"—" }}</td></tr>
+        <tr><td>Previous school</td><td>{{ s.previous_school|default:"—" }}</td></tr>
+        {% if can_manage or can_family %}<tr><td>Address</td><td>{{ s.address|default:"—" }}</td></tr>{% endif %}
+        {% if s.application %}<tr><td>Admission</td><td><a href="{% url 'students:application' s.application.pk %}">Application record</a></td></tr>{% endif %}
+      </tbody></table>
+    </div>
+
+    <div class="card">
+      <h2>Class</h2>
+      {% if not year %}<div class="locked">No current academic year is set.</div>
+      {% elif enrollment %}<p><a href="{% url 'academics:class' enrollment.school_class_id %}"><strong>{{ enrollment.school_class.name }}</strong></a> <span class="muted small">· {{ year.name }} · since {{ enrollment.started_on|date:"j M Y" }}</span></p>
+      {% else %}<p class="muted small">Not enrolled in a class for {{ year.name }}.{% if s.current_class %} (Record says “{{ s.current_class }}”.){% endif %}</p>{% endif %}
+      {% if class_choices %}
+      <details><summary class="btn btn-sm">{% if enrollment %}Change class{% else %}Enrol in a class{% endif %}</summary>
+        <form method="post" action="{% url 'students:change_class' s.pk %}" style="margin-top:.75rem">{% csrf_token %}
+          <div class="field"><label for="cc">Class</label><select id="cc" name="school_class">{% for c in class_choices %}<option value="{{ c.pk }}" {% if enrollment and c.pk == enrollment.school_class_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+          {% if enrollment %}<div class="field"><label for="cr">Reason</label><input id="cr" type="text" name="reason" maxlength="120" placeholder="e.g. Moved to science arm"></div>{% endif %}
+          <button class="btn btn-primary btn-sm">Save</button>
+        </form></details>
+      {% endif %}
+      {% if enrollment_history|length > 1 %}<h3 style="margin-top:1rem">Class history</h3><ul class="small">{% for e in enrollment_history %}<li>{{ e.school_class.name }} · {{ e.academic_year.name }} · {{ e.started_on|date:"j M Y" }}{% if e.ended_on %} – {{ e.ended_on|date:"j M Y" }}{% if e.end_reason %} ({{ e.end_reason }}){% endif %}{% else %} – now{% endif %}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    {% if attendance %}
+    <div class="card">
+      <h2>Attendance{% if term %} <span class="muted small">· {{ term.name }}</span>{% endif %}</h2>
+      {% with summary=attendance recent=recent_marks %}{% include "attendance/_summary.html" %}{% include "attendance/_recent.html" %}{% endwith %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Results & fees</h2>
+      {% if term and "results.view_all" in request.membership.permission_codes or term and enrollment and enrollment.school_class.class_teacher_id == request.user.pk %}<p><a class="btn btn-sm" href="{% url 'results:report_card' s.pk %}?term={{ term.pk }}">{{ term.name }} report card</a></p>{% endif %}
+      <div class="locked">Fees arrive with Finance (Phase F).</div>
+    </div>
+
+    {% if can_manage %}
+    <div class="card">
+      <h2>Student portal login</h2>
+      {% if s.user %}<p>Linked to <strong>{{ s.user.email }}</strong>.</p>
+      {% elif pending_invite %}<p class="small">Invitation pending for {{ pending_invite.email }} (expires {{ pending_invite.expires_at|date:"j M" }}).</p>
+      {% else %}<p class="small muted">Give this student their own login to see their record (and later, timetable and results).</p>{% endif %}
+      {% if not s.user %}
+      <form method="post" action="{% url 'students:invite' s.pk %}" class="inline-form" style="width:100%">{% csrf_token %}
+        <input type="email" name="email" placeholder="student@email.com" required style="flex:1"><button class="btn btn-sm">{% if pending_invite %}Re-send{% else %}Invite{% endif %}</button>
+      </form>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div>
+    {% if links is not None %}
+    <div class="card">
+      <div class="section-title"><h2>Parents & guardians</h2></div>
+      {% for l in links %}
+      <div style="padding:.6rem 0;border-bottom:1px solid var(--line){% if l.status == 'ended' %};opacity:.55{% endif %}">
+        <div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
+          <div>
+            <strong>{% if can_family %}<a href="{% url 'familylink:guardian' l.guardian_id %}">{{ l.guardian.full_name }}</a>{% else %}{{ l.guardian.full_name }}{% endif %}</strong>
+            <span class="muted small">· {{ l.get_relationship_display }}</span>
+            {% if l.is_primary %}<span class="badge badge-info">Primary</span>{% endif %}
+            {% if l.status == "ended" %}<span class="badge">Ended {{ l.ended_at|date:"j M Y" }}</span>{% endif %}
+          </div>
+          <div>{% if l.guardian.is_verified %}<span class="badge badge-ok">Verified</span>{% else %}<span class="badge badge-warn">Not verified</span>{% endif %}
+            {% if l.guardian.user_id %}<span class="badge">Has login</span>{% endif %}</div>
+        </div>
+        <div class="small muted">{{ l.guardian.phone|default:"" }} {{ l.guardian.email|default:"" }}</div>
+        {% if l.status == "active" %}
+        <div class="small" style="margin-top:.25rem">
+          {% if l.custody_restricted %}<span class="badge badge-bad">Custody restriction: no portal access</span>
+          {% else %}Can see: {% if l.can_view_results %}results{% endif %}{% if l.can_view_attendance %} · attendance{% endif %}{% if l.can_view_fees %} · fees{% endif %}{% if l.can_pick_up %} · may pick up{% endif %}{% endif %}
+          {% if can_family %} · <a href="{% url 'familylink:link_edit' l.pk %}">Access settings</a>{% endif %}
+        </div>{% endif %}
+      </div>
+      {% empty %}<p class="muted small">No guardians linked yet.</p>{% endfor %}
+
+      {% if link_form %}
+      <details style="margin-top:1rem"><summary class="btn btn-sm">Link a guardian</summary>
+        <form method="post" action="{% url 'students:link_guardian' s.pk %}" style="margin-top:.75rem" novalidate>{% csrf_token %}
+          {% with form=link_form %}{% include "partials/form.html" %}{% endwith %}
+          <button class="btn btn-primary btn-sm">Link guardian</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Family</h2>
+      {% if s.family %}
+        <p>{% if can_family %}<a href="{% url 'familylink:family' s.family_id %}">{{ s.family.name }}</a>{% else %}{{ s.family.name }}{% endif %}</p>
+        {% if siblings %}<h3>Siblings in this school</h3><ul>{% for sib in siblings %}<li><a href="{% url 'students:detail' sib.pk %}">{{ sib.full_name }}</a> <span class="muted small">{{ sib.current_class }}</span></li>{% endfor %}</ul>{% else %}<p class="small muted">No siblings on record.</p>{% endif %}
+      {% else %}<p class="small muted">Not in a family yet. Linking a guardian creates or joins one automatically.</p>{% endif %}
+    </div>
+
+    <div class="card">
+      <h2>History</h2>
+      <ul class="activity">{% for e in timeline %}<li>{{ e.summary|default:e.action }}<br><span class="small muted">{{ e.actor_email|default:"system" }} · {{ e.created_at|date:"j M Y, H:i" }}</span></li>{% empty %}<li class="muted small">No history yet.</li>{% endfor %}</ul>
+    </div>
+    {% else %}
+    <div class="card"><div class="locked">Family and guardian contact details are visible to administrators only.</div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

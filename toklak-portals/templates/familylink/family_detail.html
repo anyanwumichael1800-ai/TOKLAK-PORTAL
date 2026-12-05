@@ -1,0 +1,21 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ fam.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'familylink:families' %}">FamilyLink</a></div><h1>{{ fam.name }}</h1>{% if fam.address %}<p class="muted small" style="margin:0">{{ fam.address }}</p>{% endif %}</div></div>
+<div class="grid grid-2" style="align-items:start">
+  <div class="card">
+    <div class="section-title"><h2>Children</h2><a class="btn btn-sm" href="{% url 'students:create' %}?family={{ fam.pk }}">Register a child into this family</a></div>
+    <table class="table"><tbody>{% for s in children %}<tr><td><a href="{% url 'students:detail' s.pk %}">{{ s.full_name }}</a></td><td class="small">{{ s.current_class }}</td><td class="mono small">{{ s.admission_number }}</td></tr>{% empty %}<tr><td class="empty">No children yet.</td></tr>{% endfor %}</tbody></table>
+  </div>
+  <div class="card">
+    <h2>Guardians</h2>
+    <table class="table"><tbody>{% for g in guardians %}<tr><td><a href="{% url 'familylink:guardian' g.pk %}">{{ g.full_name }}</a><div class="small muted">{{ g.phone }} {{ g.email }}</div></td><td>{% if g.is_verified %}<span class="badge badge-ok">Verified</span>{% else %}<span class="badge badge-warn">Not verified</span>{% endif %}</td></tr>{% empty %}<tr><td class="empty">No guardians yet.</td></tr>{% endfor %}</tbody></table>
+    <details style="margin-top:1rem" {% if gform.errors %}open{% endif %}><summary class="btn btn-sm">Add a guardian</summary>
+      <form method="post" novalidate style="margin-top:.75rem">{% csrf_token %}{% with form=gform %}{% include "partials/form.html" %}{% endwith %}<button class="btn btn-primary btn-sm">Add guardian</button></form>
+    </details>
+    {% if other_families %}<details style="margin-top:1rem"><summary class="btn btn-sm">Merge a duplicate family into this one</summary>
+      <form method="post" action="{% url 'familylink:family_merge' fam.pk %}" class="inline-form" style="margin-top:.75rem;width:100%" onsubmit="return confirm('Move all children and guardians from the chosen family here and delete it?')">{% csrf_token %}
+        <select name="duplicate" style="flex:1" aria-label="Family to merge">{% for f in other_families %}<option value="{{ f.pk }}">{{ f.name }}</option>{% endfor %}</select><button class="btn btn-sm btn-danger">Merge</button></form></details>{% endif %}
+  </div>
+</div>
+{% endblock %}

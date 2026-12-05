@@ -1,0 +1,16 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ t.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'cbt:home' %}">CBT</a></div><h1>{{ t.title }} {% if open %}<span class="badge badge-ok">Open now</span>{% endif %}</h1>
+<p class="muted small" style="margin:0">{{ t.bank.subject.name }} · {{ t.school_class.name }} · {{ t.get_kind_display }} · {{ t.number_of_questions }} questions · {{ t.duration_minutes }} min · {{ t.opens_at|date:"j M H:i" }} – {{ t.closes_at|date:"j M H:i" }} · results {{ t.get_show_results_display|lower }}</p></div>
+<form method="post" class="toolbar" style="margin:0">{% csrf_token %}
+  {% if t.status == "draft" %}<a class="btn btn-sm" href="{% url 'cbt:test_edit' t.pk %}">Edit</a><button class="btn btn-sm btn-primary" name="action" value="published">Publish to {{ t.school_class.name }}</button>
+  {% elif t.status == "published" %}<button class="btn btn-sm" name="action" value="closed">Close now</button>{% else %}<button class="btn btn-sm" name="action" value="published">Reopen</button>{% endif %}
+  {% if t.component %}<button class="btn btn-sm" name="action" value="send" onclick="return confirm('Send best scores (scaled) to {{ t.component.name }}?')">Send scores to {{ t.component.name }}</button>{% endif %}</form></div>
+<div class="grid grid-2">
+<div class="card table-wrap"><h2>Results ({{ best|length }})</h2><table class="table"><thead><tr><th>Student</th><th>Score</th><th>%</th><th>Left page</th></tr></thead><tbody>
+{% for a in best %}<tr><td><a href="{% url 'cbt:result' a.pk %}">{{ a.student.full_name }}</a>{% if a.auto_submitted %} <span class="badge">time ran out</span>{% endif %}</td><td>{{ a.score }} / {{ a.max_score }}</td><td>{% widthratio a.score a.max_score 100 %}</td><td>{% if a.focus_lost %}<span class="badge badge-warn">{{ a.focus_lost }}×</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="muted small">No submissions yet.</td></tr>{% endfor %}</tbody></table></div>
+<div class="card"><h2>Hardest questions</h2><table class="table"><tbody>{% for i in items %}<tr><td class="small">{{ i.question }}</td><td>{{ i.correct_pct }}% right</td></tr>{% empty %}<tr><td class="muted small">Shown after students submit.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

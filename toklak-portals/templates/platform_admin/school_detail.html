@@ -1,0 +1,30 @@
+{% extends "platform_admin/base.html" %}
+{% block page_title %}{{ school.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="breadcrumbs"><a href="{% url 'platform_admin:schools' %}">Schools</a></div><h1>{{ school.name }}</h1>
+  <p class="muted">{% if school.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-bad">Suspended</span>{% endif %} · {{ members }} active members · Head Admin: {{ head.user.email|default:"—" }}</p></div>
+  <form method="post" action="{% url 'platform_admin:school_set_status' school.pk %}" onsubmit="return confirm('Change this school\'s status?')">{% csrf_token %}
+    {% if school.is_active %}<button class="btn btn-danger" name="status" value="suspended">Suspend school</button>
+    {% else %}<button class="btn btn-primary" name="status" value="active">Reactivate school</button>{% endif %}
+  </form>
+</div>
+<div class="grid grid-2">
+  <div class="card"><h2>Profile</h2><table class="table"><tbody>
+    <tr><td class="muted">Email</td><td>{{ school.email|default:"—" }}</td></tr>
+    <tr><td class="muted">Phone</td><td>{{ school.phone|default:"—" }}</td></tr>
+    <tr><td class="muted">State</td><td>{{ school.state|default:"—" }}</td></tr>
+    <tr><td class="muted">Currency</td><td>{{ school.currency }}</td></tr>
+    <tr><td class="muted">Registered</td><td>{{ school.created_at|date:"j M Y" }}</td></tr>
+  </tbody></table></div>
+  <div class="card"><h2>Recent activity</h2><ul class="activity">{% for e in recent %}<li>{{ e.summary|default:e.action }}<br><span class="small muted">{{ e.actor_email|default:"system" }} · {{ e.created_at|timesince }} ago</span></li>{% empty %}<li class="muted">None.</li>{% endfor %}</ul></div>
+</div>
+<div class="card" style="margin-top:1rem"><h2>Subscription</h2>
+  <p class="small">Now: <strong>{{ st.plan.name|default:"none" }}</strong> · {{ st.status }}{% if st.period_end %} · ends {{ st.period_end|date:"j M Y" }}{% endif %}</p>
+  <form method="post" action="{% url 'billing:admin_set_subscription' school.pk %}" class="toolbar" onsubmit="return confirm('Change this school\'s subscription? This is audited.')">{% csrf_token %}
+    <select name="plan">{% for p in plans %}<option value="{{ p.pk }}" {% if st.plan == p %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+    <select name="status"><option value="active">Active (paid offline)</option><option value="trial">Trial</option><option value="cancelled">Cancelled</option></select>
+    <input type="date" name="period_end" value="{{ st.period_end|date:'Y-m-d' }}" required>
+    <button class="btn btn-primary btn-sm">Save</button></form>
+</div>
+{% endblock %}

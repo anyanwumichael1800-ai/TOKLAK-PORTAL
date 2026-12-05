@@ -1,0 +1,27 @@
+{% extends "app_base.html" %}
+{% block page_title %}Years & terms{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Academics</h1></div>
+{% with tab="setup" %}{% include "academics/_tabs.html" %}{% endwith %}
+<div class="grid grid-2" style="align-items:start">
+  <div>
+    {% for y in years %}
+    <div class="card">
+      <div class="section-title"><h2>{{ y.name }} {% if y.is_current %}<span class="badge badge-ok">Current</span>{% endif %}</h2>
+        {% if not y.is_current %}<form method="post">{% csrf_token %}<input type="hidden" name="year" value="{{ y.pk }}"><button class="btn btn-sm" name="action" value="current_year">Make current</button></form>{% endif %}</div>
+      <p class="small muted">{{ y.start_date|date:"j M Y" }} – {{ y.end_date|date:"j M Y" }}</p>
+      <table class="table"><tbody>{% for t in y.terms.all %}<tr><td>{{ t.name }}</td><td class="small muted">{{ t.start_date|date:"j M" }} – {{ t.end_date|date:"j M Y" }}</td>
+        <td>{% if t.is_current %}<span class="badge badge-ok">Current</span>{% else %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="term" value="{{ t.pk }}"><button class="btn btn-sm" name="action" value="current_term">Make current</button></form>{% endif %}</td></tr>
+      {% empty %}<tr><td class="muted small">No terms yet.</td></tr>{% endfor %}</tbody></table>
+      <details style="margin-top:.75rem"><summary class="btn btn-sm">Add a term</summary>
+        <form method="post" style="margin-top:.75rem" novalidate>{% csrf_token %}<input type="hidden" name="year" value="{{ y.pk }}">
+          {% with form=term_form %}{% include "partials/form.html" %}{% endwith %}<button class="btn btn-primary btn-sm" name="action" value="term">Add term</button></form>
+      </details>
+    </div>
+    {% empty %}<div class="card"><p class="muted">No academic years yet. Create your first one.</p></div>{% endfor %}
+  </div>
+  <div class="card"><h2>New academic year</h2>
+    <p class="small muted">Terms (or semesters) and their dates are set by your school; nothing is fixed in the system.</p>
+    <form method="post" novalidate>{% csrf_token %}{% with form=year_form %}{% include "partials/form.html" %}{% endwith %}<button class="btn btn-primary" name="action" value="year">Create year</button></form></div>
+</div>
+{% endblock %}

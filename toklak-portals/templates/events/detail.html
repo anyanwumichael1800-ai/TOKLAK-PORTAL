@@ -1,0 +1,12 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ e.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'events:calendar' %}?y={{ e.starts_on.year }}&m={{ e.starts_on.month }}">Calendar</a></div>
+<h1>{{ e.title }} {% if e.cancelled_at %}<span class="badge badge-bad">Cancelled</span>{% endif %}</h1>
+<p class="muted small" style="margin:0">{{ e.get_category_display }} · {{ e.get_audience_display }}{% if e.audience == "classes" %}: {% for c in e.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</p></div>
+{% if can_manage and not e.cancelled_at %}<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'events:edit' e.pk %}">Edit</a><form method="post" action="{% url 'events:cancel' e.pk %}" onsubmit="return confirm('Cancel this event?')">{% csrf_token %}<button class="btn btn-sm btn-danger">Cancel event</button></form></div>{% endif %}</div>
+<div class="card" style="max-width:720px"><table class="kv"><tbody>
+  <tr><td>When</td><td>{{ e.starts_on|date:"l j F Y" }}{% if e.ends_on and e.ends_on != e.starts_on %} – {{ e.ends_on|date:"l j F Y" }}{% endif %}{% if e.start_time %}, {{ e.start_time|time:"g:i A" }}{% if e.end_time %} – {{ e.end_time|time:"g:i A" }}{% endif %}{% endif %}</td></tr>
+  {% if e.location %}<tr><td>Where</td><td>{{ e.location }}</td></tr>{% endif %}
+</tbody></table>{% if e.description %}<div style="white-space:pre-wrap;margin-top:1rem">{{ e.description }}</div>{% endif %}</div>
+{% endblock %}

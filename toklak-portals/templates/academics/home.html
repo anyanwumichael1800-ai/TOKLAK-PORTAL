@@ -1,0 +1,35 @@
+{% extends "app_base.html" %}
+{% block page_title %}Academics{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Academics</h1>
+<p class="muted small" style="margin:0">{% if year %}{{ year.name }}{% if term %} · {{ term.name }}{% else %} · no current term{% endif %}{% else %}No current academic year set{% endif %}</p></div>
+{% if manage %}<a class="btn btn-primary" href="{% url 'academics:class_create' %}">New class</a>{% endif %}</div>
+{% with tab="home" %}{% include "academics/_tabs.html" %}{% endwith %}
+
+{% if manage %}
+{% if not checklist.year or not checklist.term or not checklist.classes or not checklist.subjects %}
+<div class="card" style="margin-bottom:1rem"><h2>Set up your school year</h2>
+<ol class="small">
+  <li>{% if checklist.year %}✓{% else %}○{% endif %} <a href="{% url 'academics:setup' %}">Create the academic year</a> and make it current</li>
+  <li>{% if checklist.term %}✓{% else %}○{% endif %} <a href="{% url 'academics:setup' %}">Add terms</a> and mark the current one</li>
+  <li>{% if checklist.classes %}✓{% else %}○{% endif %} <a href="{% url 'academics:class_create' %}">Create classes</a> and choose class teachers</li>
+  <li>{% if checklist.subjects %}✓{% else %}○{% endif %} <a href="{% url 'academics:subjects' %}">Add subjects</a>, then assign them to classes with a teacher</li>
+</ol></div>
+{% endif %}
+{% if labels_to_convert and year %}
+<div class="alert alert-info">{{ labels_to_convert }} student{{ labels_to_convert|pluralize }} have a class written on their record but aren't enrolled in a class for {{ year.name }}.
+<form method="post" action="{% url 'academics:setup' %}" class="inline-form" onsubmit="return confirm('Create any missing classes from these labels and enrol the students?')">{% csrf_token %}<button class="btn btn-sm" name="action" value="convert_labels">Create classes & enrol them</button></form></div>
+{% elif unenrolled and year %}<div class="alert alert-warning">{{ unenrolled }} active student{{ unenrolled|pluralize }} {{ unenrolled|pluralize:"is,are" }} not in any class for {{ year.name }}. Open a class to enrol them.</div>{% endif %}
+{% endif %}
+
+<div class="card table-wrap"><table class="table">
+  <thead><tr><th>Class</th><th>Level</th><th>Class teacher</th><th>Students{% if year %} ({{ year.name }}){% endif %}</th><th></th></tr></thead>
+  <tbody>{% for c in classes %}<tr>
+    <td><a href="{% url 'academics:class' c.pk %}"><strong>{{ c.name }}</strong></a>{% if c.pk in my_class_ids %} <span class="badge badge-info">Yours</span>{% endif %}</td>
+    <td class="small">{{ c.level|default:"—" }}</td>
+    <td class="small">{{ c.class_teacher.full_name|default:"—" }}</td>
+    <td>{{ c.n }}{% if c.capacity %} <span class="muted small">/ {{ c.capacity }}</span>{% endif %}</td>
+    <td><a class="small" href="{% url 'attendance:register' c.pk %}">Register</a></td>
+  </tr>{% empty %}<tr><td colspan="5" class="empty">{% if manage %}No classes yet.{% else %}You haven't been assigned to any class yet. Ask an administrator to make you a class teacher or subject teacher.{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

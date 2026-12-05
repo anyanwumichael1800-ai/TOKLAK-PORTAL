@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% block page_title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Notifications</h1><div class="toolbar" style="margin:0">
+<a class="btn btn-sm" href="{% url 'notifications:preferences' %}">Preferences</a>
+{% if unread_notifications %}<form method="post" action="{% url 'notifications:read_all' %}">{% csrf_token %}<button class="btn btn-sm">Mark all as read</button></form>{% endif %}</div></div>
+<nav class="tabs"><a href="?" class="{% if not cat %}on{% endif %}">All</a>{% for k, l in categories %}<a href="?c={{ k }}" class="{% if cat == k %}on{% endif %}">{{ l }}</a>{% endfor %}</nav>
+<div class="card">
+<ul class="activity">{% for n in page %}
+  <li style="{% if not n.read_at %}border-left:3px solid var(--brand);padding-left:.6rem{% endif %}"><a href="{% url 'notifications:open' n.pk %}" style="color:inherit"><strong>{{ n.title }}</strong></a>
+  {% if not n.read_at %}<span class="badge badge-info">New</span>{% endif %}<br>
+  {% if n.body %}<span class="small">{{ n.body|truncatechars:200 }}</span><br>{% endif %}
+  <span class="small muted">{{ n.get_category_display }} · {{ n.created_at|timesince }} ago</span></li>
+{% empty %}<li class="empty">Nothing here yet.</li>{% endfor %}</ul>
+</div>
+{% if page.has_other_pages %}<p class="small">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&c={{ cat }}">← Newer</a>{% endif %} Page {{ page.number }} of {{ page.paginator.num_pages }} {% if page.has_next %}<a href="?page={{ page.next_page_number }}&c={{ cat }}">Older →</a>{% endif %}</p>{% endif %}
+{% endblock %}

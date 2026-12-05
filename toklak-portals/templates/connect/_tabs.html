@@ -1,0 +1,6 @@
+<nav class="tabs">
+  <a href="{% url 'connect:home' %}" class="{% if tab == 'inbox' %}on{% endif %}">Messages</a>
+  <a href="{% url 'connect:announcements' %}" class="{% if tab == 'announcements' %}on{% endif %}">Announcements</a>
+  {% if can_post %}<a href="{% url 'connect:compose' %}" class="{% if tab == 'compose' %}on{% endif %}">New announcement</a>{% endif %}
+  {% if can_moderate %}<a href="{% url 'connect:reports' %}" class="{% if tab == 'reports' %}on{% endif %}">Reports{% if open_reports %} <span class="badge badge-bad">{{ open_reports }}</span>{% endif %}</a>{% endif %}
+</nav>

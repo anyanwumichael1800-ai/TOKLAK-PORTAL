@@ -1,0 +1,31 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ sheet.subject }} · {{ sheet.school_class }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'results:home' %}?term={{ term.pk }}">Results</a></div>
+<h1>{{ sheet.subject }} · {{ sheet.school_class }}</h1>
+<p class="muted small" style="margin:0">{{ term }} · {% include "results/_status.html" %}{% if table.average is not None %} · class average {{ table.average }}%{% endif %}</p></div></div>
+{% if not table.components %}<div class="alert alert-warning">No assessment components for this term yet.</div>{% endif %}
+<form method="post" class="card table-wrap">{% csrf_token %}
+<table class="table score-grid"><thead><tr><th>Student</th>{% for c in table.components %}<th>{{ c.name }}<div class="small muted">/{{ c.max_score|floatformat:"-2" }}</div></th>{% endfor %}<th>Total</th><th>%</th><th>Grade</th><th>Pos.</th></tr></thead>
+<tbody>{% for r in table.rows %}<tr><td>{{ r.student.full_name }}</td>
+{% for c, v in r.cells %}<td>{% if can_edit %}<input type="number" step="0.01" min="0" max="{{ c.max_score|floatformat:'-2' }}" name="sc_{{ r.student.pk }}_{{ c.pk }}" value="{% if v is not None %}{{ v|floatformat:'-2' }}{% endif %}" aria-label="{{ r.student.full_name }} {{ c.name }}">{% elif v is not None %}{{ v|floatformat:"-2" }}{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}
+<td>{{ r.total|floatformat:"-2" }}</td><td>{% if r.percent is not None %}{{ r.percent }}{% else %}<span class="muted">—</span>{% endif %}</td><td><strong>{{ r.grade }}</strong></td><td class="small">{{ r.position|default:"" }}</td></tr>
+{% empty %}<tr><td class="empty" colspan="9">No students enrolled in this class.</td></tr>{% endfor %}</tbody></table>
+{% if can_edit and table.rows and table.components %}<div class="toolbar" style="margin-top:1rem"><button class="btn" name="action" value="save">Save draft</button>
+<button class="btn btn-primary" name="action" value="submit" onclick="return confirm('Submit for approval? You won\'t be able to edit unless it\'s returned.')">Save & submit for approval</button></div>
+<p class="small muted">Leave a box empty if the score isn't in yet; enter 0 if the student scored nothing. Every score is needed before submitting.</p>{% endif %}
+</form>
+
+{% if can_approve and sheet.status == "submitted" %}
+<div class="grid grid-2" style="margin-top:1rem">
+  <form method="post" class="card">{% csrf_token %}<h2>Approve</h2><input type="text" name="note" placeholder="Note (optional)" maxlength="255" style="margin-bottom:.5rem"><button class="btn btn-primary" name="action" value="approve">Approve</button></form>
+  <form method="post" class="card">{% csrf_token %}<h2>Return to teacher</h2><input type="text" name="note" placeholder="What needs changing?" maxlength="255" required style="margin-bottom:.5rem"><button class="btn btn-danger" name="action" value="return">Return</button></form>
+</div>
+{% elif can_approve and sheet.status == "approved" or can_approve and sheet.status == "published" %}
+<form method="post" class="card" style="margin-top:1rem">{% csrf_token %}<h2>{% if sheet.status == "published" %}Reopen for correction{% else %}Return to teacher{% endif %}</h2>
+{% if sheet.status == "published" %}<p class="small muted">Reopening hides this subject from parents and students until it's approved and published again. The reason is kept in the history.</p>{% endif %}
+<input type="text" name="note" placeholder="Reason" maxlength="255" required style="margin-bottom:.5rem"><button class="btn btn-danger" name="action" value="return">{% if sheet.status == "published" %}Reopen{% else %}Return{% endif %}</button></form>
+{% endif %}
+
+<div class="card" style="margin-top:1rem"><h2>History</h2><ul class="activity">{% for e in events %}<li><strong>{{ e.action|capfirst }}</strong> by {{ e.by.full_name|default:"—" }} · <span class="small muted">{{ e.created_at|date:"j M Y, H:i" }}</span>{% if e.note %}<br><span class="small">{{ e.note }}</span>{% endif %}</li>{% empty %}<li class="muted small">Not submitted yet.</li>{% endfor %}</ul></div>
+{% endblock %}

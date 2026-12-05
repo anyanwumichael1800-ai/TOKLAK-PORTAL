@@ -1,0 +1,8 @@
+{% extends "auth_base.html" %}
+{% block title %}Offline · TOKLAK{% endblock %}
+{% block card %}
+<h1>You're offline</h1>
+<p>TOKLAK needs an internet connection to load school information. Check your data or Wi-Fi, then try again.</p>
+<p class="small muted">For your privacy, TOKLAK doesn't keep copies of school pages on this phone.</p>
+<button class="btn btn-primary" onclick="location.reload()">Try again</button>
+{% endblock %}

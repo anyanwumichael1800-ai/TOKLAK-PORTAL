@@ -1,0 +1,22 @@
+{% extends "app_base.html" %}
+{% block page_title %}CBT{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Computer-based tests</h1><p class="muted small" style="margin:0">Question banks, timed tests, automatic marking. Tip: ask Omega to “write 20 JSS 1 maths questions on fractions into my bank”.</p></div>
+<a class="btn btn-primary" href="{% url 'cbt:test_new' %}">New test</a></div>
+{% with tab="cbt" %}{% include "academics/_tabs.html" %}{% endwith %}
+<div class="grid side-layout wide">
+<div>
+  <div class="card table-wrap" style="margin-bottom:1rem"><h2>Tests</h2><table class="table"><thead><tr><th>Test</th><th>Class</th><th>Opens</th><th>Closes</th><th>Status</th></tr></thead><tbody>
+  {% for t in tests %}<tr><td><a href="{% url 'cbt:test' t.pk %}">{{ t.title }}</a><div class="small muted">{{ t.bank.subject.name }} · {{ t.get_kind_display }}</div></td><td>{{ t.school_class.name }}</td><td class="small">{{ t.opens_at|date:"j M H:i" }}</td><td class="small">{{ t.closes_at|date:"j M H:i" }}</td>
+  <td>{% if t.status == "published" %}{% if t.opens_at <= now and now < t.closes_at %}<span class="badge badge-ok">Open</span>{% else %}<span class="badge badge-info">Published</span>{% endif %}{% elif t.status == "closed" %}<span class="badge">Closed</span>{% else %}<span class="badge badge-warn">Draft</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted small">No tests yet. Create a question bank, add questions, then a test.</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card"><h2>Question banks</h2><table class="table"><tbody>{% for b in banks %}<tr><td><a href="{% url 'cbt:bank' b.pk %}">{{ b.name }}</a></td><td class="small">{{ b.subject.name }}</td><td class="small">{{ b.n }} question{{ b.n|pluralize }}</td></tr>{% empty %}<tr><td class="muted small">None yet.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<form method="post" class="card">{% csrf_token %}<h2>New question bank</h2>
+  <div class="field"><label>Subject</label><select name="subject" required>{% for s in subjects %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Name</label><input name="name" placeholder="e.g. JSS 1 Mathematics – First term" required></div>
+  <button class="btn btn-primary">Create bank</button>
+  {% if not subjects %}<p class="small muted">You need a subject assigned to you first.</p>{% endif %}
+</form>
+</div>
+{% endblock %}

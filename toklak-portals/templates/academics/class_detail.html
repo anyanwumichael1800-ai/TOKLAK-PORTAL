@@ -1,0 +1,35 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ cls.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'academics:home' %}">Academics</a></div>
+<h1>{{ cls.name }} {% if not cls.is_active %}<span class="badge">Inactive</span>{% endif %}</h1>
+<p class="muted small" style="margin:0">{{ cls.level|default:"" }} · Class teacher: {{ cls.class_teacher.full_name|default:"not set" }}{% if year %} · {{ roster|length }} student{{ roster|length|pluralize }} in {{ year.name }}{% endif %}</p></div>
+{% if can_register %}<div class="toolbar" style="margin:0"><a class="btn btn-primary" href="{% url 'attendance:register' cls.pk %}">Take today's register</a><a class="btn" href="{% url 'attendance:class_report' cls.pk %}">Attendance report</a></div>{% endif %}</div>
+
+<div class="grid grid-2" style="align-items:start">
+  <div class="card table-wrap">
+    <h2>Students</h2>
+    {% if not year %}<div class="locked">Set the current academic year to see and manage this class's students.</div>{% else %}
+    <table class="table"><tbody>{% for e in roster %}<tr><td><a href="{% url 'students:detail' e.student_id %}">{{ e.student.full_name }}</a></td><td class="mono small">{{ e.student.admission_number }}</td><td class="small muted">since {{ e.started_on|date:"j M" }}</td></tr>{% empty %}<tr><td class="empty">No students enrolled yet.</td></tr>{% endfor %}</tbody></table>
+    {% if manage and unenrolled %}
+    <details style="margin-top:1rem"><summary class="btn btn-sm">Enrol students ({{ unenrolled|length }} not in any class)</summary>
+      <form method="post" action="{% url 'academics:class_enroll' cls.pk %}" style="margin-top:.75rem">{% csrf_token %}
+        <select name="students" multiple size="10" style="height:auto">{% for s in unenrolled %}<option value="{{ s.pk }}">{{ s.full_name }} ({{ s.admission_number }}){% if s.current_class %} — {{ s.current_class }}{% endif %}</option>{% endfor %}</select>
+        <p class="helptext">Hold Ctrl (or ⌘) to select several. To move a student who is already in another class, use "Change class" on their page.</p>
+        <button class="btn btn-primary btn-sm">Enrol selected</button></form></details>
+    {% endif %}{% endif %}
+  </div>
+  <div>
+    <div class="card"><h2>Subjects & teachers</h2>
+      <table class="table"><tbody>{% for cs in subjects %}<tr><td>{{ cs.subject.name }}</td><td class="small">{{ cs.teacher.full_name|default:"No teacher yet" }}</td>
+        <td>{% if manage %}<form method="post" action="{% url 'academics:class_remove_subject' cls.pk cs.pk %}" class="inline-form" onsubmit="return confirm('Remove {{ cs.subject.name|escapejs }} from {{ cls.name|escapejs }}?')">{% csrf_token %}<button class="btn btn-sm btn-danger">Remove</button></form>{% endif %}</td></tr>
+      {% empty %}<tr><td class="empty">No subjects assigned.</td></tr>{% endfor %}</tbody></table>
+      {% if manage %}<details style="margin-top:1rem"><summary class="btn btn-sm">Assign a subject</summary>
+        <form method="post" action="{% url 'academics:class_assign_subject' cls.pk %}" style="margin-top:.75rem">{% csrf_token %}{% with form=assign_form %}{% include "partials/form.html" %}{% endwith %}<button class="btn btn-primary btn-sm">Save</button></form>
+        <p class="helptext">Assigning a subject that's already on this class just changes its teacher.</p></details>{% endif %}
+    </div>
+    {% if manage %}<div class="card"><h2>Class details</h2>
+      <form method="post" action="{% url 'academics:class_edit' cls.pk %}" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-sm">Save class</button></form></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

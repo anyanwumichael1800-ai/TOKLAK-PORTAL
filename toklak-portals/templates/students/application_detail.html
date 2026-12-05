@@ -1,0 +1,28 @@
+{% extends "app_base.html" %}
+{% block page_title %}Application{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'students:admissions' %}">Admissions</a></div>
+<h1>{{ app.first_name }} {{ app.middle_name }} {{ app.last_name }}</h1>
+<p class="muted small" style="margin:0">Applying for {{ app.class_applied_for }} · received {{ app.created_at|date:"j M Y" }} · <strong>{{ app.get_status_display }}</strong></p></div></div>
+<div class="grid grid-2" style="align-items:start">
+  <div class="card"><h2>Applicant</h2><table class="kv"><tbody>
+    <tr><td>Gender</td><td>{{ app.get_gender_display }}</td></tr>
+    <tr><td>Date of birth</td><td>{{ app.date_of_birth|date:"j M Y"|default:"—" }}</td></tr>
+    <tr><td>Previous school</td><td>{{ app.previous_school|default:"—" }}</td></tr>
+    <tr><td>Guardian</td><td>{{ app.guardian_name }} ({{ app.guardian_relationship }})<br>{{ app.guardian_phone }} {{ app.guardian_email }}</td></tr>
+    <tr><td>Notes</td><td>{{ app.notes|linebreaksbr|default:"—" }}</td></tr>
+    {% if app.decided_at %}<tr><td>Decided</td><td>{{ app.decided_at|date:"j M Y" }} by {{ app.decided_by.email|default:"—" }}{% if app.decision_note %}<br>{{ app.decision_note }}{% endif %}</td></tr>{% endif %}
+    {% if app.student %}<tr><td>Student record</td><td><a href="{% url 'students:detail' app.student.pk %}">{{ app.student.admission_number }}</a></td></tr>{% endif %}
+  </tbody></table></div>
+  {% if app.is_open %}
+  <div>
+    {% if match %}<div class="alert alert-info">The guardian matches <strong>{{ match.full_name }}</strong>, who is already on record{% if match.family %} ({{ match.family.name }}){% endif %}. Accepting will link this child to them, not create a duplicate.</div>{% endif %}
+    {% if app.status == "submitted" %}<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="review"><h2>Review</h2><button class="btn">Mark as under review</button></form>{% endif %}
+    <form method="post" class="card" onsubmit="return confirm('Admit this applicant and create their student record?')">{% csrf_token %}<input type="hidden" name="action" value="accept">
+      <h2>Accept</h2>{% with form=accept_form %}{% include "partials/form.html" %}{% endwith %}<button class="btn btn-primary">Accept & create student</button></form>
+    <form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="reject">
+      <h2>Reject</h2>{% with form=reject_form %}{% include "partials/form.html" %}{% endwith %}<button class="btn btn-danger">Reject application</button></form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

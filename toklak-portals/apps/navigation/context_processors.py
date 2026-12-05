@@ -1,0 +1,81 @@
+from django.urls import reverse
+from django.utils.translation import gettext as _
+
+from apps.accounts.models import Membership
+
+from .registry import BUILT, GROUPS, MODULES
+
+
+def _personal_items(request, group, current):
+    """Entries that come from who you ARE in this school (a linked guardian or
+    student record), not from your role, e.g. a teacher whose child attends."""
+    from types import SimpleNamespace
+
+    from apps.familylink.access import guardian_record, own_student_record
+
+    m = request.membership
+    out = []
+    if group == "Community" and not m.has_perm("familylink.view") and guardian_record(request.user, request.school):
+        url = reverse("familylink:portal")
+        out.append({"module": SimpleNamespace(icon="⌂", name=_("My children"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+    if group == "Community" and guardian_record(request.user, request.school):
+        url = reverse("safeguard:parent")
+        out.append({"module": SimpleNamespace(icon="⛨", name=_("Safety & pickup"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+    if group == "Operations" and (m.has_perm("security.manage") or m.has_perm("familylink.manage")):
+        url = reverse("safeguard:gate")
+        out.append({"module": SimpleNamespace(icon="⛩", name=_("Gate: child pickup"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+    if group == "Administration" and m.has_perm("users.manage"):
+        url = reverse("safeguard:requests")
+        out.append({"module": SimpleNamespace(icon="⚖", name=_("Data requests"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+    if group == "Account" and m.role.key not in ("parent", "student"):
+        url = reverse("staff:me")
+        out.append({"module": SimpleNamespace(icon="₦", name=_("My staff record & payslips"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+    if group == "Account":
+        url = reverse("safeguard:my_data")
+        out.append({"module": SimpleNamespace(icon="🔒", name=_("My data & privacy"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+    if group == "Overview" and own_student_record(request.user, request.school):
+        url = reverse("students:me")
+        out.append({"module": SimpleNamespace(icon="☺", name=_("My record"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+        url = reverse("cbt:student_home")
+        out.append({"module": SimpleNamespace(icon="✎", name=_("My CBT tests"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+    return out
+
+
+def navigation(request):
+    membership = getattr(request, "membership", None)
+    if membership is None:
+        return {}
+    from apps.billing.services import entitled_modules
+    allowed = entitled_modules(request.school)
+    groups = []
+    current = request.path
+    for group in GROUPS:
+        items = []
+        for m in MODULES:
+            if m.group != group or not membership.has_perm(m.view_permission):
+                continue
+            url = reverse(m.url_name) if m.url_name else reverse("navigation:module", args=[m.slug])
+            items.append({
+                "module": m, "url": url, "ready": bool(m.url_name),
+                "active": current.startswith(url) if url != "/" else current == "/",
+                "built": m.status == BUILT,
+                "locked": "*" not in allowed and m.slug not in allowed,
+            })
+        items.extend(_personal_items(request, group, current))
+        if items:
+            groups.append({"name": _(group), "items": items})
+    other_schools = (Membership.objects.filter(user=request.user, status=Membership.ACTIVE)
+                     .exclude(school=request.school).select_related("school", "role"))
+    ai_dock = membership.has_perm("ai_workspace.view") and ("*" in allowed or "ai_workspace" in allowed)
+    if ai_dock and "/cbt/" in request.path:
+        from apps.ai.services import in_cbt
+        ai_dock = not in_cbt(membership)
+    return {"nav_groups": groups, "other_memberships": other_schools, "ai_dock": ai_dock}

@@ -1,0 +1,7 @@
+<nav class="tabs">
+  <a href="{% url 'students:list' %}" class="{% if tab == 'list' %}on{% endif %}">Directory</a>
+  {% if "students.manage" in request.membership.permission_codes %}
+  <a href="{% url 'students:create' %}" class="{% if tab == 'create' %}on{% endif %}">Register student</a>
+  <a href="{% url 'students:admissions' %}" class="{% if tab == 'admissions' %}on{% endif %}">Admissions</a>
+  {% endif %}
+</nav>

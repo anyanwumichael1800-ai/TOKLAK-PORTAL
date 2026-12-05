@@ -1,0 +1,22 @@
+{% extends "app_base.html" %}
+{% block page_title %}Gate: child pickup{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Gate: child pickup</h1><p class="muted small" style="margin:0">Check who may collect a child before releasing them. Every release is logged and the parents are told.</p></div>
+{% if "familylink.manage" in request.membership.permission_codes %}<a class="btn btn-sm" href="{% url 'safeguard:approvals' %}">Pickup approvals & consent</a>{% endif %}</div>
+<div class="grid grid-2" style="margin-bottom:1rem">
+<form method="get" class="card"><h2>Find the child</h2><div class="inline-form" style="width:100%"><input name="q" value="{{ q }}" placeholder="Name or admission no." style="flex:1"><button class="btn btn-sm">Search</button></div>
+{% if q %}<ul class="activity" style="margin-top:.5rem">{% for s in results %}<li><a href="?s={{ s.pk }}">{{ s.full_name }}</a> <span class="small muted">{{ s.admission_number }}</span></li>{% empty %}<li class="small muted">No match.</li>{% endfor %}</ul>{% endif %}</form>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="code"><h2>Check a one-time code</h2><div class="inline-form" style="width:100%"><input name="code" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="flex:1" required><button class="btn btn-sm">Check</button></div></form>
+</div>
+{% if code %}<div class="card" style="border-left:5px solid #16A34A;margin-bottom:1rem"><h2 style="margin-top:0">Code valid: {{ code.student.full_name }}</h2><p>To be collected by <strong>{{ code.for_name }}</strong>. Check their ID matches this name.</p>
+<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="code_release"><input type="hidden" name="code" value="{{ code.code }}"><input type="hidden" name="student" value="{{ code.student_id }}"><button class="btn btn-primary">Release {{ code.student.first_name }} to {{ code.for_name }}</button></form></div>{% endif %}
+{% if student and view %}<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">{{ student.full_name }} <span class="small muted">{{ student.admission_number }}</span></h2>
+{% for l in view.blocked %}<div class="alert alert-error"><strong>DO NOT RELEASE to {{ l.guardian.full_name }}</strong> ({{ l.get_relationship_display }}){% if l.restriction_note %}: {{ l.restriction_note }}{% endif %}. Call the school office if they insist.</div>{% endfor %}
+<h3>Allowed to collect</h3><div class="grid grid-3">
+{% for l in view.guardians %}<div class="card"><strong>{{ l.guardian.full_name }}</strong><div class="small muted">{{ l.get_relationship_display }} · {{ l.guardian.phone }}</div>
+<form method="post" style="margin-top:.4rem">{% csrf_token %}<input type="hidden" name="action" value="guardian"><input type="hidden" name="student" value="{{ student.pk }}"><input type="hidden" name="link" value="{{ l.pk }}"><button class="btn btn-sm btn-primary">Released to them</button></form></div>{% endfor %}
+{% for p in view.people %}<div class="card">{% if p.photo %}<img src="{% url 'file' p.photo_id %}" alt="Photo of {{ p.full_name }}" style="width:100%;max-height:160px;object-fit:cover;border-radius:8px">{% endif %}<strong>{{ p.full_name }}</strong><div class="small muted">{{ p.relationship }} · {{ p.phone }}</div>
+<form method="post" style="margin-top:.4rem">{% csrf_token %}<input type="hidden" name="action" value="list"><input type="hidden" name="student" value="{{ student.pk }}"><input type="hidden" name="person" value="{{ p.pk }}"><button class="btn btn-sm btn-primary">Released to them</button></form></div>{% endfor %}
+</div>{% if not view.guardians and not view.people %}<p class="muted">Nobody is on the approved list. Ask the parent for a one-time code or call them.</p>{% endif %}</div>{% endif %}
+<div class="card"><h2>Released today</h2><table class="table"><tbody>{% for l in today %}<tr><td class="small">{{ l.created_at|time:"H:i" }}</td><td>{{ l.student.full_name }}</td><td>{{ l.collected_by }}</td><td class="small muted">{{ l.get_method_display }}</td></tr>{% empty %}<tr><td class="muted small">None yet today.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

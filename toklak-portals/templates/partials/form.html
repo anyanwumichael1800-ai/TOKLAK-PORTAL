@@ -1,0 +1,4 @@
+{% if form.non_field_errors %}<div class="alert alert-error">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+{% for field in form %}
+<div class="field">{{ field.as_field_group }}</div>
+{% endfor %}

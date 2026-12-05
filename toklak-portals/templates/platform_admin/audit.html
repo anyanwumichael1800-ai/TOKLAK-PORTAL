@@ -1,0 +1,6 @@
+{% extends "platform_admin/base.html" %}
+{% block page_title %}Audit log{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Platform audit log</h1></div>
+{% with show_school=True %}{% include "partials/audit_table.html" %}{% endwith %}
+{% endblock %}

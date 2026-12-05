@@ -1,0 +1,103 @@
+from django.db import connection
+from django.http import JsonResponse
+from django.shortcuts import render
+
+
+def healthz(request):
+    """Render health check: confirms the app runs and the database answers."""
+    try:
+        with connection.cursor() as cur:
+            cur.execute("SELECT 1")
+        db_ok = True
+    except Exception:  # noqa: BLE001 - report, don't leak details
+        db_ok = False
+    return JsonResponse({"status": "ok" if db_ok else "degraded", "database": db_ok}, status=200 if db_ok else 503)
+
+
+def landing(request):
+    return render(request, "core/landing.html")
+
+
+def file_view(request, file_id):
+    """Serve a private file after checking the viewer may see what it's attached to."""
+    from django.http import FileResponse, Http404
+
+    from .files import open_file
+    from .models import StoredFile
+
+    if not request.user.is_authenticated or getattr(request, "school", None) is None:
+        raise Http404
+    stored = StoredFile.objects.filter(pk=file_id, school=request.school).first()
+    if stored is None or not _may_view_file(request, stored):
+        raise Http404  # never reveal whether a file exists
+    try:
+        fh = open_file(stored)
+    except (FileNotFoundError, OSError) as exc:
+        raise Http404 from exc
+    resp = FileResponse(fh, content_type=stored.content_type)
+    disposition = "attachment" if request.GET.get("download") else "inline"
+    resp["Content-Disposition"] = f'{disposition}; filename="{stored.pk}{_ext(stored)}"'
+    resp["Cache-Control"] = "private, max-age=300"
+    resp["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
+    return resp
+
+
+def _ext(stored):
+    return {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf",
+            "video/mp4": ".mp4"}.get(stored.content_type, "")
+
+
+def _may_view_file(request, stored):
+    if stored.purpose == "message":
+        from apps.connect.services import can_view_attachment
+        return can_view_attachment(request.user, request.school, stored)
+    if stored.purpose == "activity":
+        from apps.activities.services import can_view_media
+        return can_view_media(request.membership, stored)
+    if stored.purpose == "pickup":
+        from apps.safeguard.models import PickupPerson
+        from apps.safeguard.services import is_gate_staff, parent_links
+        p = PickupPerson.objects.filter(photo=stored).select_related("student").first()
+        if p is None:
+            return False
+        return is_gate_staff(request.membership) or parent_links(request.user, request.school, p.student).exists()
+    return False
+
+
+# ------------------------------------------------------------------ installable app (PWA)
+
+def manifest(request):
+    from django.http import JsonResponse
+    from django.templatetags.static import static
+    data = {
+        "name": "TOKLAK PORTALS", "short_name": "TOKLAK", "start_url": "/app/?source=pwa", "scope": "/",
+        "display": "standalone", "background_color": "#F3F4F6", "theme_color": "#1E40AF",
+        "description": "School management for Nigerian schools: students, results, attendance, messages and more.",
+        "icons": [{"src": static("icons/icon-192.png"), "sizes": "192x192", "type": "image/png"},
+                  {"src": static("icons/icon-512.png"), "sizes": "512x512", "type": "image/png"},
+                  {"src": static("icons/maskable-512.png"), "sizes": "512x512", "type": "image/png",
+                   "purpose": "maskable"}],
+    }
+    resp = JsonResponse(data)
+    resp["Content-Type"] = "application/manifest+json"
+    return resp
+
+
+def service_worker(request):
+    import hashlib
+    import os
+
+    from django.shortcuts import render
+    from django.templatetags.static import static
+    # New static file hashes (or a new deploy) → new cache name → old cache cleared.
+    seed = os.environ.get("RENDER_GIT_COMMIT", "") + static("css/toklak.css") + static("js/ai-agent.js")
+    version = hashlib.sha256(seed.encode()).hexdigest()[:12]
+    resp = render(request, "core/sw.js", {"version": version}, content_type="application/javascript")
+    resp["Cache-Control"] = "no-cache"
+    resp["Service-Worker-Allowed"] = "/"
+    return resp
+
+
+def offline(request):
+    from django.shortcuts import render
+    return render(request, "core/offline.html")

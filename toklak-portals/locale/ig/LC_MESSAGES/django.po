@@ -1,0 +1,268 @@
+# Igbo translations for TOKLAK PORTALS.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the TOKLAK PORTALS project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: TOKLAK PORTALS 0.9\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-05 13:19+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: ig\n"
+"Language-Team: ig <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "Overview"
+msgstr "Nchịkọta"
+
+msgid "Learning"
+msgstr "Mmụta"
+
+msgid "Community"
+msgstr "Obodo"
+
+msgid "Operations"
+msgstr "Ọrụ"
+
+msgid "Insights"
+msgstr "Nghọta"
+
+msgid "Intelligence"
+msgstr "Ọgụgụ isi"
+
+msgid "Administration"
+msgstr "Nchịkwa"
+
+msgid "Account"
+msgstr "Akaụntụ"
+
+msgid "Dashboard"
+msgstr "Peeji isi"
+
+msgid "Academics"
+msgstr "Agụmakwụkwọ"
+
+msgid "Students"
+msgstr "Ụmụ akwụkwọ"
+
+msgid "Teachers & Staff"
+msgstr "Ndị nkuzi na ndị ọrụ"
+
+msgid "Classroom Activity Centre"
+msgstr "Ihe omume klaasị"
+
+msgid "Library"
+msgstr "Ọbá akwụkwọ"
+
+msgid "FamilyLink"
+msgstr "FamilyLink"
+
+msgid "School Connect"
+msgstr "Ozi ụlọ akwụkwọ"
+
+msgid "Events & Calendar"
+msgstr "Mmemme na kalenda"
+
+msgid "Clubs, Sports & Activities"
+msgstr "Otu na egwuregwu"
+
+msgid "Finance"
+msgstr "Ego"
+
+msgid "Campus Store"
+msgstr "Ụlọ ahịa ụlọ akwụkwọ"
+
+msgid "Attendance"
+msgstr "Ọbịbịa"
+
+msgid "Human Resources"
+msgstr "Ndị ọrụ"
+
+msgid "Procurement"
+msgstr "Ịzụta ihe"
+
+msgid "Transport"
+msgstr "Njem"
+
+msgid "Boarding & Accommodation"
+msgstr "Ebe obibi"
+
+msgid "Facilities & Maintenance"
+msgstr "Ụlọ na nrụzi"
+
+msgid "Health & Welfare"
+msgstr "Ahụike na ọdịmma"
+
+msgid "Security & Visitors"
+msgstr "Nchekwa na ndị ọbịa"
+
+msgid "Reports & Analytics"
+msgstr "Akụkọ"
+
+msgid "Omega (AI)"
+msgstr "Omega (AI)"
+
+msgid "Certificates & Alumni"
+msgstr "Asambodo"
+
+msgid "Complaints & Support"
+msgstr "Mkpesa na enyemaka"
+
+msgid "Notifications"
+msgstr "Ọkwa"
+
+msgid "Subscription & Billing"
+msgstr "Ndebanye aha na ịkwụ ụgwọ"
+
+msgid "Integrations"
+msgstr "Njikọ"
+
+msgid "Settings"
+msgstr "Ntọala"
+
+msgid "Help & Documentation"
+msgstr "Enyemaka"
+
+msgid "My children"
+msgstr "Ụmụ m"
+
+msgid "My record"
+msgstr "Ndekọ m"
+
+msgid "My CBT tests"
+msgstr "Ule CBT m"
+
+msgid "Safety & pickup"
+msgstr "Nchekwa na ịkpọrọ nwa"
+
+msgid "Gate: child pickup"
+msgstr "Ọnụ ụzọ: ịkpọrọ nwa"
+
+msgid "Data requests"
+msgstr "Arịrịọ data"
+
+msgid "My staff record & payslips"
+msgstr "Ndekọ ọrụ m na akwụkwọ ụgwọ"
+
+msgid "My data & privacy"
+msgstr "Data m na nzuzo"
+
+msgid "Switch school…"
+msgstr "Gbanwee ụlọ akwụkwọ…"
+
+msgid "Install app"
+msgstr "Wụnye app"
+
+msgid "Log out"
+msgstr "Pụọ"
+
+msgid "Ask Omega"
+msgstr "Jụọ Omega"
+
+msgid "New chat"
+msgstr "Mkparịta ụka ọhụrụ"
+
+msgid "New"
+msgstr "Ọhụrụ"
+
+msgid "What should I do?"
+msgstr "Gịnị ka m ga-eme?"
+
+msgid "Send"
+msgstr "Ziga"
+
+msgid "Omega has prepared this. Nothing has been saved yet."
+msgstr "Omega akwadoola nke a. Ọ dịbeghị ihe echekwara."
+
+msgid "Confirm"
+msgstr "Kwado"
+
+msgid "Cancel"
+msgstr "Kagbuo"
+
+msgid "Not linked yet"
+msgstr "Ejikọbeghị"
+
+msgid "Waiting for verification"
+msgstr "Na-echere nkwenye"
+
+msgid "No children to show"
+msgstr "Enweghị ụmụaka a ga-egosi"
+
+msgid "The school hasn't shared attendance with you."
+msgstr "Ụlọ akwụkwọ ekereghị gị ndekọ ọbịbịa."
+
+msgid "Results"
+msgstr "Nsonaazụ"
+
+msgid "View report card"
+msgstr "Lee kaadị akụkọ"
+
+msgid "The school hasn't shared results with you."
+msgstr "Ụlọ akwụkwọ ekereghị gị nsonaazụ."
+
+msgid "Fees"
+msgstr "Ụgwọ akwụkwọ"
+
+msgid "See invoices and receipts"
+msgstr "Lee akwụkwọ ụgwọ na nnata"
+
+msgid "The school hasn't shared fees with you."
+msgstr "Ụlọ akwụkwọ ekereghị gị ụgwọ akwụkwọ."
+
+msgid "Class activities & events"
+msgstr "Ihe omume klaasị na mmemme"
+
+msgid "Photos from class"
+msgstr "Foto si klaasị"
+
+msgid "School calendar"
+msgstr "Kalenda ụlọ akwụkwọ"
+
+msgid "Messages & class group"
+msgstr "Ozi na otu klaasị"
+
+msgid "Safety & consent"
+msgstr "Nchekwa na nkwenye"
+
+#, python-format
+msgid "Who can collect %(name)s"
+msgstr "Ònye nwere ike ịkpọrọ %(name)s"
+
+msgid "One-time pickup code"
+msgstr "Koodu ịkpọrọ nwa otu ugboro"
+
+msgid "Create code"
+msgstr "Mepụta koodu"
+
+msgid "Recent pickups"
+msgstr "Ịkpọrọ nwa n'oge na-adịbeghị anya"
+
+msgid "Your choices"
+msgstr "Nhọrọ gị"
+
+msgid "Save choices"
+msgstr "Chekwaa nhọrọ"
+
+msgid "Approved"
+msgstr "Akwadoro"
+
+msgid "Waiting for school"
+msgstr "Na-echere ụlọ akwụkwọ"
+
+msgid "Fees & payments"
+msgstr "Ụgwọ akwụkwọ na ịkwụ ụgwọ"
+
+msgid "How to pay"
+msgstr "Otu esi akwụ ụgwọ"
+
+msgid "Paid"
+msgstr "Akwụọla"
+

@@ -1,0 +1,6 @@
+{% extends "app_base.html" %}
+{% block page_title %}My attendance{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My attendance</h1><p class="muted small" style="margin:0">{{ s.full_name }}{% if term %} · {{ term.name }}{% endif %}</p></div></div>
+<div class="card">{% include "attendance/_summary.html" %}{% include "attendance/_recent.html" %}</div>
+{% endblock %}

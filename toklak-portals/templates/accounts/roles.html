@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% block page_title %}Roles{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>Roles & permissions</h1></div></div>
+{% if can_manage %}<form method="post" class="card inline-form" style="margin-bottom:1rem;flex-wrap:wrap">{% csrf_token %}<strong style="margin-right:.5rem">New custom role</strong>
+<input type="text" name="name" placeholder="e.g. Bursar, Exams Officer" required maxlength="80"><select name="copy_from" aria-label="Start from"><option value="">Start empty</option>{% for r in roles %}<option value="{{ r.pk }}">Copy {{ r.name }}</option>{% endfor %}</select><button class="btn btn-primary btn-sm">Create</button></form>{% endif %}
+{% for role in roles %}
+<div class="card">
+  <div class="section-title"><h3 style="margin:0">{{ role.name }} {% if role.is_system %}<span class="badge">Built-in</span>{% else %}<span class="badge badge-info">Custom</span>{% endif %} <span class="muted small">· {{ role.n }} member{{ role.n|pluralize }}</span></h3>
+  {% if can_manage %}<a class="btn btn-sm" href="{% url 'accounts:role_edit' role.pk %}">{% if role.key == "head_admin" %}View{% else %}Edit{% endif %}</a>{% endif %}</div>
+  <div class="perm-chips">{% for p in role.permissions.all %}<span class="badge" title="{{ p.description }}">{{ p.code }}</span>{% empty %}<span class="muted small">No permissions</span>{% endfor %}</div>
+</div>
+{% endfor %}
+{% endblock %}

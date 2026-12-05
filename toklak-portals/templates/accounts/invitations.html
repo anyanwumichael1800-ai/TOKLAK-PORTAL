@@ -1,0 +1,31 @@
+{% extends "app_base.html" %}
+{% block page_title %}Invitations{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>Invitations</h1></div></div>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Invite by email</h2>
+    <p class="small muted">Single-use, valid for 7 days, and only works for the email you enter. Admins join through the Head Admin's invite link instead; teachers can also join with the teacher code.</p>
+    <form method="post" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Create invitation</button></form>
+  </div>
+  <div class="card table-wrap">
+    <h2>Recent invitations</h2>
+    <table class="table">
+      <thead><tr><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for inv in invites %}
+        <tr>
+          <td class="small">{{ inv.contact }}</td>
+          <td class="small">{{ inv.role.name }}</td>
+          <td>{% if inv.accepted_at %}<span class="badge badge-ok">Accepted</span>{% elif inv.revoked_at %}<span class="badge">Revoked</span>{% elif inv.is_usable %}<span class="badge badge-info">Pending</span>{% else %}<span class="badge badge-warn">Expired</span>{% endif %}</td>
+          <td style="white-space:nowrap">{% if inv.is_usable %}
+            <details><summary class="small">Link</summary><div class="linkbox">{{ request.scheme }}://{{ request.get_host }}{% url 'accounts:accept_invite' inv.token %}</div></details>
+            <form method="post" action="{% url 'accounts:invitation_revoke' inv.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm btn-danger">Revoke</button></form>
+          {% endif %}</td>
+        </tr>
+      {% empty %}<tr><td colspan="4" class="empty">No invitations yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

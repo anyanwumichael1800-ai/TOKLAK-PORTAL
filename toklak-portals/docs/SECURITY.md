@@ -1,0 +1,82 @@
+# Security
+
+## In place (Phase A)
+- **Tenant isolation**: school resolved from server session + DB membership check on every request; all lookups scoped to `request.school`; cross-school ids → 404. Tested against session tampering.
+- **Authorization**: per-school DB roles/permissions; enforced in views and in `services.py` (not just hidden buttons).
+- **Protected Head Admin**: DB constraint (one head per school) + service rules.
+- **Supabase Data API closed**: RLS deny-all on every public table (`harden_supabase`, runs on each deploy).
+- **Passwords**: Django PBKDF2 hashing; min 10 chars; common/numeric/similar-to-name rejected.
+- **Login throttling**: 5 failures / 15 min per email+IP (shared DB cache); throttles are audited.
+- **Sessions**: HttpOnly, SameSite=Lax, Secure in production, 12-hour lifetime; logout is POST-only.
+- **Transport**: HTTPS redirect, HSTS, `X-Frame-Options: DENY`, nosniff, same-origin referrer policy.
+- **CSRF** on all forms; **XSS**: Django auto-escaping, no `|safe` on user data; brand colour validated as hex.
+- **Open redirect** blocked on `?next=`.
+- **Audit log** append-only; metadata keys containing password/secret/token/key/code are redacted.
+- **Secrets** only from environment; never displayed (integration page shows presence only); `.env` git-ignored; production refuses to boot without `DJANGO_SECRET_KEY`.
+- **Django admin** disabled unless `DJANGO_ADMIN_PATH` is set to a secret path.
+- **Parents cannot self-register**; invitations are single-use, email-bound, expire in 7 days.
+- **No third-party scripts** at runtime (Alpine.js vendored).
+
+## Children's data (Phase B)
+- A guardian sees a child only if: their guardian record is linked to their login **in this school**, the school has **verified** them, the link is **active**, and it is **not custody-restricted**. One function (`familylink/access.py`) decides this; every portal view uses it.
+- The selected child is re-validated on every request, so ending a link, removing verification or adding a custody restriction takes effect on the next page load.
+- Parents cannot self-register or self-verify; accepting an admission never verifies a guardian.
+- Teachers can see the student directory but not guardian contacts, addresses or family details.
+- Custody restrictions require a written note; verification records method, who and when; all are audited.
+
+## Teachers' access (Phase C)
+- Without `students.view_all`/`students.manage`, a teacher sees only students actively enrolled this year in a class they lead or teach; other students' pages return 404.
+- Registers can be taken only for those classes (or by `attendance.manage`), only for enrolled students, never for future dates; every save is audited with what changed.
+
+## Results (sprint 4)
+- Only the assigned subject teacher (or `results.manage`) can enter scores, only for students on that class's roster, only while the sheet is draft/returned.
+- Approval, return, reopen and publish need `results.approve`; every step is recorded on the sheet and in the audit log.
+- Parents and students see published subjects only; reopening a published sheet hides it immediately. Parents also need the per-child results permission.
+
+## Sprint 5 additions
+- **Two-step sign-in** (TOTP): secret encrypted with a key derived from `DJANGO_SECRET_KEY`; each code usable once; 8 hashed single-use recovery codes; code entry throttled; the session isn't signed in until the code is checked (5-minute window). Required for platform admins.
+- **Email verification**: signed, 3-day links tied to the current email; enforced automatically once Resend is configured.
+- **Role editor**: you can't grant permissions you don't hold, edit your own role, or change the Head Admin role; only the Head Admin edits the Admin role.
+- **Headers**: Content-Security-Policy (self-only; scripts still need inline/eval), Permissions-Policy, Cross-Origin-Opener-Policy.
+- **Owner console**: requires platform admin + 2FA + matching `PLATFORM_OWNER_EMAIL`; everyone else gets 404. The email log stores recipient domains only.
+- ⚠️ Rotating `DJANGO_SECRET_KEY` invalidates all 2FA secrets (users must set it up again) and all sessions.
+
+## Communication (Sprint 6)
+- Who may message whom is decided on the server for every new conversation; parents can't contact other parents or students, students only their teachers.
+- Only participants can read or post in a conversation (others get 404); removed members can't post.
+- Reported messages: moderators see the reported message and the three before it, nothing else; hiding is audited.
+- Announcements require `announcements.post`; the sender confirms the exact text and recipient count, and the send is refused if either changed after review.
+- Notification links are internal paths only; email delivery outcomes are recorded without message bodies.
+
+## Files & activities (Sprint 7)
+- Files live in a private bucket (or a private folder in development) under random keys; there is no public URL. Every download goes through `/app/files/<uuid>/`, which checks the viewer can see the message or activity the file belongs to; otherwise 404.
+- File type is detected from its bytes; only JPEG/PNG/WebP, PDF and MP4 are accepted. Photos are re-encoded, removing GPS location and camera details. Served files carry a sandboxing CSP and `nosniff`.
+- Activities reach families only after review and publication; taking one down hides its media immediately.
+
+## Payments, plans, AI and operations (0.8.0)
+- Paystack is the only gateway, and it takes subscription money only; school fees are never paid through TOKLAK (a fee transaction would be rejected, not applied). Checkout starts on the server (the secret key never reaches browsers). A payment counts only after the server re-verifies it with Paystack and the amount and currency match exactly; each reference is applied once, however many times Paystack calls back. Webhooks need a valid HMAC-SHA512 signature and are de-duplicated; the webhook's own amount is never trusted.
+- Staff can't record "online" payments by hand; every manual payment needs a unique reference; reversals keep the receipt on record. Money is stored as whole kobo (no rounding drift).
+- Plan entitlements are enforced on the server for every request (middleware), not just hidden in menus. Only `subscription.manage` holders pay for the school; personal AI plans never unlock school modules.
+- AI: tools run as the signed-in member through the same visibility functions as pages, and only if the plan includes the module. Tool output is treated as data (system rules say to ignore instructions inside it). Any change is a proposal the person must confirm; permissions are re-checked at confirmation and each proposal runs once. Requests are rate-limited and credit-checked before calling OpenAI; the key stays on the server.
+- Imports write nothing until the preview is approved; each import runs once and is audited.
+- Health records are visible only to `health.manage` (School Nurse role and admins); guardians are told only that a child was sent home. Complaint handlers don't see a hidden filer's name. The certificate verification page shows only school, student name, title, date and validity, and is rate-limited per IP.
+- Approvals can't be self-approved (leave, purchase requests).
+
+## 0.9 additions
+- Omega: the browser only *animates* steps; the change happens on the server after Confirm, with permissions re-checked and a single execution. Tools never return more than the page would show the same person. No tools exist for passwords, two-step sign-in, recovery codes, emails, payments, removing the Head Admin or deleting the school. Paused for students during CBT attempts; parents can opt a child out of AI use.
+- CBT: correct answers and explanations are never sent while a test is open; option order is shuffled per attempt and mapped back on the server; the deadline is set when the attempt starts and enforced server-side; page-leaving is counted for teachers.
+- Pickup: codes are 6 digits, valid for one use on one day, rate-limited at the gate (20 tries / 10 min per staff); restricted guardians are flagged "DO NOT RELEASE"; every release is logged and parents notified. Pickup photos are private files served only to gate staff and the child's guardians.
+- Staff bank account numbers, pension PINs and tax IDs are encrypted at rest (Fernet, key derived from `DJANGO_SECRET_KEY`); only payroll staff see the account numbers (bank schedule download is audited). Payroll must be approved by a second person when one exists.
+- Service worker caches static files only, never school pages. CSV exports are protected against spreadsheet formula injection.
+- Data-protection: self-service JSON export (rate-limited, audited), requests to the school with recorded answers, consent history kept append-only.
+
+## Credential rotation
+1. Create the new key at the provider.
+2. Update it in Render → Environment → Save (service restarts).
+3. Confirm the Integrations page shows "Configured" and the feature works.
+4. Revoke the old key at the provider.
+Paystack: after rotating the secret key, webhooks signed with the old key are rejected; nothing else changes. OpenAI: rotate any time.
+Teacher code / admin link: rotate from Settings → Teacher code & admin link (old one stops working instantly).
+
+## Open items
+See KNOWN_ISSUES.md (email verification, 2FA, per-IP global rate limits, Content-Security-Policy header).

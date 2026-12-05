@@ -1,0 +1,28 @@
+{% extends "app_base.html" %}
+{% block page_title %}Promotion{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Academics</h1></div>
+{% with tab="promotion" %}{% include "academics/_tabs.html" %}{% endwith %}
+{% if not from_year %}<div class="card empty">Set a current academic year first.</div>
+{% elif not to_year %}<div class="card"><h2>End-of-year promotion</h2><p>Create next year's academic year first (Academics → Years & terms, leave “Make current” unticked), then come back here to move students into it.</p><a class="btn" href="{% url 'academics:setup' %}">Years & terms</a></div>
+{% else %}
+<form method="post" class="card">{% csrf_token %}
+  <input type="hidden" name="from" value="{{ from_year.pk }}">
+  <h2>Move students from {{ from_year.name }} to
+    <select name="to" aria-label="Target year">{% for y in later %}<option value="{{ y.pk }}" {% if y.pk == to_year.pk %}selected{% endif %}>{{ y.name }}</option>{% endfor %}</select></h2>
+  <p class="small muted">For each class, choose where its students go. Tick any student who is repeating the class. Students already placed in the new year are left alone, so you can run this more than once. Nothing changes this year's records.</p>
+  {% for r in rows %}
+  <div style="border-top:1px solid var(--line);padding:.75rem 0">
+    <div class="section-title"><h3 style="margin:0">{{ r.cls.name }} <span class="muted small">· {{ r.students|length }} student{{ r.students|length|pluralize }}</span></h3>
+      <select name="to_{{ r.cls.pk }}" aria-label="Destination for {{ r.cls.name }}">
+        <option value="skip">— Don't move —</option>
+        {% for c in classes %}<option value="{{ c.pk }}" {% if r.suggest and c.pk == r.suggest.pk %}selected{% endif %}>→ {{ c.name }}</option>{% endfor %}
+        <option value="graduate" {% if not r.suggest and r.students %}selected{% endif %}>🎓 Graduate (leave school)</option>
+      </select></div>
+    {% if r.students %}<details><summary class="small">Repeating students</summary><div class="checks" style="columns:2;margin-top:.5rem">{% for s in r.students %}<label><input type="checkbox" name="repeat" value="{{ s.pk }}"> {{ s.full_name }}</label>{% endfor %}</div></details>{% endif %}
+  </div>
+  {% endfor %}
+  <button class="btn btn-primary" onclick="return confirm('Move students into {{ to_year.name|escapejs }} as shown? Graduating students will be marked as graduated.')">Run promotion</button>
+</form>
+{% endif %}
+{% endblock %}

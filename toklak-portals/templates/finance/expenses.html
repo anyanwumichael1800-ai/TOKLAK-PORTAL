@@ -1,0 +1,21 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Expenses{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Expenses</h1></div></div>
+{% include "finance/_nav.html" with tab="expenses" %}
+<div class="grid side-layout wide">
+<div class="card table-wrap"><table class="table"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th></th></tr></thead><tbody>
+{% for e in items %}<tr {% if e.reversed_at %}style="opacity:.55"{% endif %}><td class="small">{{ e.spent_on|date:"j M Y" }}</td><td>{{ e.get_category_display }}</td><td>{{ e.description }}{% if e.reference %} <span class="mono small">{{ e.reference }}</span>{% endif %}{% if e.reversed_at %}<br><span class="small">Reversed: {{ e.reversal_reason }}</span>{% endif %}</td><td>{{ e.amount_kobo|naira }}</td>
+<td>{% if not e.reversed_at %}<form method="post" class="inline-form" onsubmit="return confirm('Reverse this expense?')">{% csrf_token %}<input type="hidden" name="action" value="reverse"><input type="hidden" name="expense" value="{{ e.pk }}"><input name="reason" placeholder="Reason" required style="width:7rem"><button class="btn btn-sm">Reverse</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="muted small">No expenses recorded.</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" class="card">{% csrf_token %}<h2>Record expense</h2>
+  <div class="field"><label>Category</label><select name="category">{% for k, v in categories %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Description</label><input name="description" required></div>
+  <div class="field"><label>Amount (₦)</label><input name="amount" inputmode="decimal" required></div>
+  <div class="field"><label>Date</label><input type="date" name="spent_on" value="{{ today|date:'Y-m-d' }}"></div>
+  <div class="field"><label>Reference (optional)</label><input name="reference"></div>
+  <button class="btn btn-primary">Save</button>
+</form>
+</div>
+{% endblock %}

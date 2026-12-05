@@ -1,0 +1,48 @@
+from django.conf import settings
+from django.contrib import admin
+from django.urls import include, path
+
+from apps.core import views as core_views
+from apps.finance import views as finance_views
+from apps.ops import views as ops_views
+from apps.safeguard import views as safeguard_views
+
+urlpatterns = [
+    path("", core_views.landing, name="landing"),
+    path("healthz", core_views.healthz, name="healthz"),
+    path("manifest.webmanifest", core_views.manifest, name="manifest"),
+    path("sw.js", core_views.service_worker, name="service_worker"),
+    path("offline/", core_views.offline, name="offline"),
+    path("privacy/", safeguard_views.privacy, name="privacy"),
+    path("app/files/<uuid:file_id>/", core_views.file_view, name="file"),
+    path("app/", include("apps.safeguard.urls")),
+    path("app/", include("apps.dashboard.urls")),
+    path("app/m/", include("apps.navigation.urls")),
+    path("app/students/", include("apps.students.urls")),
+    path("app/familylink/", include("apps.familylink.urls")),
+    path("app/academics/", include("apps.academics.urls")),
+    path("app/attendance/", include("apps.attendance.urls")),
+    path("app/results/", include("apps.results.urls")),
+    path("app/notifications/", include("apps.notifications.urls")),
+    path("app/connect/", include("apps.connect.urls")),
+    path("app/events/", include("apps.events.urls")),
+    path("app/activities/", include("apps.activities.urls")),
+    path("app/finance/", include("apps.finance.urls")),
+    path("app/billing/", include("apps.billing.urls")),
+    path("app/store/", include("apps.store.urls")),
+    path("app/ai/", include("apps.ai.urls")),
+    path("app/ops/", include("apps.ops.urls")),
+    path("app/reports/", include("apps.reports.urls")),
+    path("app/staff/", include("apps.staff.urls")),
+    path("app/academics/plan/", include("apps.planning.urls")),
+    path("app/academics/cbt/", include("apps.cbt.urls")),
+    path("webhooks/paystack", finance_views.webhook, name="paystack_webhook"),
+    path("verify/<str:code>/", ops_views.verify_certificate, name="verify_certificate"),
+    path("accounts/", include("apps.accounts.urls")),
+    path("platform/", include("apps.platform_admin.urls")),
+]
+
+# Django's built-in admin is for emergency data repair only; keep it off unless
+# explicitly enabled, and never at a guessable path.
+if getattr(settings, "DJANGO_ADMIN_PATH", ""):
+    urlpatterns.append(path(settings.DJANGO_ADMIN_PATH, admin.site.urls))

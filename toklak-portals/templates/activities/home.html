@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block page_title %}Classroom activities{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Classroom activities</h1><p class="muted small" style="margin:0">Photos and videos from class, shared with families after review.</p></div>
+{% if can_post %}<a class="btn btn-primary" href="{% url 'activities:new' %}">📷 New activity</a>{% endif %}</div>
+{% if is_reviewer or can_post %}<nav class="tabs"><a href="?" class="{% if not status %}on{% endif %}">All</a>{% for v, l in statuses %}<a href="?status={{ v }}" class="{% if status == v %}on{% endif %}">{{ l }}{% if v == "submitted" and pending %} <span class="badge badge-info">{{ pending }}</span>{% endif %}</a>{% endfor %}</nav>{% endif %}
+<div class="act-grid">
+{% for a in page %}<a class="act-card" href="{% url 'activities:detail' a.pk %}">
+  <div class="act-thumb">{% with first=a.media.first %}{% if first and first.file.kind == "image" %}<img src="{% url 'file' first.file.pk %}" alt="" loading="lazy">{% elif first %}🎬 Video{% else %}No photos yet{% endif %}{% endwith %}</div>
+  <div class="act-body"><strong>{{ a.title }}</strong><div class="small muted">{{ a.school_class.name }} · {{ a.activity_date|date:"j M Y" }}</div>
+  {% if is_reviewer or a.author_id == request.user.pk %}<span class="badge status-act-{{ a.status }}">{{ a.get_status_display }}</span>{% endif %}</div>
+</a>{% empty %}<div class="card empty" style="grid-column:1/-1">No activities to show yet.</div>{% endfor %}
+</div>
+{% if page.has_other_pages %}<p class="small" style="margin-top:1rem">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&status={{ status }}">← Newer</a>{% endif %} Page {{ page.number }} of {{ page.paginator.num_pages }} {% if page.has_next %}<a href="?page={{ page.next_page_number }}&status={{ status }}">Older →</a>{% endif %}</p>{% endif %}
+{% endblock %}

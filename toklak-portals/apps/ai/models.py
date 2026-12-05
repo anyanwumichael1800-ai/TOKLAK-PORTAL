@@ -1,0 +1,70 @@
+from django.conf import settings
+from django.db import models
+
+from apps.core.models import TenantScopedModel
+
+
+class AIConversation(TenantScopedModel):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ai_conversations")
+    title = models.CharField(max_length=120, default="New chat")
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+
+class AIMessage(TenantScopedModel):
+    conversation = models.ForeignKey(AIConversation, on_delete=models.CASCADE, related_name="messages")
+    role = models.CharField(max_length=10)  # user / assistant / tool
+    content = models.TextField()
+    tool_name = models.CharField(max_length=60, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+
+class AIAction(TenantScopedModel):
+    """A consequential operation the AI proposed. Nothing happens until the user
+    confirms; permissions are re-checked at execution; executed at most once."""
+
+    PROPOSED, EXECUTED, REJECTED, FAILED = "proposed", "executed", "rejected", "failed"
+    conversation = models.ForeignKey(AIConversation, on_delete=models.CASCADE, related_name="actions")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    tool = models.CharField(max_length=60)
+    args = models.JSONField(default=dict)
+    summary = models.TextField()
+    steps = models.JSONField(default=list, blank=True)  # on-screen walk-through shown before Confirm
+    status = models.CharField(max_length=10, default=PROPOSED)
+    result = models.JSONField(default=dict, blank=True)
+    executed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class AIUsage(models.Model):
+    school = models.ForeignKey("tenants.School", on_delete=models.CASCADE, related_name="+")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    model = models.CharField(max_length=60)
+    prompt_tokens = models.PositiveIntegerField(default=0)
+    completion_tokens = models.PositiveIntegerField(default=0)
+    charged_to = models.CharField(max_length=10)  # school / personal
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+class ImportJob(TenantScopedModel):
+    """Spreadsheet import following the spec's workflow: upload → map → preview →
+    duplicates/errors → approve → execute → audit → results."""
+
+    UPLOADED, PREVIEWED, EXECUTED, CANCELLED = "uploaded", "previewed", "executed", "cancelled"
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    kind = models.CharField(max_length=20, default="students")
+    filename = models.CharField(max_length=150)
+    headers = models.JSONField(default=list)
+    rows = models.JSONField(default=list)  # raw cell values (strings)
+    mapping = models.JSONField(default=dict, blank=True)
+    preview = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=10, default=UPLOADED)
+    results = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]

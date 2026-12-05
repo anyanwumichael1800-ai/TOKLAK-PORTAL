@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% block page_title %}{% if e %}Edit event{% else %}Add event{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'events:calendar' %}">Calendar</a></div><h1>{% if e %}Edit event{% else %}Add event{% endif %}</h1></div></div>
+<form method="post" class="card" style="max-width:640px" novalidate>{% csrf_token %}
+  {% include "partials/form.html" %}
+  <div class="field"><label>Classes (for "Specific classes")</label><div class="checks" style="columns:3">{% for c in classes %}<label><input type="checkbox" name="classes" value="{{ c.pk }}" {% if c.pk in chosen %}checked{% endif %}> {{ c.name }}</label>{% empty %}<span class="muted small">No classes yet.</span>{% endfor %}</div></div>
+  <button class="btn btn-primary">Save event</button>
+</form>
+{% endblock %}

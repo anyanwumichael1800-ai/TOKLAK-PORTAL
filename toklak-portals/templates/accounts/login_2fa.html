@@ -1,0 +1,12 @@
+{% extends "auth_base.html" %}
+{% block title %}Enter your code · TOKLAK PORTALS{% endblock %}
+{% block card %}
+<h1>Two-step sign-in</h1>
+<p class="muted small">Open your authenticator app and enter the 6-digit code for TOKLAK PORTALS. Lost your phone? Enter one of your recovery codes instead.</p>
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+<form method="post" novalidate>{% csrf_token %}
+  <div class="field"><label for="code">Code</label><input id="code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" autofocus required maxlength="12"></div>
+  <button class="btn btn-primary btn-block">Verify</button>
+</form>
+<p class="small muted" style="margin-top:1rem"><a href="{% url 'accounts:login' %}">Start again</a></p>
+{% endblock %}

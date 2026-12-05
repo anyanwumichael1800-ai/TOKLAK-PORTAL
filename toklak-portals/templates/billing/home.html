@@ -1,0 +1,39 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Subscription & Billing{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Subscription & Billing</h1><p class="muted small" style="margin:0">{{ request.school.name }}</p></div>
+<a class="btn btn-sm" href="{% url 'billing:me' %}">My personal AI plan</a></div>
+
+<div class="grid grid-3" style="margin-bottom:1rem">
+  <div class="card kpi"><div class="label">Current plan</div><div class="value">{{ st.plan.name|default:"None" }}</div>
+    <div class="small">{% if st.status == "trial" %}<span class="badge badge-info">Free trial</span>{% elif st.status == "active" %}<span class="badge badge-ok">Active</span>{% elif st.status == "grace" %}<span class="badge badge-warn">Grace period</span>{% else %}<span class="badge badge-bad">Expired</span>{% endif %}</div></div>
+  <div class="card kpi"><div class="label">{% if st.status == "grace" %}Grace ends{% else %}Renews / ends{% endif %}</div>
+    <div class="value">{% if st.status == "grace" %}{{ st.grace_end|date:"j M Y" }}{% else %}{{ st.period_end|date:"j M Y"|default:"—" }}{% endif %}</div>
+    {% if st.status == "trial" or st.status == "active" %}<div class="small muted">{{ st.days_left }} day{{ st.days_left|pluralize }} left</div>{% endif %}</div>
+  <div class="card kpi"><div class="label">School AI credits this month</div><div class="value">{{ credits.school_left }} / {{ credits.school_allow }}</div><div class="small muted">Used first; then personal credits.</div></div>
+</div>
+{% if st.status == "grace" %}<div class="alert alert-warning">Your plan ended on {{ st.period_end|date:"j M Y" }}. Everything keeps working until {{ st.grace_end|date:"j M Y" }}; after that only core features stay on until you renew. No data is ever deleted.</div>{% endif %}
+{% if st.status == "expired" %}<div class="alert alert-error">Your subscription has ended. Core features still work and your data is safe. Renew below to switch everything back on.</div>{% endif %}
+{% if can_pay and not paystack %}<div class="alert alert-info">Online payment isn't configured yet. Contact TOKLAK support to pay by transfer; your plan will be updated manually.</div>{% endif %}
+
+<h2>Plans</h2>
+<div class="grid grid-3" style="margin-bottom:1rem">
+{% for p in plans %}<div class="card"{% if st.plan == p %} style="outline:2px solid var(--primary,#2563eb)"{% endif %}>
+  <h3 style="margin-top:0">{{ p.name }} {% if st.plan == p %}<span class="badge badge-ok">Current</span>{% endif %}</h3>
+  <div style="font-size:1.4rem;font-weight:700">{{ p.price_monthly_kobo|naira }}<span class="small muted"> / month</span></div>
+  {% if p.price_annual_kobo %}<div class="small muted">or {{ p.price_annual_kobo|naira }} / year</div>{% endif %}
+  <p class="small">{{ p.description }}</p>
+  <p class="small"><strong>{{ p.ai_credits_monthly }}</strong> AI requests / month<br>
+  {% if "*" in p.modules %}Every module{% else %}Modules: {{ p.modules|join:", " }}{% endif %}</p>
+  {% if can_pay and paystack %}<form method="post" action="{% url 'billing:checkout' p.code %}" class="toolbar" style="margin:0">{% csrf_token %}
+    <button class="btn btn-primary btn-sm" name="period" value="monthly">Pay monthly</button>
+    {% if p.price_annual_kobo %}<button class="btn btn-sm" name="period" value="annual">Pay yearly</button>{% endif %}</form>{% endif %}
+</div>{% endfor %}
+</div>
+<p class="small muted">Prices are set by TOKLAK and may change; you always see the current price before paying. Payment is handled securely by Paystack; TOKLAK never sees your card.</p>
+
+{% if can_pay %}<div class="card"><h2>Payment history</h2><div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Reference</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+{% for t in history %}<tr><td>{{ t.created_at|date:"j M Y" }}</td><td class="mono">{{ t.reference }}</td><td>{{ t.metadata.plan }} ({{ t.metadata.period }})</td><td>{{ t.amount_kobo|naira }}</td><td>{{ t.status }}</td></tr>{% empty %}<tr><td colspan="5" class="muted small">No payments yet.</td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
+{% endblock %}

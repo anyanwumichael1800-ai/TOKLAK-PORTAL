@@ -1,0 +1,17 @@
+{% extends "auth_base.html" %}
+{% block title %}Register your school · TOKLAK PORTALS{% endblock %}
+{% block card %}
+<h1>Register your school</h1>
+<p class="muted small">You will become the school's Head Admin. Nobody can remove the Head Admin.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% with form=school_form %}{% include "partials/form.html" %}{% endwith %}
+  {% if account_form %}
+  <h3 style="margin-top:1rem">Your account</h3>
+  {% with form=account_form %}{% include "partials/form.html" %}{% endwith %}
+  {% else %}
+  <p class="small muted">You're signed in as {{ request.user.email }}; this school will be added to your account.</p>
+  {% endif %}
+  <button class="btn btn-primary btn-block">Register school</button>
+</form>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "app_base.html" %}
+{% load i18n %}
+{% load money %}
+{% block page_title %}{% translate "Fees & payments" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% translate "Fees & payments" %}</h1></div></div>
+{% if hidden %}<div class="alert alert-info">{{ hidden }} child{{ hidden|pluralize:"ren" }} not shown: the school hasn't shared fee information with your account for them.</div>{% endif %}
+<div class="card" style="margin-bottom:1rem"><div class="table-wrap"><table class="table"><thead><tr><th>Child</th><th>Term</th><th>Invoice</th><th>Total</th><th>Balance</th><th></th></tr></thead><tbody>
+{% for i in invoices %}<tr><td>{{ i.student.full_name }}</td><td class="small">{{ i.term.name }}</td><td><a class="mono" href="{% url 'finance:invoice' i.pk %}">{{ i.number }}</a></td><td>{{ i.total_kobo|naira }}</td><td>{{ i.balance_kobo|naira }}</td>
+<td>{% if i.balance_kobo > 0 %}<a class="btn btn-sm" href="{% url 'finance:invoice' i.pk %}">{% translate "How to pay" %}</a>{% else %}<span class="badge badge-ok">{% translate "Paid" %}</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="muted small">No invoices yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% if purchases %}<div class="card"><h2>Campus Store receipts</h2><table class="table"><tbody>{% for s in purchases %}<tr><td><a class="mono" href="{% url 'store:sale' s.pk %}">{{ s.number }}</a></td><td>{{ s.student.full_name }}</td><td class="small">{{ s.created_at|date:"j M Y" }}</td><td>{{ s.total_kobo|naira }}</td><td>{% if s.status == "refunded" %}<span class="badge badge-bad">Refunded</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% endblock %}

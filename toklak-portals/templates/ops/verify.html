@@ -1,0 +1,16 @@
+{% extends "auth_base.html" %}
+{% block title %}Certificate verification{% endblock %}
+{% block card %}
+<h1>Certificate verification</h1>
+{% if limited %}<p>Too many checks from your connection. Please wait a minute and try again.</p>
+{% elif c %}
+  {% if c.revoked_at %}<div class="alert alert-error"><strong>Revoked.</strong> This certificate is no longer valid.</div>{% else %}<div class="alert alert-success"><strong>Valid.</strong> This certificate was issued by the school below.</div>{% endif %}
+  <table class="kv"><tbody>
+    <tr><td>School</td><td>{{ c.school.name }}</td></tr>
+    <tr><td>Awarded to</td><td>{{ c.student.first_name }} {{ c.student.last_name }}</td></tr>
+    <tr><td>Certificate</td><td>{{ c.title }} ({{ c.get_kind_display }})</td></tr>
+    <tr><td>Issued</td><td>{{ c.issued_on|date:"j F Y" }}</td></tr>
+    <tr><td>Code</td><td class="mono">{{ c.code }}</td></tr>
+  </tbody></table>
+{% else %}<div class="alert alert-error">No certificate matches the code <span class="mono">{{ code }}</span>. Check it and try again.</div>{% endif %}
+{% endblock %}

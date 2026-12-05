@@ -1,0 +1,19 @@
+from django.urls import path
+
+from . import views
+
+app_name = "ai"
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("send/", views.send, name="send"),
+    path("c/<int:pk>/", views.home, name="conversation"),
+    path("c/<int:pk>/send/", views.send, name="send_to"),
+    path("c/<int:pk>/delete/", views.delete, name="delete"),
+    path("actions/<int:pk>/", views.action, name="action"),
+    path("api/ask/", views.api_ask, name="api_ask"),
+    path("api/actions/<int:pk>/", views.api_action, name="api_action"),
+    path("api/history/<int:pk>/", views.api_history, name="api_history"),
+    path("import/", views.import_home, name="import_home"),
+    path("import/<int:pk>/", views.import_job, name="import_job"),
+]

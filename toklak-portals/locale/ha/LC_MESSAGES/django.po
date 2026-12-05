@@ -1,0 +1,268 @@
+# Hausa translations for TOKLAK PORTALS.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the TOKLAK PORTALS project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: TOKLAK PORTALS 0.9\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-05 13:19+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: ha\n"
+"Language-Team: ha <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "Overview"
+msgstr "Taƙaitawa"
+
+msgid "Learning"
+msgstr "Koyo"
+
+msgid "Community"
+msgstr "Al'umma"
+
+msgid "Operations"
+msgstr "Ayyuka"
+
+msgid "Insights"
+msgstr "Bayanai"
+
+msgid "Intelligence"
+msgstr "Basira"
+
+msgid "Administration"
+msgstr "Gudanarwa"
+
+msgid "Account"
+msgstr "Asusu"
+
+msgid "Dashboard"
+msgstr "Shafin farko"
+
+msgid "Academics"
+msgstr "Karatu"
+
+msgid "Students"
+msgstr "Ɗalibai"
+
+msgid "Teachers & Staff"
+msgstr "Malamai da ma'aikata"
+
+msgid "Classroom Activity Centre"
+msgstr "Ayyukan aji"
+
+msgid "Library"
+msgstr "Ɗakin karatu"
+
+msgid "FamilyLink"
+msgstr "FamilyLink"
+
+msgid "School Connect"
+msgstr "Saƙonnin makaranta"
+
+msgid "Events & Calendar"
+msgstr "Abubuwan da kalanda"
+
+msgid "Clubs, Sports & Activities"
+msgstr "Kungiyoyi da wasanni"
+
+msgid "Finance"
+msgstr "Kuɗi"
+
+msgid "Campus Store"
+msgstr "Shagon makaranta"
+
+msgid "Attendance"
+msgstr "Halarta"
+
+msgid "Human Resources"
+msgstr "Ma'aikata"
+
+msgid "Procurement"
+msgstr "Sayayya"
+
+msgid "Transport"
+msgstr "Sufuri"
+
+msgid "Boarding & Accommodation"
+msgstr "Masauki"
+
+msgid "Facilities & Maintenance"
+msgstr "Kayayyaki da gyara"
+
+msgid "Health & Welfare"
+msgstr "Lafiya da walwala"
+
+msgid "Security & Visitors"
+msgstr "Tsaro da baƙi"
+
+msgid "Reports & Analytics"
+msgstr "Rahotanni"
+
+msgid "Omega (AI)"
+msgstr "Omega (AI)"
+
+msgid "Certificates & Alumni"
+msgstr "Takardun shaida"
+
+msgid "Complaints & Support"
+msgstr "Ƙorafi da taimako"
+
+msgid "Notifications"
+msgstr "Sanarwa"
+
+msgid "Subscription & Billing"
+msgstr "Biyan kuɗin sabis"
+
+msgid "Integrations"
+msgstr "Haɗin kai"
+
+msgid "Settings"
+msgstr "Saituna"
+
+msgid "Help & Documentation"
+msgstr "Taimako"
+
+msgid "My children"
+msgstr "'Ya'yana"
+
+msgid "My record"
+msgstr "Bayanaina"
+
+msgid "My CBT tests"
+msgstr "Jarrabawar CBT ta"
+
+msgid "Safety & pickup"
+msgstr "Tsaro da ɗaukar yaro"
+
+msgid "Gate: child pickup"
+msgstr "Ƙofa: ɗaukar yaro"
+
+msgid "Data requests"
+msgstr "Buƙatun bayanai"
+
+msgid "My staff record & payslips"
+msgstr "Bayanan aikina da albashi"
+
+msgid "My data & privacy"
+msgstr "Bayanaina da sirri"
+
+msgid "Switch school…"
+msgstr "Canja makaranta…"
+
+msgid "Install app"
+msgstr "Saka manhaja"
+
+msgid "Log out"
+msgstr "Fita"
+
+msgid "Ask Omega"
+msgstr "Tambayi Omega"
+
+msgid "New chat"
+msgstr "Sabuwar hira"
+
+msgid "New"
+msgstr "Sabo"
+
+msgid "What should I do?"
+msgstr "Me zan yi?"
+
+msgid "Send"
+msgstr "Aika"
+
+msgid "Omega has prepared this. Nothing has been saved yet."
+msgstr "Omega ya shirya wannan. Ba a ajiye komai ba tukuna."
+
+msgid "Confirm"
+msgstr "Tabbatar"
+
+msgid "Cancel"
+msgstr "Soke"
+
+msgid "Not linked yet"
+msgstr "Ba a haɗa ba tukuna"
+
+msgid "Waiting for verification"
+msgstr "Ana jiran tabbatarwa"
+
+msgid "No children to show"
+msgstr "Babu yara da za a nuna"
+
+msgid "The school hasn't shared attendance with you."
+msgstr "Makaranta ba ta raba bayanan halarta da kai ba."
+
+msgid "Results"
+msgstr "Sakamako"
+
+msgid "View report card"
+msgstr "Duba katin sakamako"
+
+msgid "The school hasn't shared results with you."
+msgstr "Makaranta ba ta raba sakamako da kai ba."
+
+msgid "Fees"
+msgstr "Kuɗin makaranta"
+
+msgid "See invoices and receipts"
+msgstr "Duba takardun kuɗi da rasit"
+
+msgid "The school hasn't shared fees with you."
+msgstr "Makaranta ba ta raba bayanan kuɗi da kai ba."
+
+msgid "Class activities & events"
+msgstr "Ayyukan aji da abubuwan da ke faruwa"
+
+msgid "Photos from class"
+msgstr "Hotuna daga aji"
+
+msgid "School calendar"
+msgstr "Kalandar makaranta"
+
+msgid "Messages & class group"
+msgstr "Saƙonni da rukunin aji"
+
+msgid "Safety & consent"
+msgstr "Tsaro da yarda"
+
+#, python-format
+msgid "Who can collect %(name)s"
+msgstr "Wa zai iya ɗaukar %(name)s"
+
+msgid "One-time pickup code"
+msgstr "Lambar ɗaukar yaro ta sau ɗaya"
+
+msgid "Create code"
+msgstr "Ƙirƙiri lamba"
+
+msgid "Recent pickups"
+msgstr "Ɗaukar yaro na kwanan nan"
+
+msgid "Your choices"
+msgstr "Zaɓinka"
+
+msgid "Save choices"
+msgstr "Ajiye zaɓi"
+
+msgid "Approved"
+msgstr "An amince"
+
+msgid "Waiting for school"
+msgstr "Ana jiran makaranta"
+
+msgid "Fees & payments"
+msgstr "Kuɗin makaranta da biya"
+
+msgid "How to pay"
+msgstr "Yadda ake biya"
+
+msgid "Paid"
+msgstr "An biya"
+

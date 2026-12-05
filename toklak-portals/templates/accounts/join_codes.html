@@ -1,0 +1,27 @@
+{% extends "app_base.html" %}
+{% block page_title %}Join codes{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>Teacher code & admin link</h1></div></div>
+<div class="grid grid-2">
+  {% if can_teacher %}
+  <div class="card">
+    <h2>Teacher code</h2>
+    <p class="small muted">Teachers enter this code on the "Teacher" sign-up page to join {{ request.school.name }}.</p>
+    <div class="codebox">{{ request.school.teacher_join_code }}</div>
+    <form method="post" style="margin-top:1rem" onsubmit="return confirm('Create a new code? The current code will stop working immediately.')">{% csrf_token %}
+      <button class="btn" name="rotate" value="teacher">Generate new code</button>
+    </form>
+  </div>
+  {% endif %}
+  {% if admin_link %}
+  <div class="card">
+    <h2>Admin invite link <span class="badge badge-warn">Head Admin only</span></h2>
+    <p class="small muted">Anyone who opens this link can join as Admin. Share it privately.</p>
+    <div class="linkbox">{{ admin_link }}</div>
+    <form method="post" style="margin-top:1rem" onsubmit="return confirm('Create a new link? The current link will stop working immediately.')">{% csrf_token %}
+      <button class="btn" name="rotate" value="admin">Generate new link</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ g.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div class="person"><div class="avatar">{{ g.full_name|slice:":1" }}</div><div>
+  <div class="breadcrumbs"><a href="{% url 'familylink:guardians' %}">Guardians</a>{% if g.family %} / <a href="{% url 'familylink:family' g.family_id %}">{{ g.family.name }}</a>{% endif %}</div>
+  <h1>{{ g.full_name }}</h1>
+  <p class="small" style="margin:0">{% if g.is_verified %}<span class="badge badge-ok">Verified</span> <span class="muted">{{ g.get_verification_method_display }} · {{ g.verified_at|date:"j M Y" }}{% if g.verified_by %} by {{ g.verified_by.email }}{% endif %}</span>{% else %}<span class="badge badge-warn">Not verified: can't see any child</span>{% endif %}</p>
+</div></div></div>
+
+<div class="grid grid-2" style="align-items:start">
+  <div>
+    <div class="card">
+      <h2>Children</h2>
+      {% for l in links %}
+      <div style="padding:.55rem 0;border-bottom:1px solid var(--line){% if l.status == 'ended' %};opacity:.55{% endif %}">
+        <a href="{% url 'students:detail' l.student_id %}"><strong>{{ l.student.full_name }}</strong></a> <span class="small muted">{{ l.get_relationship_display }} · {{ l.student.current_class }}</span>
+        {% if l.is_primary %}<span class="badge badge-info">Primary</span>{% endif %}
+        {% if l.status == "ended" %}<span class="badge">Ended {{ l.ended_at|date:"j M Y" }}</span>{% elif l.custody_restricted %}<span class="badge badge-bad">Custody restriction</span>{% endif %}
+        {% if l.status == "active" %}<div class="small" style="margin-top:.25rem"><a href="{% url 'familylink:link_edit' l.pk %}">Access settings</a> ·
+          <form method="post" action="{% url 'familylink:link_end' l.pk %}" class="inline-form" onsubmit="return confirm('End this link? {{ g.full_name|escapejs }} will lose access to {{ l.student.first_name|escapejs }}.')">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm btn-danger">End link</button></form></div>{% endif %}
+      </div>
+      {% empty %}<p class="muted small">Not linked to any child yet.</p>{% endfor %}
+      <details style="margin-top:1rem"><summary class="btn btn-sm">Link another child</summary>
+        <form method="post" action="{% url 'familylink:guardian_add_child' g.pk %}" style="margin-top:.75rem">{% csrf_token %}{% with form=add_child_form %}{% include "partials/form.html" %}{% endwith %}<button class="btn btn-primary btn-sm">Link child</button></form>
+      </details>
+    </div>
+
+    {% if can_verify %}
+    <div class="card">
+      <h2>Identity verification</h2>
+      {% if g.is_verified %}
+        <p class="small">Verified. Removing verification immediately hides every child from this guardian's portal.</p>
+        <form method="post" action="{% url 'familylink:guardian_verify' g.pk %}" onsubmit="return confirm('Remove verification?')">{% csrf_token %}<input type="hidden" name="undo" value="1"><button class="btn btn-danger btn-sm">Remove verification</button></form>
+      {% else %}
+        <p class="small muted">Only verify someone after confirming who they are. Verification lets them see the children they're linked to.</p>
+        <form method="post" action="{% url 'familylink:guardian_verify' g.pk %}">{% csrf_token %}{% with form=verify_form %}{% include "partials/form.html" %}{% endwith %}<button class="btn btn-primary btn-sm">Mark as verified</button></form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Parent portal login</h2>
+      {% if g.user %}<p>Linked to <strong>{{ g.user.email }}</strong>.</p>
+      {% else %}
+        {% if pending_invite %}<p class="small">Invitation pending for {{ pending_invite.contact }} (expires {{ pending_invite.expires_at|date:"j M" }}).</p>{% endif %}
+        <form method="post" action="{% url 'familylink:guardian_invite' g.pk %}" class="inline-form" style="width:100%">{% csrf_token %}
+          <input type="email" name="email" value="{{ g.email }}" placeholder="{% if g.phone %}Email, or leave blank to send to {{ g.phone }}{% else %}parent@email.com{% endif %}" {% if not g.phone %}required{% endif %} style="flex:1"><button class="btn btn-sm">{% if pending_invite %}Re-send invite{% else %}Invite to portal{% endif %}</button>
+        </form>
+      {% endif %}
+    </div>
+    {% if others %}<div class="card">
+      <h2>Duplicate record?</h2>
+      <p class="small muted">If the same person was entered twice, merge the other record into this one. Their children and history move here and the other record is deleted. This can't be undone.</p>
+      <form method="post" action="{% url 'familylink:guardian_merge' g.pk %}" class="inline-form" style="width:100%" onsubmit="return confirm('Merge the chosen record into {{ g.full_name|escapejs }}? The other record will be deleted.')">{% csrf_token %}
+        <select name="duplicate" style="flex:1" aria-label="Record to merge">{% for o in others %}<option value="{{ o.pk }}">{{ o.full_name }} — {{ o.phone|default:o.email|default:"no contact" }}</option>{% endfor %}</select><button class="btn btn-sm btn-danger">Merge into this</button></form>
+    </div>{% endif %}
+    <div class="card">
+      <h2>Details</h2>
+      <form method="post" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-sm">Save details</button></form>
+    </div>
+  </div>
+</div>
+{% endblock %}

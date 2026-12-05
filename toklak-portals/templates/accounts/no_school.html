@@ -1,0 +1,17 @@
+{% extends "auth_base.html" %}
+{% block card %}
+{% if suspended %}
+<h1>School suspended</h1>
+<p>Your school's access to TOKLAK PORTALS is currently suspended. Please contact your school administration.</p>
+{% else %}
+<h1>You're not in a school yet</h1>
+<p>Your account isn't linked to an active school. You can:</p>
+<ul>
+  <li><a href="{% url 'accounts:register_school' %}">Register a new school</a> (become Head Admin)</li>
+  <li><a href="{% url 'accounts:join_teacher' %}">Join with a teacher code</a></li>
+  <li>Open an admin invite link or invitation email from your school</li>
+</ul>
+{% endif %}
+{% if request.user.is_platform_admin %}<p><a class="btn" href="{% url 'platform_admin:overview' %}">Go to Super Admin Console</a></p>{% endif %}
+<form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn">Log out</button></form>
+{% endblock %}

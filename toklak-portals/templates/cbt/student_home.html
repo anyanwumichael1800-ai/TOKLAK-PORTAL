@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}
+{% block page_title %}My CBT tests{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My CBT tests</h1></div></div>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Test</th><th>When</th><th>Time</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr><td><strong>{{ r.t.title }}</strong><div class="small muted">{{ r.t.bank.subject.name }} · {{ r.t.get_kind_display }} · {{ r.t.number_of_questions }} questions</div></td>
+<td class="small">{{ r.t.opens_at|date:"D j M H:i" }} – {{ r.t.closes_at|date:"D j M H:i" }}</td><td class="small">{{ r.t.duration_minutes }} min</td>
+<td>{% if r.can_start %}<a class="btn btn-primary btn-sm" href="{% url 'cbt:take' r.t.pk %}">{% if r.attempts %}Continue / retake{% else %}Start{% endif %}</a>{% elif r.upcoming %}<span class="badge badge-info">Not open yet</span>{% endif %}
+{% for a in r.attempts %}{% if a.status == "submitted" %}<div class="small"><a href="{% url 'cbt:result' a.pk %}">Attempt {{ forloop.revcounter }}: see result</a></div>{% endif %}{% endfor %}</td></tr>
+{% empty %}<tr><td colspan="4" class="muted small">No tests for your class yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

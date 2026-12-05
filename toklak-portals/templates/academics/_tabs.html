@@ -1,0 +1,13 @@
+<nav class="tabs">
+  <a href="{% url 'academics:home' %}" class="{% if tab == 'home' %}on{% endif %}">Classes</a>
+  <a href="{% url 'planning:timetable' %}" class="{% if tab == 'timetable' %}on{% endif %}">Timetable</a>
+  <a href="{% url 'planning:notes' %}" class="{% if tab == 'notes' %}on{% endif %}">Lesson notes</a>
+  <a href="{% url 'cbt:home' %}" class="{% if tab == 'cbt' %}on{% endif %}">CBT</a>
+  {% if "results.enter" in request.membership.permission_codes or "results.view_all" in request.membership.permission_codes or "results.approve" in request.membership.permission_codes %}<a href="{% url 'results:home' %}" class="{% if tab == 'results' %}on{% endif %}">Results</a>{% endif %}
+  {% if "academics.manage" in request.membership.permission_codes %}
+  <a href="{% url 'academics:subjects' %}" class="{% if tab == 'subjects' %}on{% endif %}">Subjects</a>
+  {% if "results.manage" in request.membership.permission_codes %}<a href="{% url 'results:setup' %}" class="{% if tab == 'grading' %}on{% endif %}">Grading & components</a>{% endif %}
+  <a href="{% url 'academics:setup' %}" class="{% if tab == 'setup' %}on{% endif %}">Years & terms</a>
+  <a href="{% url 'results:promotion' %}" class="{% if tab == 'promotion' %}on{% endif %}">Promotion</a>
+  {% endif %}
+</nav>

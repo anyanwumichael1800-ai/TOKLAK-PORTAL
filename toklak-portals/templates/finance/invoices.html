@@ -1,0 +1,13 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Invoices{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Invoices</h1></div></div>
+{% include "finance/_nav.html" with tab="invoices" %}
+<form method="get" class="toolbar"><input name="q" value="{{ q }}" placeholder="Name, admission no. or invoice no."><select name="status"><option value="">Any status</option>{% for k, v in statuses %}<option value="{{ k }}" {% if status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select><button class="btn btn-sm">Filter</button></form>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Invoice</th><th>Student</th><th>Term</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>
+{% for i in page %}<tr><td><a class="mono" href="{% url 'finance:invoice' i.pk %}">{{ i.number }}</a></td><td>{{ i.student.full_name }} <span class="muted small">{{ i.school_class.name|default:"" }}</span></td><td class="small">{{ i.term.name }}</td><td>{{ i.total_kobo|naira }}</td><td>{{ i.paid_kobo|naira }}</td><td>{{ i.balance_kobo|naira }}</td>
+<td>{% if i.status == "paid" %}<span class="badge badge-ok">Paid</span>{% elif i.status == "part_paid" %}<span class="badge badge-warn">Part paid</span>{% elif i.status == "void" %}<span class="badge">Void</span>{% else %}<span class="badge badge-bad">Unpaid</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="muted small">No invoices match.</td></tr>{% endfor %}</tbody></table></div>
+{% if page.has_other_pages %}<div class="toolbar">{% if page.has_previous %}<a class="btn btn-sm" href="?page={{ page.previous_page_number }}&q={{ q|urlencode }}&status={{ status }}">← Previous</a>{% endif %}{% if page.has_next %}<a class="btn btn-sm" href="?page={{ page.next_page_number }}&q={{ q|urlencode }}&status={{ status }}">Next →</a>{% endif %}</div>{% endif %}
+{% endblock %}

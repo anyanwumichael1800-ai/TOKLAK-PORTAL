@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Store sales{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'store:home' %}">Campus Store</a></div><h1>Sales</h1></div><a class="btn btn-primary btn-sm" href="{% url 'store:pos' %}">New sale</a></div>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Method</th><th>Total</th><th>Status</th></tr></thead><tbody>
+{% for s in page %}<tr><td><a class="mono" href="{% url 'store:sale' s.pk %}">{{ s.number }}</a></td><td class="small">{{ s.created_at|date:"j M Y H:i" }}</td><td>{{ s.student.full_name|default:s.customer_name|default:"Walk-in" }}</td><td>{{ s.get_method_display }}</td><td>{{ s.total_kobo|naira }}</td><td>{% if s.status == "refunded" %}<span class="badge badge-bad">Refunded</span>{% else %}<span class="badge badge-ok">Paid</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="muted small">No sales yet.</td></tr>{% endfor %}</tbody></table></div>
+{% if page.has_other_pages %}<div class="toolbar">{% if page.has_previous %}<a class="btn btn-sm" href="?page={{ page.previous_page_number }}">← Newer</a>{% endif %}{% if page.has_next %}<a class="btn btn-sm" href="?page={{ page.next_page_number }}">Older →</a>{% endif %}</div>{% endif %}
+{% endblock %}

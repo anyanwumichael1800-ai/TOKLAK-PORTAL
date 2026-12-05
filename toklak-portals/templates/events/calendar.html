@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block page_title %}Events & Calendar{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ first|date:"F Y" }}</h1></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="?y={{ prev.year }}&m={{ prev.month }}">← {{ prev|date:"M" }}</a><a class="btn btn-sm" href="?">Today</a><a class="btn btn-sm" href="?y={{ next.year }}&m={{ next.month }}">{{ next|date:"M" }} →</a>
+{% if can_manage %}<a class="btn btn-primary btn-sm" href="{% url 'events:new' %}">Add event</a>{% endif %}</div></div>
+<div class="grid side-layout wide">
+  <div class="card table-wrap"><table class="cal"><thead><tr>{% for w in weekdays %}<th>{{ w }}</th>{% endfor %}</tr></thead><tbody>
+  {% for week in weeks %}<tr>{% for c in week %}<td class="{% if not c.in_month %}out{% endif %}{% if c.today %} today{% endif %}">
+    {% if can_manage %}<a href="{% url 'events:new' %}?d={{ c.day|date:'Y-m-d' }}" style="color:inherit" title="Add event">{{ c.day.day }}</a>{% else %}{{ c.day.day }}{% endif %}
+    {% for e in c.events %}<a class="ev {{ e.category }}" href="{% url 'events:detail' e.pk %}" title="{{ e.title }}">{{ e.title }}</a>{% endfor %}</td>{% endfor %}</tr>{% endfor %}
+  </tbody></table></div>
+  <div class="card"><h2>Coming up</h2><ul class="activity">{% for e in upcoming %}<li><a href="{% url 'events:detail' e.pk %}"><strong>{{ e.title }}</strong></a><br><span class="small muted">{{ e.starts_on|date:"D j M" }}{% if e.ends_on and e.ends_on != e.starts_on %} – {{ e.ends_on|date:"D j M" }}{% endif %}{% if e.start_time %} · {{ e.start_time|time:"g:i A" }}{% endif %}</span></li>{% empty %}<li class="muted small">Nothing in the next 60 days.</li>{% endfor %}</ul></div>
+</div>
+{% endblock %}

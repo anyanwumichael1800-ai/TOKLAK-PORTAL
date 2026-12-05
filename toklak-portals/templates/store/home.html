@@ -1,0 +1,27 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Campus Store{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Campus Store</h1><p class="muted small" style="margin:0">Uniforms, books and supplies. Stock only changes through sales, receipts, refunds and counted adjustments.</p></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-primary btn-sm" href="{% url 'store:pos' %}">New sale</a><a class="btn btn-sm" href="{% url 'store:sales' %}">Sales</a></div></div>
+{% if low %}<div class="alert alert-warning"><strong>Low stock:</strong> {% for v in low %}<a href="{% url 'store:product' v.product_id %}">{{ v.product.name }} ({{ v.label }}): {{ v.stock }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+<div class="grid side-layout wide">
+<div class="card">
+  <div class="tabs"><a href="?" {% if not cat %}class="active"{% endif %}>All</a>{% for k, v in categories %}<a href="?cat={{ k }}" {% if cat == k %}class="active"{% endif %}>{{ v }}</a>{% endfor %}</div>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Variants & stock</th></tr></thead><tbody>
+  {% for p in products %}<tr><td><a href="{% url 'store:product' p.pk %}">{{ p.name }}</a>{% if not p.is_active %} <span class="badge">Hidden</span>{% endif %}</td><td>{{ p.get_category_display }}</td><td>{{ p.price_kobo|naira }}</td>
+  <td class="small">{% for v in p.variants.all %}{{ v.label }}: <strong {% if v.stock <= v.reorder_level %}style="color:#b45309"{% endif %}>{{ v.stock }}</strong>{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="muted small">No products yet. Add your first one.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+<form method="post" class="card">{% csrf_token %}<h2>Add product</h2>
+  <div class="field"><label>Name</label><input name="name" required maxlength="120"></div>
+  <div class="field"><label>Category</label><select name="category">{% for k, v in categories %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Price (₦)</label><input name="price" inputmode="decimal" required placeholder="4500"></div>
+  <div class="field"><label>Description</label><input name="description" maxlength="300"></div>
+  <p class="small muted">Variants (sizes/colours). Leave blank for a single "Standard" item.</p>
+  {% for i in slots %}<div class="grid grid-4" style="gap:.3rem"><input name="v{{ i }}_label" placeholder="Label, e.g. Size 10"><input name="v{{ i }}_sku" placeholder="SKU (auto)"><input name="v{{ i }}_stock" type="number" min="0" placeholder="Opening"><input name="v{{ i }}_reorder" type="number" min="0" placeholder="Reorder at"></div>{% endfor %}
+  <button class="btn btn-primary" style="margin-top:.5rem">Add product</button>
+</form>
+</div>
+{% endblock %}

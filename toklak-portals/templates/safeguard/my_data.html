@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% block page_title %}My data{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My data & privacy</h1><p class="muted small" style="margin:0">Your rights under the Nigeria Data Protection Act 2023. Read the <a href="{% url 'privacy' %}">privacy notice</a>.</p></div></div>
+<div class="grid grid-2">
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="download"><h2>Download a copy</h2><p class="small">Your account details, schools and roles, guardian records, messages you sent and your notifications, as a file (JSON).</p><button class="btn btn-primary">Download my data</button></form>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="request"><h2>Ask the school</h2>
+  <div class="field"><label>What do you need?</label><select name="kind">{% for k, v in kinds %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Details</label><textarea name="details" rows="3" required></textarea></div>
+  <button class="btn">Send request</button>
+  <p class="small muted">Some records must be kept by law or for the school's legitimate needs (e.g. fee receipts, results). The school will explain what it can change.</p></form>
+</div>
+<div class="card" style="margin-top:1rem"><h2>My requests</h2><table class="table"><tbody>{% for r in mine %}<tr><td class="small">{{ r.created_at|date:"j M Y" }}</td><td>{{ r.get_kind_display }}</td><td>{{ r.status }}</td><td class="small">{{ r.response }}</td></tr>{% empty %}<tr><td class="muted small">None.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ cls.name }} register{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'attendance:home' %}?date={{ day|date:'Y-m-d' }}">Attendance</a></div>
+<h1>{{ cls.name }} register</h1>
+<p class="muted small" style="margin:0"><a href="?date={{ prev|date:'Y-m-d' }}">← {{ prev|date:"D j" }}</a> · <strong>{{ day|date:"l j F Y" }}</strong>{% if next %} · <a href="?date={{ next|date:'Y-m-d' }}">{{ next|date:"D j" }} →</a>{% endif %}
+{% if already %} · <span class="badge badge-ok">Already taken: editing</span>{% endif %}</p></div></div>
+{% if locked %}<div class="alert alert-info">This register is more than {{ request.school.attendance_edit_days }} day{{ request.school.attendance_edit_days|pluralize }} old, so only an administrator can change it.</div>{% endif %}
+{% if not rows %}<div class="card empty">No students are enrolled in {{ cls.name }}.</div>{% else %}
+<form method="post" class="card" id="reg">{% csrf_token %}<input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+  <div class="toolbar"><button type="button" class="btn btn-sm" onclick="document.querySelectorAll('#reg input[value=present]').forEach(function(i){var g=document.querySelectorAll('#reg input[name='+i.name+']:checked');if(!g.length)i.checked=true;})">Mark unmarked as present</button>
+  <span class="small muted" style="align-self:center">{{ rows|length }} student{{ rows|length|pluralize }}</span></div>
+  {% for r in rows %}
+  <div class="reg-row">
+    <div><strong>{{ r.s.full_name }}</strong><div class="small muted mono">{{ r.s.admission_number }}</div></div>
+    <div class="seg" role="radiogroup" aria-label="{{ r.s.full_name }}">
+      {% for v, l in statuses %}<label><input type="radio" name="s{{ r.s.pk }}" value="{{ v }}" {% if r.status == v %}checked{% endif %} {% if locked %}disabled{% endif %}><span class="{{ v }}">{% if v == "excused" %}Excused{% else %}{{ l }}{% endif %}</span></label>{% endfor %}
+    </div>
+    <input type="text" name="n{{ r.s.pk }}" value="{{ r.note }}" placeholder="Reason / note (optional)" maxlength="200">
+  </div>
+  {% endfor %}
+  {% if not locked %}<div style="margin-top:1rem"><button class="btn btn-primary">Save register</button></div>{% endif %}
+</form>{% endif %}
+{% endblock %}

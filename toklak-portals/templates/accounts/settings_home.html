@@ -1,0 +1,18 @@
+{% extends "app_base.html" %}
+{% block page_title %}Settings{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Settings</h1></div>
+{% with m=request.membership %}
+<div class="grid grid-3">
+  <a class="card door" href="{% url 'accounts:profile' %}"><strong>Personal profile</strong><span>Your name and phone.</span></a>
+  <a class="card door" href="{% url 'accounts:twofactor' %}"><strong>Two-step sign-in</strong><span>{% if request.user.has_2fa %}On.{% else %}Off. Recommended for administrators.{% endif %}</span></a>
+  {% if "school.settings" in m.permission_codes %}<a class="card door" href="{% url 'accounts:school_profile' %}"><strong>School profile & branding</strong><span>Name, contacts, colour, timezone.</span></a>{% endif %}
+  {% if "users.manage" in m.permission_codes %}<a class="card door" href="{% url 'accounts:members' %}"><strong>User management</strong><span>Members, roles, removal.</span></a>
+  <a class="card door" href="{% url 'accounts:invitations' %}"><strong>Invitations</strong><span>Invite parents and staff by email.</span></a>{% endif %}
+  {% if "join.teacher_code" in m.permission_codes or "join.admin_link" in m.permission_codes %}<a class="card door" href="{% url 'accounts:join_codes' %}"><strong>Teacher code & admin link</strong><span>How staff join your school.</span></a>{% endif %}
+  {% if "roles.view" in m.permission_codes %}<a class="card door" href="{% url 'accounts:roles' %}"><strong>Roles & permissions</strong><span>What each role can open.</span></a>{% endif %}
+  {% if "audit.view" in m.permission_codes %}<a class="card door" href="{% url 'accounts:audit_log' %}"><strong>Audit log</strong><span>Every important action, recorded.</span></a>{% endif %}
+</div>
+{% endwith %}
+<p class="small muted" style="margin-top:1rem">Academic settings, security, privacy, data import/export and backup settings arrive with their modules.</p>
+{% endblock %}

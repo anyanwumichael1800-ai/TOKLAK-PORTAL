@@ -1,0 +1,16 @@
+{% extends "platform_admin/base.html" %}
+{% block page_title %}Overview{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Platform overview</h1></div>
+<div class="grid grid-4" style="margin-bottom:1rem">
+  <div class="card kpi"><div class="label">Schools</div><div class="value">{{ school_total }}</div></div>
+  <div class="card kpi"><div class="label">Active</div><div class="value">{{ school_active }}</div></div>
+  <div class="card kpi"><div class="label">Suspended</div><div class="value">{{ school_suspended }}</div></div>
+  <div class="card kpi"><div class="label">Users</div><div class="value">{{ user_total }}</div></div>
+</div>
+<div class="card">
+  <h2>Recent platform activity</h2>
+  <ul class="activity">{% for e in recent %}<li><strong>{{ e.summary|default:e.action }}</strong><br><span class="small muted">{{ e.school.name|default:"platform" }} · {{ e.actor_email|default:"system" }} · {{ e.created_at|timesince }} ago</span></li>{% empty %}<li class="muted">No activity yet.</li>{% endfor %}</ul>
+</div>
+<div class="card"><h2>Integration status</h2>{% include "partials/integrations_table.html" %}</div>
+{% endblock %}

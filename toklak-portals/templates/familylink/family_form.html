@@ -1,0 +1,6 @@
+{% extends "app_base.html" %}
+{% block page_title %}New family{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'familylink:families' %}">FamilyLink</a></div><h1>New family</h1></div></div>
+<div class="card" style="max-width:560px"><form method="post" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Create family</button></form></div>
+{% endblock %}

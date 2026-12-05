@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{% block page_title %}{% endblock %} · Super Admin · TOKLAK{% endblock %}
+{% block body %}
+<div class="main">
+  <header class="topbar" style="background:#0F172A;color:#fff;border:0">
+    <strong>TOKLAK · Super Admin Console</strong>
+    <nav style="display:flex;gap:1rem;margin-left:1.5rem">
+      <a style="color:#CBD5E1" href="{% url 'platform_admin:overview' %}">Overview</a>
+      <a style="color:#CBD5E1" href="{% url 'platform_admin:schools' %}">Schools</a>
+      <a style="color:#CBD5E1" href="{% url 'platform_admin:audit' %}">Audit log</a>
+      <a style="color:#CBD5E1" href="{% url 'billing:admin_plans' %}">Plans</a>
+      {% if request.user.is_platform_owner %}<a style="color:#FDE68A" href="{% url 'platform_admin:owner' %}">Owner: live users & costs</a>{% endif %}
+    </nav>
+    <div class="spacer"></div>
+    {% if request.school %}<a style="color:#CBD5E1" href="{% url 'dashboard:home' %}">Back to school</a>{% endif %}
+    <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm">Log out</button></form>
+  </header>
+  <main class="content">{% include "partials/messages.html" %}{% block content %}{% endblock %}</main>
+</div>
+{% endblock %}

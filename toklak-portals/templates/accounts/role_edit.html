@@ -1,0 +1,19 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ role.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:roles' %}">Roles</a></div><h1>{{ role.name }} {% if role.is_system %}<span class="badge">Built-in</span>{% else %}<span class="badge badge-info">Custom</span>{% endif %}</h1>
+<p class="muted small" style="margin:0">{{ members }} active member{{ members|pluralize }}</p></div></div>
+{% if not editable %}<div class="alert alert-info">{{ why }}</div>{% else %}<p class="small muted">Greyed-out boxes are permissions you don't hold yourself, so you can't grant them. Changes are recorded in the audit log.</p>{% endif %}
+<form method="post">{% csrf_token %}
+<div class="grid grid-2" style="align-items:start">
+  <div class="card"><h2>Modules this role can open</h2><div class="checks">
+    {% regroup module_rows by group as groups %}{% for g in groups %}<h3 style="margin-top:.75rem">{{ g.grouper }}</h3>{% for r in g.list %}<label><input type="checkbox" name="perm" value="{{ r.code }}" {% if r.on %}checked{% endif %} {% if r.locked %}disabled{% endif %}> {{ r.label }}</label>{% if r.locked and r.on %}<input type="hidden" name="perm" value="{{ r.code }}">{% endif %}{% endfor %}{% endfor %}
+  </div></div>
+  <div class="card"><h2>What it can do</h2><div class="checks">
+    {% for r in action_rows %}<label title="{{ r.code }}"><input type="checkbox" name="perm" value="{{ r.code }}" {% if r.on %}checked{% endif %} {% if r.locked %}disabled{% endif %}> {{ r.label }}</label>{% if r.locked and r.on %}<input type="hidden" name="perm" value="{{ r.code }}">{% endif %}{% endfor %}
+  </div></div>
+</div>
+{% if editable %}<div class="toolbar" style="margin-top:1rem"><button class="btn btn-primary">Save permissions</button>
+{% if not role.is_system %}<button class="btn btn-danger" name="action" value="delete" onclick="return confirm('Delete this role?')" formnovalidate>Delete role</button>{% endif %}</div>{% endif %}
+</form>
+{% endblock %}

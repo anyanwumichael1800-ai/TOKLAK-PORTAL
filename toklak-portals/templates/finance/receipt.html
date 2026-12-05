@@ -1,0 +1,20 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Receipt {{ p.receipt_number }}{% endblock %}
+{% block content %}
+<div class="page-head no-print"><div><div class="breadcrumbs"><a href="{% url 'finance:invoice' inv.pk %}">Invoice {{ inv.number }}</a></div><h1>Receipt</h1></div><button class="btn btn-sm" onclick="window.print()">Print</button></div>
+<div class="card print-page" style="max-width:620px">
+  <h2 style="margin-top:0">{{ request.school.name }}</h2>
+  <p>Official receipt <span class="mono">{{ p.receipt_number }}</span>{% if p.status == "reversed" %} <span class="badge badge-bad">REVERSED</span>{% endif %}</p>
+  <table class="kv"><tbody>
+    <tr><td>Received from</td><td>For {{ inv.student.full_name }} ({{ inv.student.admission_number }})</td></tr>
+    <tr><td>Amount</td><td><strong>{{ p.amount_kobo|naira }}</strong></td></tr>
+    <tr><td>For</td><td>Invoice {{ inv.number }} · {{ inv.term.name }}</td></tr>
+    <tr><td>Method</td><td>{{ p.get_method_display }} · Ref <span class="mono">{{ p.reference }}</span></td></tr>
+    <tr><td>Date</td><td>{{ p.created_at|date:"j M Y H:i" }}</td></tr>
+    <tr><td>Balance after</td><td>{{ inv.balance_kobo|naira }} (as of now)</td></tr>
+    {% if p.received_by %}<tr><td>Received by</td><td>{{ p.received_by.full_name|default:p.received_by.email }}</td></tr>{% endif %}
+    {% if p.status == "reversed" %}<tr><td>Reversed</td><td>{{ p.reversed_at|date:"j M Y" }}: {{ p.reversal_reason }}</td></tr>{% endif %}
+  </tbody></table>
+</div>
+{% endblock %}

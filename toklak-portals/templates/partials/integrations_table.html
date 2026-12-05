@@ -1,0 +1,19 @@
+<p class="small muted">"Configured" means the credentials are present on the server. It does not prove the provider works; live connection tests arrive with each provider's module. Secret values are never shown.</p>
+<div class="card table-wrap">
+  <table class="table">
+    <thead><tr><th>Provider</th><th>Purpose</th><th>Level</th><th>Status</th><th>Used by</th><th>Phase</th></tr></thead>
+    <tbody>
+    {% for p in providers %}
+      <tr>
+        <td><strong>{{ p.name }}</strong></td>
+        <td class="small">{{ p.purpose }}</td>
+        <td class="small">{{ p.level }}</td>
+        <td>{% if p.status == "Configured" %}<span class="badge badge-ok">Configured</span>{% elif p.status == "Awaiting Credentials" %}<span class="badge badge-warn">Awaiting credentials</span>{% else %}<span class="badge">Not configured</span>{% endif %}
+          {% if p.missing and p.status != "Not Configured" %}<div class="small muted">Missing: {{ p.missing|join:", " }}</div>{% endif %}</td>
+        <td class="small">{{ p.used_by|join:", " }}</td>
+        <td class="small">{{ p.phase }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,6 @@
+{% extends "app_base.html" %}
+{% block page_title %}{% if t %}Edit test{% else %}New test{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'cbt:home' %}">CBT</a></div><h1>{% if t %}Edit test{% else %}New test{% endif %}</h1></div></div>
+<form method="post" class="card" style="max-width:720px" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Save</button></form>
+{% endblock %}

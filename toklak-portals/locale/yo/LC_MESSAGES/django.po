@@ -1,0 +1,268 @@
+# Yoruba translations for TOKLAK PORTALS.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the TOKLAK PORTALS project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: TOKLAK PORTALS 0.9\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-05 13:19+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: yo\n"
+"Language-Team: yo <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "Overview"
+msgstr "Àkópọ̀"
+
+msgid "Learning"
+msgstr "Ìkẹ́kọ̀ọ́"
+
+msgid "Community"
+msgstr "Àwùjọ"
+
+msgid "Operations"
+msgstr "Ìṣàkóso iṣẹ́"
+
+msgid "Insights"
+msgstr "Ìjìnlẹ̀ òye"
+
+msgid "Intelligence"
+msgstr "Òye ẹ̀rọ"
+
+msgid "Administration"
+msgstr "Ìṣàkóso"
+
+msgid "Account"
+msgstr "Àkáǹtì"
+
+msgid "Dashboard"
+msgstr "Ojú-ìwé àkọ́kọ́"
+
+msgid "Academics"
+msgstr "Ẹ̀kọ́"
+
+msgid "Students"
+msgstr "Àwọn akẹ́kọ̀ọ́"
+
+msgid "Teachers & Staff"
+msgstr "Olùkọ́ àti òṣìṣẹ́"
+
+msgid "Classroom Activity Centre"
+msgstr "Ìgbòkègbodò kíláàsì"
+
+msgid "Library"
+msgstr "Ilé-ìkàwé"
+
+msgid "FamilyLink"
+msgstr "FamilyLink"
+
+msgid "School Connect"
+msgstr "Ìfiránṣẹ́ ilé-ìwé"
+
+msgid "Events & Calendar"
+msgstr "Ìṣẹ̀lẹ̀ àti kàlẹ́ńdà"
+
+msgid "Clubs, Sports & Activities"
+msgstr "Ẹgbẹ́, eré ìdárayá"
+
+msgid "Finance"
+msgstr "Ìṣúná"
+
+msgid "Campus Store"
+msgstr "Ṣọ́ọ̀bù ilé-ìwé"
+
+msgid "Attendance"
+msgstr "Wíwá sí ilé-ìwé"
+
+msgid "Human Resources"
+msgstr "Ọ̀rọ̀ òṣìṣẹ́"
+
+msgid "Procurement"
+msgstr "Ríra ọjà"
+
+msgid "Transport"
+msgstr "Ọkọ̀ ilé-ìwé"
+
+msgid "Boarding & Accommodation"
+msgstr "Ilé gbígbé"
+
+msgid "Facilities & Maintenance"
+msgstr "Ohun èlò àti àtúnṣe"
+
+msgid "Health & Welfare"
+msgstr "Ìlera àti àlàáfíà"
+
+msgid "Security & Visitors"
+msgstr "Ààbò àti àlejò"
+
+msgid "Reports & Analytics"
+msgstr "Ìjábọ̀"
+
+msgid "Omega (AI)"
+msgstr "Omega (AI)"
+
+msgid "Certificates & Alumni"
+msgstr "Ìwé-ẹ̀rí"
+
+msgid "Complaints & Support"
+msgstr "Ẹ̀dùn ọkàn àti ìrànlọ́wọ́"
+
+msgid "Notifications"
+msgstr "Ìfitónilétí"
+
+msgid "Subscription & Billing"
+msgstr "Ìforúkọsílẹ̀ àti ìsanwó"
+
+msgid "Integrations"
+msgstr "Ìsopọ̀"
+
+msgid "Settings"
+msgstr "Ètò"
+
+msgid "Help & Documentation"
+msgstr "Ìrànlọ́wọ́"
+
+msgid "My children"
+msgstr "Àwọn ọmọ mi"
+
+msgid "My record"
+msgstr "Àkọsílẹ̀ mi"
+
+msgid "My CBT tests"
+msgstr "Ìdánwò CBT mi"
+
+msgid "Safety & pickup"
+msgstr "Ààbò àti gbígbé ọmọ"
+
+msgid "Gate: child pickup"
+msgstr "Ẹnu-ọ̀nà: gbígbé ọmọ"
+
+msgid "Data requests"
+msgstr "Ìbéèrè dátà"
+
+msgid "My staff record & payslips"
+msgstr "Àkọsílẹ̀ iṣẹ́ àti owó oṣù mi"
+
+msgid "My data & privacy"
+msgstr "Dátà mi àti àṣírí"
+
+msgid "Switch school…"
+msgstr "Yí ilé-ìwé padà…"
+
+msgid "Install app"
+msgstr "Fi app sórí fóònù"
+
+msgid "Log out"
+msgstr "Jáde"
+
+msgid "Ask Omega"
+msgstr "Bi Omega"
+
+msgid "New chat"
+msgstr "Ìjíròrò tuntun"
+
+msgid "New"
+msgstr "Tuntun"
+
+msgid "What should I do?"
+msgstr "Kí ni kí n ṣe?"
+
+msgid "Send"
+msgstr "Fi ránṣẹ́"
+
+msgid "Omega has prepared this. Nothing has been saved yet."
+msgstr "Omega ti pèsè èyí. Kò tíì sí ohun tí a fi pamọ́."
+
+msgid "Confirm"
+msgstr "Fọwọ́sí"
+
+msgid "Cancel"
+msgstr "Fagilé"
+
+msgid "Not linked yet"
+msgstr "Kò tíì so pọ̀"
+
+msgid "Waiting for verification"
+msgstr "Ń dúró de ìjẹ́rìísí"
+
+msgid "No children to show"
+msgstr "Kò sí ọmọ láti fihàn"
+
+msgid "The school hasn't shared attendance with you."
+msgstr "Ilé-ìwé kò tíì pín àkọsílẹ̀ wíwá pẹ̀lú rẹ."
+
+msgid "Results"
+msgstr "Èsì ìdánwò"
+
+msgid "View report card"
+msgstr "Wo káàdì èsì"
+
+msgid "The school hasn't shared results with you."
+msgstr "Ilé-ìwé kò tíì pín èsì pẹ̀lú rẹ."
+
+msgid "Fees"
+msgstr "Owó ilé-ìwé"
+
+msgid "See invoices and receipts"
+msgstr "Wo ìwé owó àti ìwé ìsanwó"
+
+msgid "The school hasn't shared fees with you."
+msgstr "Ilé-ìwé kò tíì pín ọ̀rọ̀ owó pẹ̀lú rẹ."
+
+msgid "Class activities & events"
+msgstr "Ìgbòkègbodò kíláàsì àti ìṣẹ̀lẹ̀"
+
+msgid "Photos from class"
+msgstr "Àwòrán láti kíláàsì"
+
+msgid "School calendar"
+msgstr "Kàlẹ́ńdà ilé-ìwé"
+
+msgid "Messages & class group"
+msgstr "Ìfiránṣẹ́ àti ẹgbẹ́ kíláàsì"
+
+msgid "Safety & consent"
+msgstr "Ààbò àti ìfọwọ́sí"
+
+#, python-format
+msgid "Who can collect %(name)s"
+msgstr "Ta ni ó lè gbé %(name)s"
+
+msgid "One-time pickup code"
+msgstr "Kóòdù gbígbé ọmọ ẹ̀ẹ̀kan"
+
+msgid "Create code"
+msgstr "Ṣe kóòdù"
+
+msgid "Recent pickups"
+msgstr "Gbígbé ọmọ láìpẹ́"
+
+msgid "Your choices"
+msgstr "Àṣàyàn rẹ"
+
+msgid "Save choices"
+msgstr "Fi àṣàyàn pamọ́"
+
+msgid "Approved"
+msgstr "A ti fọwọ́sí"
+
+msgid "Waiting for school"
+msgstr "Ń dúró de ilé-ìwé"
+
+msgid "Fees & payments"
+msgstr "Owó ilé-ìwé àti ìsanwó"
+
+msgid "How to pay"
+msgstr "Bí a ṣe ń sanwó"
+
+msgid "Paid"
+msgstr "Ti san"
+

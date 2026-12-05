@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block page_title %}Import students{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ai:home' %}">Omega</a></div><h1>Import students from a spreadsheet</h1></div></div>
+<div class="grid grid-2">
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}
+  <h2>1. Upload</h2>
+  <p class="small">A .csv or .xlsx file (2 MB, 2,000 students max) with a header row. Nothing is saved to student records until you review and approve the preview.</p>
+  <input type="file" name="file" accept=".csv,.xlsx" required>
+  <p class="small muted">Useful columns: {% for f, label, req in fields %}{{ label }}{% if req %}*{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}. * required.</p>
+  <button class="btn btn-primary">Upload</button>
+</form>
+<div class="card"><h2>Recent imports</h2><table class="table"><tbody>{% for j in jobs %}<tr><td><a href="{% url 'ai:import_job' j.pk %}">{{ j.filename }}</a></td><td class="small">{{ j.created_at|date:"j M Y H:i" }}</td><td><span class="badge">{{ j.status }}</span></td></tr>{% empty %}<tr><td class="muted small">None yet.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

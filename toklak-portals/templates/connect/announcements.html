@@ -1,0 +1,8 @@
+{% extends "app_base.html" %}
+{% block page_title %}Announcements{% endblock %}
+{% block content %}
+<div class="page-head"><h1>School Connect</h1>{% if can_post %}<a class="btn btn-primary" href="{% url 'connect:compose' %}">New announcement</a>{% endif %}</div>
+{% include "connect/_tabs.html" %}
+<div class="card"><ul class="activity">{% for a in items %}<li><a href="{% url 'connect:announcement' a.pk %}"><strong>{{ a.title }}</strong></a><br><span class="small">{{ a.body|truncatechars:160 }}</span><br><span class="small muted">{{ a.author.full_name|default:"School" }} · {{ a.sent_at|date:"j M Y, H:i" }}</span></li>{% empty %}<li class="empty">No announcements yet.</li>{% endfor %}</ul></div>
+{% if sent %}<div class="card"><h2>Sent by you</h2><ul class="activity">{% for a in sent %}<li><a href="{% url 'connect:announcement' a.pk %}">{{ a.title }}</a> <span class="small muted">· {{ a.get_audience_display }} · {{ a.sent_at|date:"j M Y" }}</span></li>{% endfor %}</ul></div>{% endif %}
+{% endblock %}

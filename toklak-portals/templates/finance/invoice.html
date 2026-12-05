@@ -1,0 +1,40 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Invoice {{ inv.number }}{% endblock %}
+{% block content %}
+<div class="page-head no-print"><div><div class="breadcrumbs">{% if manage %}<a href="{% url 'finance:invoices' %}">Invoices</a>{% else %}<a href="{% url 'finance:family' %}">Fees</a>{% endif %}</div><h1>Invoice {{ inv.number }}</h1></div>
+<div class="toolbar" style="margin:0"><button class="btn btn-sm" onclick="window.print()">Print</button>
+</div></div>
+<div class="card print-page" style="max-width:760px;margin-bottom:1rem">
+  <div class="section-title"><h2 style="margin:0">{{ request.school.name }}</h2>
+  {% if inv.status == "paid" %}<span class="badge badge-ok">Paid</span>{% elif inv.status == "part_paid" %}<span class="badge badge-warn">Part paid</span>{% elif inv.status == "void" %}<span class="badge">Void</span>{% else %}<span class="badge badge-bad">Unpaid</span>{% endif %}</div>
+  <p class="small">Invoice <span class="mono">{{ inv.number }}</span> · {{ inv.term.academic_year.name }} {{ inv.term.name }} · Issued {{ inv.created_at|date:"j M Y" }}{% if inv.due_date %} · Due {{ inv.due_date|date:"j M Y" }}{% endif %}</p>
+  <p><strong>{{ inv.student.full_name }}</strong> <span class="muted small">{{ inv.student.admission_number }} · {{ inv.school_class.name|default:"" }}</span></p>
+  <table class="table"><thead><tr><th>Item</th><th style="text-align:right">Amount</th></tr></thead><tbody>
+  {% for l in lines %}<tr><td>{{ l.description }}{% if l.kind != "fee" %} <span class="muted small">({{ l.get_kind_display }})</span>{% endif %}</td><td style="text-align:right">{{ l.amount_kobo|naira }}</td></tr>{% endfor %}
+  <tr><td><strong>Total</strong></td><td style="text-align:right"><strong>{{ inv.total_kobo|naira }}</strong></td></tr>
+  <tr><td>Paid</td><td style="text-align:right">{{ inv.paid_kobo|naira }}</td></tr>
+  <tr><td><strong>Balance</strong></td><td style="text-align:right"><strong>{{ inv.balance_kobo|naira }}</strong></td></tr></tbody></table>
+  {% if fs.bank_details %}<p class="small" style="white-space:pre-wrap"><strong>Pay by transfer:</strong> {{ fs.bank_details }}<br>Use <span class="mono">{{ inv.number }}</span> as the narration.</p>{% endif %}
+  {% if inv.status == "void" %}<p class="small">Voided: {{ inv.void_reason }}</p>{% endif %}
+</div>
+<div class="card" style="max-width:760px;margin-bottom:1rem"><h2>Payments</h2><table class="table"><thead><tr><th>Receipt</th><th>Date</th><th>Method</th><th>Reference</th><th>Amount</th>{% if manage %}<th></th>{% endif %}</tr></thead><tbody>
+{% for p in payments %}<tr><td><a class="mono" href="{% url 'finance:receipt' p.pk %}">{{ p.receipt_number }}</a></td><td class="small">{{ p.created_at|date:"j M Y" }}</td><td>{{ p.get_method_display }}</td><td class="mono small">{{ p.reference }}</td><td>{{ p.amount_kobo|naira }}{% if p.status == "reversed" %} <span class="badge badge-bad">Reversed</span>{% endif %}</td>
+{% if manage %}<td>{% if p.status == "confirmed" %}<form method="post" class="inline-form" onsubmit="return confirm('Reverse this payment? The receipt stays on record, marked reversed.')">{% csrf_token %}<input type="hidden" name="action" value="reverse"><input type="hidden" name="payment" value="{{ p.pk }}"><input name="reason" placeholder="Reason" required style="width:8rem"><button class="btn btn-sm btn-danger">Reverse</button></form>{% endif %}</td>{% endif %}</tr>
+{% empty %}<tr><td colspan="6" class="muted small">No payments yet.</td></tr>{% endfor %}</tbody></table></div>
+{% if manage and inv.status != "void" %}<div class="grid grid-3 no-print" style="max-width:1100px">
+  {% if inv.balance_kobo > 0 %}<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="payment"><h2>Record payment</h2>
+    <div class="field"><label>Amount (₦)</label><input name="amount" inputmode="decimal" required placeholder="{% widthratio inv.balance_kobo 100 1 %}"></div>
+    <div class="field"><label>Method</label><select name="method">{% for k, v in methods %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Reference</label><input name="reference" required placeholder="Teller / transfer / POS ref"><div class="helptext">Each reference can only be used once, so the same payment can't be recorded twice.</div></div>
+    <button class="btn btn-primary">Record payment</button></form>{% endif %}
+  <form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="line"><h2>Add a line</h2>
+    <div class="field"><label>Type</label><select name="kind">{% for k, v in kinds %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Description</label><input name="description" required></div>
+    <div class="field"><label>Amount (₦)</label><input name="amount" inputmode="decimal" required></div>
+    <label class="small"><input type="radio" name="sign" value="plus" checked> Add to bill</label> <label class="small"><input type="radio" name="sign" value="minus"> Reduce bill</label>
+    <div><button class="btn" style="margin-top:.5rem">Add line</button></div><p class="small muted">Discounts and scholarships always reduce the bill.</p></form>
+  {% if not inv.paid_kobo %}<form method="post" class="card" onsubmit="return confirm('Void this invoice?')">{% csrf_token %}<input type="hidden" name="action" value="void"><h2>Void invoice</h2>
+    <div class="field"><label>Reason</label><input name="reason" required></div><button class="btn btn-danger">Void</button><p class="small muted">Only invoices with no payments can be voided.</p></form>{% endif %}
+</div>{% endif %}
+{% endblock %}

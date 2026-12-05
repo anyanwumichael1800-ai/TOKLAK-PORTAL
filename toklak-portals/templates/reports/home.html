@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% block page_title %}Reports & Analytics{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Reports & Analytics</h1><p class="muted small" style="margin:0">Live figures from your school's records. You only see reports for areas you're allowed to see.</p></div>
+{% if data %}<a class="btn btn-sm" href="{% url 'reports:export' current %}">Download CSV (Excel)</a>{% endif %}</div>
+<div class="grid side-layout wide" style="grid-template-columns:230px 1fr">
+  <nav class="card">{% for group, items in groups.items %}<div class="small muted" style="margin-top:.4rem">{{ group }}</div>
+    <ul class="activity" style="margin:.2rem 0 .4rem">{% for k, label in items %}<li><a href="?r={{ k }}" {% if k == current %}style="font-weight:700"{% endif %}>{{ label|capfirst }}</a></li>{% endfor %}</ul>{% empty %}<p class="small muted">No reports available for your role.</p>{% endfor %}</nav>
+  <div class="card">{% if data %}
+    <h2 style="margin-top:0">{{ data.title }}</h2><p class="small muted">{{ data.help }}</p>
+    <div class="table-wrap"><table class="table"><thead><tr>{% for c in data.columns %}<th>{{ c }}</th>{% endfor %}{% if data.bar is not None %}<th style="width:28%"></th>{% endif %}</tr></thead><tbody>
+    {% for row in table %}<tr>{% for c in row.cells %}<td>{{ c }}</td>{% endfor %}
+      {% if data.bar is not None %}<td>{% if row.pct is not None %}<div style="background:#E5E7EB;border-radius:4px;height:10px"><div style="width:{{ row.pct }}%;height:10px;border-radius:4px;background:{% if row.pct < 50 %}#DC2626{% elif row.pct < 80 %}#F59E0B{% else %}#16A34A{% endif %}"></div></div>{% endif %}</td>{% endif %}</tr>
+    {% empty %}<tr><td colspan="{{ data.columns|length }}" class="muted small">No data yet.</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">Choose a report.</p>{% endif %}</div>
+</div>
+{% endblock %}

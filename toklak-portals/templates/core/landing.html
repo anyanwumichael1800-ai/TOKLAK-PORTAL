@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}TOKLAK PORTALS — the school operating system{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  <div class="hero">
+    <h1>TOKLAK PORTALS</h1>
+    <p>One connected platform for school administration, academics, families, communication and finance — built for Nigerian schools.</p>
+    <div style="display:flex;gap:.75rem;justify-content:center;margin-top:1.5rem">
+      <button class="btn btn-primary" onclick="document.getElementById('doors').showModal()">Get started</button>
+      <a class="btn" href="{% url 'accounts:login' %}">Sign in</a>
+    </div>
+  </div>
+</div>
+<dialog id="doors" aria-labelledby="doors-title">
+  <h2 id="doors-title">How are you joining?</h2>
+  <p class="muted small">Choose the option that describes you.</p>
+  <div class="door-grid">
+    <a class="door" href="{% url 'accounts:register_school' %}"><strong>Head Admin</strong><span>Register a new school. You become its owner.</span></a>
+    <a class="door" href="#" onclick="document.getElementById('admin-help').hidden=false;return false;"><strong>Admin</strong><span>Join with the invite link from your Head Admin.</span></a>
+    <a class="door" href="{% url 'accounts:join_teacher' %}"><strong>Teacher</strong><span>Join with your school's teacher code.</span></a>
+    <a class="door" href="{% url 'accounts:parent_info' %}"><strong>Parent</strong><span>Join from your school's invitation.</span></a>
+  </div>
+  <div id="admin-help" class="alert alert-info" style="margin-top:1rem" hidden>
+    Admins join only through the private invite link your school's Head Admin sends you. Open that link to continue.
+  </div>
+  <form method="dialog" style="margin-top:1rem;text-align:right"><button class="btn">Close</button></form>
+</dialog>
+{% endblock %}

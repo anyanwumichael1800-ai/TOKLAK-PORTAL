@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}
+{% block page_title %}Data protection requests{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Data protection requests</h1><p class="muted small" style="margin:0">Respond without undue delay. Record what you did; every answer is audited.</p></div></div>
+{% for r in items %}<div class="card" style="margin-bottom:.7rem"><div><strong>{{ r.get_kind_display }}</strong> · {{ r.user.email|default:"(deleted user)" }} · <span class="small muted">{{ r.created_at|date:"j M Y" }}</span> · {{ r.status }}</div>
+<p style="white-space:pre-wrap">{{ r.details }}</p>
+{% if r.status == "open" %}<form method="post">{% csrf_token %}<input type="hidden" name="req" value="{{ r.pk }}"><textarea name="response" rows="2" style="width:100%" placeholder="What was done, or why it can't be" required></textarea>
+<div class="toolbar" style="margin-top:.4rem"><button class="btn btn-sm btn-primary" name="action" value="done">Mark done</button><button class="btn btn-sm" name="action" value="refuse">Refuse with reason</button></div></form>
+{% else %}<p class="small">{{ r.response }} <span class="muted">— {{ r.handled_by.email }}, {{ r.handled_at|date:"j M Y" }}</span></p>{% endif %}</div>
+{% empty %}<p class="muted">No requests.</p>{% endfor %}
+{% endblock %}

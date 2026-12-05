@@ -1,0 +1,23 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ b.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'cbt:home' %}">CBT</a></div><h1>{{ b.name }}</h1><p class="muted small" style="margin:0">{{ b.subject.name }} · {{ questions|length }} question{{ questions|length|pluralize }}</p></div></div>
+<div class="grid side-layout wide">
+<div class="card">{% for q in questions %}<div style="border-bottom:1px solid #E5E7EB;padding:.6rem 0">
+  <div><strong>{{ forloop.counter }}.</strong> <span style="white-space:pre-wrap">{{ q.text }}</span> <span class="small muted">({{ q.marks }} mark{{ q.marks|pluralize }}{% if q.topic %} · {{ q.topic }}{% endif %}){% if q.ai_generated %} <span class="badge badge-info">Omega</span>{% endif %}</span></div>
+  <ol type="A" class="small" style="margin:.3rem 0 .3rem 1.2rem">{% for o in q.options %}<li {% if forloop.counter0 == q.correct %}style="font-weight:700;color:#15803D"{% endif %}>{{ o }}</li>{% endfor %}</ol>
+  {% if q.explanation %}<div class="small muted">Why: {{ q.explanation }}</div>{% endif %}
+  <form method="post" class="inline-form" onsubmit="return confirm('Remove this question?')">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="question" value="{{ q.pk }}"><button class="btn btn-sm">Remove</button></form>
+</div>{% empty %}<p class="muted small">No questions yet.</p>{% endfor %}</div>
+<div>
+<form method="post" class="card" style="margin-bottom:1rem">{% csrf_token %}<h2>Add a question</h2>
+  <div class="field"><label>Question</label><textarea name="text" rows="3" required></textarea></div>
+  {% for L in letters %}<div class="field"><label>Option {{ L }}{% if forloop.counter > 2 %} (optional){% endif %}</label><input name="opt{{ L }}"></div>{% endfor %}
+  <div class="grid grid-2"><div class="field"><label>Correct</label><select name="correct">{% for L in letters %}<option>{{ L }}</option>{% endfor %}</select></div><div class="field"><label>Marks</label><input type="number" name="marks" value="1" min="1" max="20"></div></div>
+  <div class="field"><label>Topic</label><input name="topic"></div><div class="field"><label>Explanation (shown in corrections)</label><input name="explanation"></div>
+  <button class="btn btn-primary">Add</button></form>
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<input type="hidden" name="action" value="import"><h2>Import from CSV</h2>
+  <p class="small muted">Columns: question, A, B, C, D, E (optional), answer (letter), marks, topic, explanation.</p>
+  <input type="file" name="file" accept=".csv" required> <button class="btn btn-sm">Import</button></form>
+</div></div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "app_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Safety & consent" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% translate "Safety & consent" %}</h1><p class="muted small" style="margin:0">Who may collect your children from school, one-time pickup codes, and your photo and data choices.</p></div></div>
+{% for c in children %}<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">{{ c.s.full_name }}</h2>
+<div class="grid grid-3">
+  <div><h3>{% blocktranslate with name=c.s.first_name %}Who can collect {{ name }}{% endblocktranslate %}</h3><ul class="activity">
+    {% if c.link.can_pick_up %}<li>You ({{ c.link.get_relationship_display }})</li>{% endif %}
+    {% for p in c.people %}<li>{{ p.full_name }} · {{ p.relationship }} {% if p.status == "approved" %}<span class="badge badge-ok">{% translate "Approved" %}</span>{% else %}<span class="badge badge-warn">{% translate "Waiting for school" %}</span>{% endif %}</li>{% endfor %}</ul>
+    <details><summary class="small" style="cursor:pointer">+ Add someone (driver, relative…)</summary>
+    <form method="post" enctype="multipart/form-data" style="margin-top:.4rem">{% csrf_token %}<input type="hidden" name="action" value="person"><input type="hidden" name="student" value="{{ c.s.pk }}">
+      <div class="field"><label>Full name</label><input name="full_name" required></div><div class="field"><label>Relationship</label><input name="relationship" placeholder="e.g. Aunt, Driver" required></div>
+      <div class="field"><label>Phone</label><input name="phone"></div><div class="field"><label>Photo (helps the gate recognise them)</label><input type="file" name="photo" accept="image/*" capture="user"></div>
+      <button class="btn btn-sm btn-primary">Send for approval</button></form></details></div>
+  <div><h3>{% translate "One-time pickup code" %}</h3><p class="small muted">For someone not on the list, today only. They show the code at the gate.</p>
+    {% if c.link.can_pick_up %}<form method="post" class="inline-form" style="flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="action" value="code"><input type="hidden" name="student" value="{{ c.s.pk }}"><input name="for_name" placeholder="Their name" required><button class="btn btn-sm">{% translate "Create code" %}</button></form>{% else %}<p class="small">The school hasn't allowed you to arrange pickup.</p>{% endif %}
+    <h3>{% translate "Recent pickups" %}</h3><ul class="activity">{% for l in c.pickups %}<li class="small">{{ l.created_at|date:"D j M H:i" }} · {{ l.collected_by }}</li>{% empty %}<li class="small muted">None yet.</li>{% endfor %}</ul></div>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="consent"><input type="hidden" name="student" value="{{ c.s.pk }}"><h3>{% translate "Your choices" %}</h3>
+    {% for k, label in kinds %}<label class="small" style="display:flex;gap:.4rem;margin:.35rem 0"><input type="checkbox" name="{{ k }}" {% for kk, v in c.consents.items %}{% if kk == k and v.granted %}checked{% endif %}{% endfor %}> {{ label }}</label>{% endfor %}
+    <button class="btn btn-sm">{% translate "Save choices" %}</button><p class="small muted">You can change these any time. Every change is recorded.</p></form>
+</div></div>{% endfor %}
+{% endblock %}

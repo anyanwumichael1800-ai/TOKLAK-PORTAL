@@ -1,0 +1,77 @@
+{% extends "app_base.html" %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Welcome, {{ request.user.full_name|default:request.user.email }}</h1>
+    <p class="muted">{{ request.school.name }} · {{ request.membership.role.name }}</p>
+  </div>
+</div>
+
+{% if request.membership.is_head and not request.user.has_2fa %}<div class="alert alert-warning">You own this school's account. Protect it with <a href="{% url 'accounts:twofactor' %}">two-step sign-in</a>; it takes a minute.</div>{% endif %}
+{% if billing %}<div class="alert {% if billing.status == 'expired' or billing.status == 'none' %}alert-error{% else %}alert-warning{% endif %}">
+{% if billing.status == "trial" %}Your free trial ends in {{ billing.days_left }} day{{ billing.days_left|pluralize }}.{% elif billing.status == "active" %}Your {{ billing.plan.name }} plan renews in {{ billing.days_left }} day{{ billing.days_left|pluralize }}.{% elif billing.status == "grace" %}Your plan has ended; full access continues until {{ billing.grace_end|date:"j M" }}.{% else %}Your subscription has ended. Core features still work and your data is safe.{% endif %}
+<a href="{% url 'billing:home' %}">Manage subscription</a></div>{% endif %}
+{% if show_people or student_total is not None %}
+<div class="grid grid-4" style="margin-bottom:1rem">
+  {% if student_total is not None %}<a class="card kpi door" href="{% url 'students:list' %}"><div class="label">Active students</div><div class="value">{{ student_total }}</div></a>{% endif %}
+  {% if open_applications is not None %}<a class="card kpi door" href="{% url 'students:admissions' %}"><div class="label">Open applications</div><div class="value">{{ open_applications }}</div></a>{% endif %}
+  {% if results_waiting %}<a class="card kpi door" href="{% url 'results:home' %}"><div class="label">Results awaiting approval</div><div class="value">{{ results_waiting }}</div></a>{% endif %}
+  {% if unverified_guardians is not None %}<a class="card kpi door" href="{% url 'familylink:guardians' %}?v=unverified"><div class="label">Guardians awaiting verification</div><div class="value">{{ unverified_guardians }}</div></a>{% endif %}
+  {% if show_people %}<div class="card kpi"><div class="label">Active members</div><div class="value">{{ member_total }}</div></div>{% endif %}
+</div>
+{% endif %}
+
+{% if upcoming_events %}<div class="card" style="margin-bottom:1rem"><div class="section-title"><h2 style="margin:0">Coming up</h2><a class="small" href="{% url 'events:calendar' %}">Calendar</a></div>
+<ul class="activity">{% for e in upcoming_events %}<li><a href="{% url 'events:detail' e.pk %}">{{ e.title }}</a> <span class="small muted">· {{ e.starts_on|date:"D j M" }}</span></li>{% endfor %}</ul></div>{% endif %}
+{% if unread_conversations or latest_announcements %}
+<div class="grid grid-2" style="margin-bottom:1rem">
+  <a class="card door" href="{% url 'connect:home' %}"><strong>Messages</strong><span>{% if unread_conversations %}{{ unread_conversations }} conversation{{ unread_conversations|pluralize }} with new messages{% else %}No new messages{% endif %}</span></a>
+  <div class="card"><div class="section-title"><h2 style="margin:0">Announcements</h2><a class="small" href="{% url 'connect:announcements' %}">All</a></div>
+    <ul class="activity">{% for a in latest_announcements %}<li><a href="{% url 'connect:announcement' a.pk %}">{{ a.title }}</a> <span class="small muted">· {{ a.sent_at|timesince }} ago</span></li>{% empty %}<li class="muted small">None yet.</li>{% endfor %}</ul></div>
+</div>
+{% endif %}
+{% if is_guardian %}
+<div class="card" style="margin-bottom:1rem">
+  <div class="section-title"><h2>My children</h2><a class="btn btn-sm" href="{% url 'familylink:portal' %}">Open FamilyLink</a></div>
+  {% for c in my_children %}<span class="badge" style="margin-right:.3rem">{{ c.full_name }} · {{ c.current_class|default:"—" }}</span>{% empty %}<p class="small muted" style="margin:0">No children visible yet. The school verifies parents before sharing children's information.</p>{% endfor %}
+</div>
+{% endif %}
+{% if my_student %}
+<div class="card" style="margin-bottom:1rem"><div class="section-title"><h2>{{ my_student.full_name }}</h2><a class="btn btn-sm" href="{% url 'students:me' %}">My record</a></div>
+<p class="small muted" style="margin:0">{{ my_student.current_class|default:"Class not set" }} · <span class="mono">{{ my_student.admission_number }}</span></p></div>
+{% endif %}
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Quick actions</h2>
+    <div class="toolbar">
+      {% for label, url_name in quick_actions %}<a class="btn" href="{% url url_name %}">{{ label }}</a>{% endfor %}
+    </div>
+    {% if show_people and role_counts %}
+    <h3 style="margin-top:1rem">Members by role</h3>
+    <table class="table"><tbody>
+      {% for name, n in role_counts %}<tr><td>{{ name }}</td><td style="text-align:right">{{ n }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+  </div>
+  {% if recent_activity is not None %}
+  <div class="card">
+    <h2>Recent activity</h2>
+    {% if recent_activity %}
+    <ul class="activity">
+      {% for e in recent_activity %}
+      <li><strong>{{ e.summary|default:e.action }}</strong><br><span class="muted small">{{ e.actor_email|default:"system" }} · {{ e.created_at|timesince }} ago</span></li>
+      {% endfor %}
+    </ul>
+    <p class="small" style="margin-top:.5rem"><a href="{% url 'accounts:audit_log' %}">Full audit log →</a></p>
+    {% else %}<div class="empty">No activity yet.</div>{% endif %}
+  </div>
+  {% else %}
+  <div class="card">
+    <h2>What's coming</h2>
+    <p class="muted">Results, attendance, messages, fees and activities will appear here as each module is built. Modules marked with a phase in the menu are not available yet.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

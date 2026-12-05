@@ -1,0 +1,29 @@
+{% extends "app_base.html" %}
+{% block page_title %}Omega{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>✦ Omega</h1><p class="muted small" style="margin:0">Ask Omega about your school, or tell Omega what to do. Omega only sees what you're allowed to see, and nothing changes until you confirm it.</p></div>
+<div class="toolbar" style="margin:0">{% if can_import %}<a class="btn btn-sm" href="{% url 'ai:import_home' %}">Import students from a spreadsheet</a>{% endif %}<a class="btn btn-sm" href="{% url 'ai:home' %}">New chat</a></div></div>
+{% if not configured %}<div class="alert alert-info">Omega isn't configured on this platform yet (the platform owner needs to add an OpenAI key). {% if can_import %}Spreadsheet import works without it.{% endif %}</div>{% endif %}
+<div class="grid side-layout wide" style="grid-template-columns:240px 1fr">
+  <div class="card"><h2>Chats</h2><ul class="activity">{% for c in convs %}<li><a href="{% url 'ai:conversation' c.pk %}" {% if conv == c %}style="font-weight:700"{% endif %}>{{ c.title }}</a><br><span class="small muted">{{ c.updated_at|timesince }} ago</span></li>{% empty %}<li class="small muted">No chats yet.</li>{% endfor %}</ul>
+  <p class="small muted">AI credits left: school {{ credits.school_left }}, personal {{ credits.personal_left }}. <a href="{% url 'billing:me' %}">More</a></p></div>
+  <div class="card">
+    <div class="thread" style="min-height:240px">
+    {% for m in msgs %}<div class="bubble {% if m.role == 'user' %}mine{% endif %}" style="white-space:pre-wrap;margin-bottom:.6rem;{% if m.role == 'user' %}background:#eef2ff{% endif %}">{{ m.content }}</div>
+    {% empty %}<div class="muted small"><p>Try:</p><ul>{% for t in tool_names %}<li>{{ t }}</li>{% empty %}<li>Ask a general question about running your school.</li>{% endfor %}</ul></div>{% endfor %}
+    </div>
+    {% for a in actions %}<div class="card" style="border-left:4px solid {% if a.status == 'proposed' %}#f59e0b{% elif a.status == 'executed' %}#16a34a{% else %}#94a3b8{% endif %};margin:.6rem 0">
+      <div class="small muted">Prepared by Omega · {{ a.status|capfirst }}</div>
+      <div style="white-space:pre-wrap">{{ a.summary }}</div>
+      {% if a.status == "proposed" %}<form method="post" action="{% url 'ai:action' a.pk %}" class="toolbar" style="margin:.5rem 0 0">{% csrf_token %}<button class="btn btn-primary btn-sm" name="decision" value="confirm">Confirm</button><button class="btn btn-sm" name="decision" value="reject">Cancel</button></form>
+      {% elif a.status == "failed" %}<div class="small" style="color:#b91c1c">{{ a.result.error }}</div>{% endif %}
+    </div>{% endfor %}
+    {% if configured %}<form method="post" action="{% if conv %}{% url 'ai:send_to' conv.pk %}{% else %}{% url 'ai:send' %}{% endif %}" class="composer" style="margin-top:.75rem">{% csrf_token %}
+      <textarea name="text" rows="3" maxlength="4000" required placeholder="e.g. How many fees are still outstanding this term?" style="width:100%"></textarea>
+      <button class="btn btn-primary" style="margin-top:.4rem">Send</button>
+    </form>{% endif %}
+    {% if conv %}<form method="post" action="{% url 'ai:delete' conv.pk %}" onsubmit="return confirm('Delete this chat?')" style="margin-top:.5rem">{% csrf_token %}<button class="btn btn-sm">Delete chat</button></form>{% endif %}
+    <p class="small muted">AI can make mistakes. Check important figures in the module itself.</p>
+  </div>
+</div>
+{% endblock %}

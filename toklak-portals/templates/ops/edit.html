@@ -1,0 +1,6 @@
+{% extends "app_base.html" %}
+{% block page_title %}Edit · {{ mod.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ops:section' module sec.key %}">{{ mod.name }} · {{ sec.title }}</a></div><h1>Edit: {{ obj }}</h1><p class="muted small" style="margin:0">Changes are recorded in the audit log with the old and new values.</p></div></div>
+<form method="post" class="card" style="max-width:640px" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Save changes</button> <a class="btn" href="{% url 'ops:section' module sec.key %}">Cancel</a></form>
+{% endblock %}

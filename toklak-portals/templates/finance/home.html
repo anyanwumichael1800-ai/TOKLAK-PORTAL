@@ -1,0 +1,18 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Finance{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Finance</h1><p class="muted small" style="margin:0">{% if term %}{{ term.academic_year.name }} · {{ term.name }}{% else %}All time{% endif %}</p></div>{% include "finance/_termpick.html" %}</div>
+{% include "finance/_nav.html" with tab="home" %}
+{% if not request.school.require_money_2fa and request.membership.is_head %}<div class="alert alert-warning">Recommended: in <a href="{% url 'accounts:school_profile' %}">school settings</a>, require two-step sign-in for staff who handle money.</div>{% endif %}
+<div class="alert alert-info">School fees are paid at the bank or the school office, not through TOKLAK. Record each payment here so parents get a receipt.</div>
+<div class="grid grid-4" style="margin-bottom:1rem">
+  <div class="card kpi"><div class="label">Billed</div><div class="value">{{ s.billed|naira }}</div></div>
+  <div class="card kpi"><div class="label">Collected</div><div class="value">{{ s.collected|naira }}</div><div class="small muted">{% if s.rate is not None %}{{ s.rate }}% collection rate{% endif %}</div></div>
+  <a class="card kpi door" href="{% url 'finance:invoices' %}?status=issued"><div class="label">Outstanding</div><div class="value">{{ s.outstanding|naira }}</div><div class="small muted">{{ s.unpaid }} unpaid invoice{{ s.unpaid|pluralize }}</div></a>
+  <div class="card kpi"><div class="label">Expenses / Net</div><div class="value">{{ s.expenses|naira }}</div><div class="small muted">Net {{ s.net|naira }}</div></div>
+</div>
+<div class="card"><h2>Recent payments</h2><div class="table-wrap"><table class="table"><thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Method</th><th>Amount</th></tr></thead><tbody>
+{% for p in recent %}<tr><td><a class="mono" href="{% url 'finance:receipt' p.pk %}">{{ p.receipt_number }}</a>{% if p.status == "reversed" %} <span class="badge badge-bad">Reversed</span>{% endif %}</td><td class="small">{{ p.created_at|date:"j M Y" }}</td><td>{{ p.invoice.student.full_name }}</td><td>{{ p.get_method_display }}</td><td>{{ p.amount_kobo|naira }}</td></tr>
+{% empty %}<tr><td colspan="5" class="muted small">No payments yet. Add fees, generate invoices, then record payments.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

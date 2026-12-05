@@ -1,0 +1,26 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Fees{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Fees</h1><p class="muted small" style="margin:0">{{ term.academic_year.name }} · {{ term.name }} · {{ invoiced }} invoice{{ invoiced|pluralize }} issued</p></div>{% include "finance/_termpick.html" %}</div>
+{% include "finance/_nav.html" with tab="fees" %}
+<div class="grid side-layout wide">
+<div>
+<div class="card" style="margin-bottom:1rem"><div class="table-wrap"><table class="table"><thead><tr><th>Fee</th><th>Amount</th><th>Applies to</th></tr></thead><tbody>
+{% for i in items %}<tr><td>{{ i.name }}{% if i.is_optional %} <span class="badge">Optional</span>{% endif %}</td><td>{{ i.amount_kobo|naira }}</td><td class="small">{% for c in i.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}All classes{% endfor %}</td></tr>
+{% empty %}<tr><td colspan="3" class="muted small">No fees for this term yet.</td></tr>{% endfor %}</tbody></table></div>
+{% if items %}<form method="post" style="margin-top:.75rem" onsubmit="return confirm('Create invoices for every enrolled student who doesn\'t have one this term?')">{% csrf_token %}<input type="hidden" name="term" value="{{ term.pk }}">
+<button class="btn btn-primary" name="action" value="generate">Generate invoices</button> <span class="small muted">Safe to run again: students who already have an invoice are skipped. Optional fees are left off; add them per invoice.</span></form>{% endif %}
+</div>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="settings"><h2>Bank details on invoices</h2>
+<textarea name="bank_details" rows="3" style="width:100%" placeholder="Bank, account name, account number">{{ fs.bank_details }}</textarea><button class="btn btn-sm" style="margin-top:.5rem">Save</button></form>
+</div>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="term" value="{{ term.pk }}"><h2>Add a fee</h2>
+  <div class="field"><label>Name</label><input name="name" required placeholder="Tuition"></div>
+  <div class="field"><label>Amount (₦)</label><input name="amount" inputmode="decimal" required placeholder="85000"></div>
+  <div class="field"><label>Classes (none ticked = all)</label><div class="checks" style="columns:2">{% for c in classes %}<label><input type="checkbox" name="classes" value="{{ c.pk }}"> {{ c.name }}</label>{% endfor %}</div></div>
+  <label class="small"><input type="checkbox" name="is_optional"> Optional (e.g. bus, lunch)</label>
+  <button class="btn btn-primary" style="margin-top:.5rem">Add fee</button>
+</form>
+</div>
+{% endblock %}

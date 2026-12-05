@@ -1,0 +1,7 @@
+{% extends "auth_base.html" %}
+{% block card %}
+<h1>This link doesn't work</h1>
+<p>The {{ what }} is invalid, has expired, was already used, or the school was replaced with a new link.</p>
+<p>Ask the school for a new one.</p>
+<a class="btn" href="{% url 'landing' %}">Back to start</a>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "app_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "My children" %}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% translate "My children" %}</h1></div>
+{% if not guardian %}
+  <div class="card"><h2>{% translate "Not linked yet" %}</h2><p>Your account isn't connected to a guardian record at {{ request.school.name }} yet. The school office links parents to their children after checking who they are.</p></div>
+{% elif not guardian.is_verified %}
+  <div class="card"><h2>{% translate "Waiting for verification" %}</h2><p>{{ request.school.name }} needs to confirm your identity before you can see your children's information. This protects every child at the school. Please contact the school office.</p></div>
+{% elif not links %}
+  <div class="card"><h2>{% translate "No children to show" %}</h2><p>There are no children you can view right now. If this is unexpected, please contact the school office.</p></div>
+{% else %}
+  {% if links|length > 1 %}
+  <form method="post" action="{% url 'familylink:portal_switch' %}" class="child-chips" style="margin-bottom:1rem">{% csrf_token %}
+    {% for l in links %}<button name="student_id" value="{{ l.student_id }}" class="{% if l.student_id == child.pk %}on{% endif %}">{{ l.student.first_name }}</button>{% endfor %}
+  </form>
+  {% endif %}
+  <div class="card">
+    <div class="person"><div class="avatar">{{ child.first_name|slice:":1" }}{{ child.last_name|slice:":1" }}</div>
+      <div><h2 style="margin:0">{{ child.full_name }}</h2><p class="muted small" style="margin:0">{{ child.current_class|default:"Class not set" }} · <span class="mono">{{ child.admission_number }}</span> · {{ child.get_status_display }}</p></div></div>
+  </div>
+  <div class="grid grid-2" style="margin-top:1rem;align-items:start">
+    
+    <div class="card"><h3>{% translate "Attendance" %}{% if term %} <span class="muted small">· {{ term.name }}</span>{% endif %}</h3>{% if link.can_view_attendance %}{% with summary=att_summary recent=att_recent %}{% include "attendance/_summary.html" %}{% include "attendance/_recent.html" %}{% endwith %}{% else %}<div class="locked">{% translate "The school hasn't shared attendance with you." %}</div>{% endif %}</div>
+    <div class="card"><h3>{% translate "Results" %}</h3>{% if link.can_view_results %}<p class="small muted">Published report cards for {{ child.first_name }}.</p><a class="btn btn-sm btn-primary" href="{% url 'results:child' %}">{% translate "View report card" %}</a>{% else %}<div class="locked">{% translate "The school hasn't shared results with you." %}</div>{% endif %}</div>
+    <div class="card"><h3>{% translate "Fees" %}</h3>{% if link.can_view_fees %}<a class="btn btn-sm btn-primary" href="{% url 'finance:family' %}">{% translate "See invoices and receipts" %}</a>{% else %}<div class="locked">{% translate "The school hasn't shared fees with you." %}</div>{% endif %}</div>
+  </div>
+  <div class="card" style="margin-top:1rem"><div class="section-title"><h3 style="margin:0">{% translate "Class activities & events" %}</h3></div>
+    <div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'activities:home' %}">{% translate "Photos from class" %}</a><a class="btn btn-sm" href="{% url 'events:calendar' %}">{% translate "School calendar" %}</a><a class="btn btn-sm" href="{% url 'connect:home' %}">{% translate "Messages & class group" %}</a></div></div>
+  <p class="small muted" style="margin-top:1rem">You're listed as {{ child.first_name }}'s {{ link.get_relationship_display|lower }}{% if link.is_emergency_contact %} and an emergency contact{% endif %}. To change your details, contact the school.</p>
+{% endif %}
+{% endblock %}

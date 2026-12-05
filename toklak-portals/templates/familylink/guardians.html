@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% block page_title %}Guardians{% endblock %}
+{% block content %}
+<div class="page-head"><h1>FamilyLink</h1></div>
+{% if v == "unverified" %}{% with tab="unverified" %}{% include "familylink/_tabs.html" %}{% endwith %}{% else %}{% with tab="guardians" %}{% include "familylink/_tabs.html" %}{% endwith %}{% endif %}
+<form method="get" class="toolbar"><input type="search" name="q" value="{{ q }}" placeholder="Name, phone or email"><input type="hidden" name="v" value="{{ v }}"><button class="btn">Search</button></form>
+<div class="card table-wrap"><table class="table">
+  <thead><tr><th>Guardian</th><th>Contact</th><th>Family</th><th>Login</th><th>Verification</th></tr></thead>
+  <tbody>{% for g in page %}<tr>
+    <td><a href="{% url 'familylink:guardian' g.pk %}">{{ g.full_name }}</a></td>
+    <td class="small">{{ g.phone }}<br>{{ g.email }}</td>
+    <td class="small">{% if g.family %}<a href="{% url 'familylink:family' g.family_id %}">{{ g.family.name }}</a>{% else %}—{% endif %}</td>
+    <td class="small">{% if g.user_id %}Yes{% else %}<span class="muted">No</span>{% endif %}</td>
+    <td>{% if g.is_verified %}<span class="badge badge-ok">Verified</span>{% else %}<span class="badge badge-warn">Not verified</span>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="5" class="empty">No guardians found.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

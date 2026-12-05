@@ -1,0 +1,23 @@
+{% extends "app_base.html" %}
+{% block page_title %}Attendance{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Attendance</h1><p class="muted small" style="margin:0">{{ day|date:"l j F Y" }}{% if term %} · {{ term.name }}{% endif %}</p></div>
+<form method="get" class="inline-form"><input type="date" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"><button class="btn btn-sm">Go</button></form></div>
+{% if not year %}<div class="alert alert-warning">No current academic year is set. An administrator needs to set it up in Academics → Years & terms.</div>{% endif %}
+{% if day_summary and day_summary.total %}
+<div class="grid grid-4" style="margin-bottom:1rem">
+  <div class="card kpi"><div class="label">Attendance rate</div><div class="value">{{ day_summary.rate }}%</div></div>
+  <div class="card kpi"><div class="label">Present</div><div class="value">{{ day_summary.present }}</div></div>
+  <div class="card kpi"><div class="label">Late</div><div class="value">{{ day_summary.late }}</div></div>
+  <div class="card kpi"><div class="label">Absent</div><div class="value">{{ day_summary.absent|add:day_summary.excused }}</div></div>
+</div>{% endif %}
+<div class="card table-wrap"><table class="table">
+  <thead><tr><th>Class</th><th>Class teacher</th><th>Register</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td><strong>{{ r.cls.name }}</strong></td><td class="small">{{ r.cls.class_teacher.full_name|default:"—" }}</td>
+    <td>{% if not r.size %}<span class="muted small">No students</span>{% elif r.marked >= r.size %}<span class="badge badge-ok">Taken · {{ r.marked }}/{{ r.size }}</span>{% elif r.marked %}<span class="badge badge-warn">Partly · {{ r.marked }}/{{ r.size }}</span>{% else %}<span class="badge badge-bad">Not taken</span>{% endif %}</td>
+    <td style="white-space:nowrap">{% if r.size %}<a class="btn btn-sm {% if not r.marked %}btn-primary{% endif %}" href="{% url 'attendance:register' r.cls.pk %}?date={{ day|date:'Y-m-d' }}">{% if r.marked %}View / edit{% else %}Take register{% endif %}</a>{% endif %}
+      <a class="btn btn-sm" href="{% url 'attendance:class_report' r.cls.pk %}">Report</a></td>
+  </tr>{% empty %}<tr><td colspan="4" class="empty">You don't have any classes to take registers for. An administrator assigns class teachers and subject teachers in Academics.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

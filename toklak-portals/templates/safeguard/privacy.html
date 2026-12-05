@@ -1,0 +1,13 @@
+{% extends "auth_base.html" %}
+{% block title %}Privacy notice · TOKLAK PORTALS{% endblock %}
+{% block card %}
+<h1>Privacy notice</h1>
+<p class="small muted">Plain-language summary. Each school is the data controller for its own students, families and staff; TOKLAK PORTALS processes that data for the school.</p>
+<h3>What we hold</h3><p>Account details (name, email, phone), the school records the school enters (students, classes, attendance, results, fee records, messages, health notes where the school uses them), and technical logs needed to keep the service secure.</p>
+<h3>Why</h3><p>To run the school's services the school has chosen, to keep children safe, and to meet legal duties. We don't sell data or use it for advertising.</p>
+<h3>Who sees it</h3><p>Only people the school allows, by role: for example, parents see only their own children, teachers only their classes. Omega (the AI assistant) works under the same rules and only when the school has it switched on.</p>
+<h3>Service providers</h3><p>Hosting and database (Render, Supabase), email (Resend), SMS/WhatsApp (Termii, Meta), AI (OpenAI) and payments for subscriptions (Paystack), each only for its own task.</p>
+<h3>Your rights</h3><p>Under the Nigeria Data Protection Act 2023 you can ask for a copy of your data, correction, deletion or to object to a use. Signed-in users: <a href="{% url 'safeguard:my_data' %}">My data</a>. Parents choose photo and other consents for their children in the parent portal.</p>
+<h3>Keeping data</h3><p>Records are kept while the school uses TOKLAK and as long as the law or the school's legitimate needs require (e.g. results and fee receipts). Ask your school about its retention rules.</p>
+<p class="small muted">Questions: contact your school first. This notice is a template; schools and the platform owner should have it reviewed by a lawyer.</p>
+{% endblock %}

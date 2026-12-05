@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block page_title %}Payroll{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'staff:home' %}">Teachers & Staff</a></div><h1>Payroll records</h1><p class="muted small" style="margin:0">TOKLAK prepares payslips and a bank schedule; you pay through your bank.</p></div></div>
+<div class="grid side-layout wide">
+<div class="card"><h2>Monthly runs</h2><table class="table"><tbody>{% for r in runs %}<tr><td><a href="{% url 'staff:run' r.pk %}">{{ r.month|date:"F Y" }}</a></td><td>{% if r.status == "approved" %}<span class="badge badge-ok">Approved</span>{% else %}<span class="badge badge-warn">Draft</span>{% endif %}</td></tr>{% empty %}<tr><td class="muted small">None yet.</td></tr>{% endfor %}</tbody></table>
+<form method="post" class="inline-form" style="margin-top:.6rem">{% csrf_token %}<input type="hidden" name="action" value="prepare"><input type="month" name="month" value="{{ this_month }}" required><button class="btn btn-primary btn-sm">Prepare payroll</button></form>
+<p class="small muted">Staff with a basic salary on their record are included.</p></div>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="settings"><h2>Rates</h2>
+<p class="small alert alert-warning" style="margin:0 0 .6rem">Confirm these with your accountant. Nigeria's tax rules changed recently; TOKLAK doesn't decide your tax.</p>
+<div class="grid grid-3"><div class="field"><label>Pension: staff %</label><input name="pension_employee_pct" value="{{ ps.pension_employee_pct }}"></div><div class="field"><label>Pension: employer %</label><input name="pension_employer_pct" value="{{ ps.pension_employer_pct }}"></div><div class="field"><label>NHF % of basic</label><input name="nhf_pct" value="{{ ps.nhf_pct }}"></div></div>
+<div class="field"><label>PAYE annual bands (one per line: upper limit in ₦ : rate %, last line "rest:rate")</label><textarea name="paye_bands" rows="5" placeholder="e.g.&#10;800000:0&#10;3000000:15&#10;rest:25">{{ bands_text }}</textarea><div class="helptext">Leave empty to record PAYE as ₦0 (e.g. if your accountant computes it separately).</div></div>
+<button class="btn btn-sm">Save rates</button></form>
+</div>
+{% endblock %}

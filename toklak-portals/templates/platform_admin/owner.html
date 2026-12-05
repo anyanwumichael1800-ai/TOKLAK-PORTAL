@@ -1,0 +1,61 @@
+{% extends "platform_admin/base.html" %}
+{% block page_title %}Owner: live users & costs{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Live users & monthly costs</h1><p class="muted small" style="margin:0">Visible only to the platform owner. Day {{ est.elapsed|floatformat:0 }} of {{ est.days }} this month.</p></div></div>
+
+{% for w in est.warnings %}<div class="alert {% if est.level == 'over' and forloop.first %}alert-error{% else %}alert-warning{% endif %}">{{ w }}</div>{% endfor %}
+
+<div class="grid grid-4" style="margin-bottom:1rem">
+  <div class="card kpi"><div class="label">Online now (last {{ live.window }} min)</div><div class="value">{{ live.now }}</div></div>
+  <div class="card kpi"><div class="label">Active last hour / 24h</div><div class="value">{{ live.last_hour }} <span class="muted small">/ {{ live.today }}</span></div></div>
+  <div class="card kpi"><div class="label">Estimated so far this month</div><div class="value">₦{{ est.now|floatformat:"0g" }}</div></div>
+  <div class="card kpi"><div class="label">Projected month-end{% if est.budget %} (budget ₦{{ est.budget|floatformat:"0g" }}){% endif %}</div>
+    <div class="value" style="color:{% if est.level == 'over' %}var(--bad){% elif est.level == 'warn' %}var(--warn){% else %}var(--ink){% endif %}">₦{{ est.projected|floatformat:"0g" }}</div></div>
+</div>
+
+<div class="grid grid-2" style="align-items:start">
+  <div>
+    <div class="card"><h2>Online now by school</h2>
+      <table class="table"><tbody>{% for name, n in live.per_school %}<tr><td>{{ name }}</td><td class="num">{{ n }}</td></tr>{% empty %}<tr><td class="muted small">Nobody in a school is online right now.</td></tr>{% endfor %}</tbody></table>
+      <p class="small muted">Counted from each signed-in user's last page load (updated at most once a minute).</p></div>
+
+    <div class="card"><h2>Measured usage this month</h2>
+      <table class="kv"><tbody>
+        <tr><td>Emails sent</td><td>{{ est.usage.emails_sent|floatformat:0 }}</td></tr>
+        <tr><td>Active users</td><td>{{ est.usage.active_users|floatformat:0 }}</td></tr>
+        <tr><td>Database size</td><td>{% if est.usage.db_size_mb is not None %}{{ est.usage.db_size_mb }} MB{% else %}—{% endif %}</td></tr>
+        <tr><td>AI tokens</td><td class="muted">Not measured yet</td></tr>
+        <tr><td>Active schools</td><td>{{ est.usage.schools }}</td></tr>
+      </tbody></table></div>
+  </div>
+
+  <div>
+    <div class="card"><h2>Cost estimate</h2>
+      <p class="small muted">Prices come only from what you enter below (copy them from each provider's pricing page). Usage-based lines are projected to month-end at the current rate; fixed lines aren't.</p>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Item</th><th class="num">Usage</th><th class="num">So far</th><th class="num">Projected</th><th></th></tr></thead><tbody>
+      {% for r in est.rows %}<tr><td><strong>{{ r.item.provider }}</strong><div class="small muted">{{ r.item.label }}</div></td>
+        <td class="num small">{% if r.used is not None %}{{ r.used|floatformat:"-1" }}{% else %}—{% endif %}</td>
+        <td class="num">{% if r.now is not None %}₦{{ r.now|floatformat:"0g" }}{% else %}<span class="muted small">{{ r.note }}</span>{% endif %}</td>
+        <td class="num">{% if r.proj is not None %}₦{{ r.proj|floatformat:"0g" }}{% endif %}</td><td></td></tr>
+      {% empty %}<tr><td colspan="5" class="empty">No cost items yet. Add your Render, Supabase, Resend and OpenAI prices below.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+
+    <div class="card"><h2>Budget & exchange rate</h2>
+      <form method="post" novalidate>{% csrf_token %}{% with form=sform %}{% include "partials/form.html" %}{% endwith %}<button class="btn btn-sm btn-primary" name="action" value="settings">Save</button></form></div>
+  </div>
+</div>
+
+<div class="card"><h2>Cost items</h2>
+  <table class="table"><thead><tr><th>Provider</th><th>Item</th><th>Price</th><th>Free</th><th></th></tr></thead><tbody>
+  {% for it in items %}<tr {% if not it.active %}style="opacity:.5"{% endif %}><td>{{ it.provider }}</td><td>{{ it.label }}</td>
+    <td class="small">{{ it.get_currency_display }}{{ it.amount|floatformat:"-4" }} {% if it.kind == "per_unit" %}per {{ it.per_units }} × {{ it.get_metric_display|lower }}{% else %}/ month{% endif %}</td>
+    <td class="small">{% if it.kind == "per_unit" %}{{ it.free_units|floatformat:"-2" }}{% endif %}</td>
+    <td style="white-space:nowrap"><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="item" value="{{ it.pk }}"><button class="btn btn-sm" name="action" value="toggle">{% if it.active %}Pause{% else %}Resume{% endif %}</button><button class="btn btn-sm btn-danger" name="action" value="delete" onclick="return confirm('Delete this cost item?')">Delete</button></form></td></tr>
+  {% empty %}<tr><td colspan="5" class="muted small">None yet.</td></tr>{% endfor %}</tbody></table>
+  <details style="margin-top:1rem" {% if iform.errors %}open{% endif %}><summary class="btn btn-sm btn-primary">Add a cost item</summary>
+    <form method="post" novalidate style="margin-top:.75rem;max-width:560px">{% csrf_token %}{% with form=iform %}{% include "partials/form.html" %}{% endwith %}
+      <p class="small muted">Examples: Render web service: fixed, US$ price per month. Resend: per usage, "Emails sent", price per 1000 emails, with the free allowance. Supabase plan: fixed.</p>
+      <button class="btn btn-primary btn-sm" name="action" value="add_item">Add item</button></form></details>
+</div>
+{% endblock %}

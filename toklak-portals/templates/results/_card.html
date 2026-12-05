@@ -1,0 +1,39 @@
+<div class="card rc">
+  <div class="rc-head">
+    <div><h1>{{ request.school.name }}</h1><div class="muted small">{{ request.school.motto }}</div><div class="small">{{ request.school.address }}</div></div>
+    <div style="text-align:right"><strong>REPORT CARD</strong><div class="small">{{ card.term }}</div></div>
+  </div>
+  {% if staff_view and card.unpublished %}<p class="watermark">Staff preview: {{ card.unpublished }} subject{{ card.unpublished|pluralize }} not published yet</p>{% endif %}
+  <table class="kv" style="margin-bottom:1rem"><tbody>
+    <tr><td>Student</td><td><strong>{{ card.student.full_name }}</strong></td></tr>
+    <tr><td>Admission no.</td><td class="mono">{{ card.student.admission_number }}</td></tr>
+    <tr><td>Class</td><td>{{ card.school_class.name|default:"—" }}</td></tr>
+    {% if card.position %}<tr><td>Position</td><td>{{ card.position }} of {{ card.class_size }}</td></tr>{% endif %}
+    <tr><td>Attendance</td><td>{% if card.attendance.total %}{{ card.attendance.attended }} of {{ card.attendance.total }} days ({{ card.attendance.rate }}%){% else %}—{% endif %}</td></tr>
+  </tbody></table>
+
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Subject</th>{% with first=card.subjects.0 %}{% for c in first.components %}<th class="num comp">{{ c.name }}<div class="small muted">/{{ c.max_score|floatformat:"-2" }}</div></th>{% endfor %}{% endwith %}<th class="num">Total</th><th class="num">%</th><th>Grade</th><th class="opt">Remark</th><th class="num opt">Class avg</th>{% if card.scheme.show_positions %}<th class="num">Pos.</th>{% endif %}</tr></thead>
+    <tbody>{% for s in card.subjects %}<tr><td>{{ s.subject.name }}{% if staff_view and s.sheet.status != "published" %} <span class="badge status-{{ s.sheet.status }} no-print">{{ s.sheet.get_status_display }}</span>{% endif %}</td>
+      {% for c, v in s.cells %}<td class="num comp">{% if v is not None %}{{ v|floatformat:"-2" }}{% else %}—{% endif %}</td>{% endfor %}
+      <td class="num">{{ s.total|floatformat:"-2" }}</td><td class="num">{{ s.percent|default:"—" }}</td><td><strong>{{ s.grade }}</strong></td><td class="small opt">{{ s.remark }}</td>
+      <td class="num opt">{{ s.class_average|default:"—" }}</td>{% if card.scheme.show_positions %}<td class="num">{{ s.position|default:"—" }}{% if s.position %}/{{ s.of }}{% endif %}</td>{% endif %}</tr>
+    {% empty %}<tr><td class="empty" colspan="8">No subject results{% if not staff_view %} published{% endif %} for this term.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if card.average is not None %}<p style="margin-top:1rem;font-size:1.05rem">Overall average: <strong>{{ card.average }}%</strong>{% if card.overall %} · <strong>{{ card.overall.grade }}</strong> ({{ card.overall.remark }}){% endif %}</p>{% endif %}
+
+  {% if card.ratings.affective or card.ratings.psychomotor %}
+  <div class="grid grid-2 rc-ratings" style="margin-top:1rem">
+    <div><h3>Affective traits</h3><table class="table"><tbody>{% for r in card.ratings.affective %}<tr><td>{{ r.name }}</td><td class="num"><strong>{{ r.value }}</strong></td><td class="small muted">{{ r.label }}</td></tr>{% empty %}<tr><td class="muted small">—</td></tr>{% endfor %}</tbody></table></div>
+    <div><h3>Psychomotor skills</h3><table class="table"><tbody>{% for r in card.ratings.psychomotor %}<tr><td>{{ r.name }}</td><td class="num"><strong>{{ r.value }}</strong></td><td class="small muted">{{ r.label }}</td></tr>{% empty %}<tr><td class="muted small">—</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+  <p class="small muted">Scale: 5 Excellent · 4 Very good · 3 Good · 2 Fair · 1 Poor</p>
+  {% endif %}
+  <div class="grid grid-2" style="margin-top:1rem">
+    <div><h3>Class teacher's comment</h3><p>{{ card.comment.class_teacher_comment|default:"—" }}</p>
+      {% if staff_view and can_ct_comment %}<form method="post" class="inline-form no-print" style="width:100%">{% csrf_token %}<input type="hidden" name="term" value="{{ card.term.pk }}"><input type="hidden" name="field" value="class_teacher_comment"><input type="text" name="text" value="{{ card.comment.class_teacher_comment }}" maxlength="300" style="flex:1" aria-label="Class teacher's comment"><button class="btn btn-sm">Save</button></form>{% endif %}</div>
+    <div><h3>Principal's comment</h3><p>{{ card.comment.principal_comment|default:"—" }}</p>
+      {% if staff_view and can_p_comment %}<form method="post" class="inline-form no-print" style="width:100%">{% csrf_token %}<input type="hidden" name="term" value="{{ card.term.pk }}"><input type="hidden" name="field" value="principal_comment"><input type="text" name="text" value="{{ card.comment.principal_comment }}" maxlength="300" style="flex:1" aria-label="Principal's comment"><button class="btn btn-sm">Save</button></form>{% endif %}</div>
+  </div>
+  {% if card.scheme %}<p class="small muted" style="margin-top:1rem">Grading: {% for b in card.scheme.bands.all %}{{ b.grade }} ≥{{ b.min_score|floatformat:"-2" }}%{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</div>

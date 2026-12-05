@@ -1,0 +1,102 @@
+# Changelog
+
+## 0.9.0 — 2026-12-05 — Omega and the "best school portal" batch
+- School fees are records only (client decision): online fee checkout removed; any fee transaction reaching Paystack is rejected. Paystack takes subscription money only.
+- Omega (renamed from "AI Workspace"): on-screen agent dock on every page (`static/js/ai-agent.js`) that plays each proposal on the real pages before a Confirm card; ~40 tools (`apps/ai/tools.py`, `apps/ai/actions.py`); long-term memory tools (`payment_history`, `student_history`, `search_history`, `recall_conversations`); JSON API (`/app/ai/api/…`); paused during CBT attempts; respects AI opt-outs; replies in the user's language.
+- New apps: `planning` (timetable, lesson notes), `cbt`, `reports`, `safeguard` (pickup, consent, data requests, privacy), `staff` (records, payroll).
+- Notifications: SMS (Termii) and WhatsApp (Cloud API, template messages) with per-category preferences and defaults; phone-number invitations with WhatsApp → SMS fallback; owner meter counts SMS/WhatsApp.
+- PWA: manifest, icons, static-only service worker, offline page, Install button.
+- PDF report cards (ReportLab); per-child "results are out" notices linking to the PDF.
+- Generic audited edit screens for operations records.
+- i18n: `LANGUAGES` en/yo/ig/ha, `User.language`, `UserLanguageMiddleware`, `locale/` (82 strings; regenerate with `python locale/build_locale.py .`).
+- New permissions: `lessonnotes.review`, `payroll.manage`. New setting: `School.require_money_2fa`. New env: `TERMII_BASE_URL`, `TERMII_CHANNEL`, `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_API_VERSION`, `OPENAI_BASE_URL`, `LIBRARY_FINE_PER_DAY_KOBO`.
+- Fixes found while building: CBT auto-submit was rolled back when a late answer arrived; AI proposals' failure status was rolled back; flaky certificate test; stale "Fees coming in Phase F" card in the parent portal; Omega could have helped students during tests (now paused).
+- 425 automated tests on SQLite and Postgres 16; upgrade from the 0.8 database tested.
+
+## 0.8.0 — 2026-12-05 — Phases F, G, H (one combined release)
+- New apps: `finance`, `billing`, `store`, `ai`, `ops`.
+- Finance: fees, invoices, payments with unique references, receipts, reversals, discounts, expenses, parent fee pages, Paystack checkout/verify/webhook (`/webhooks/paystack`).
+- Billing: plans (seeded with the spec's proposed prices, editable at Super Admin → Plans), trials, grace period, server-side entitlement middleware, "Upgrade" badges, renewal banner, individual AI plans and credits.
+- Campus Store: products, variants, stock movements, POS, refunds, low-stock alerts.
+- AI Workspace: OpenAI tool-calling assistant with permission-checked read tools, confirm-before-acting proposals, rate limit, credits, token metering; spreadsheet student import.
+- Operations: Library, Transport, Boarding, Health, HR leave, Procurement, Facilities, Security visitors, Clubs, Certificates (public `/verify/<code>/`), Complaints.
+- New permissions: `finance.manage`, `store.manage`, `subscription.manage`, and `<module>.manage` for the 11 operations modules; `complaints.view` for everyone. New roles: School Nurse, Housemaster / Matron, Security Officer, Facilities Manager (added to existing schools by `sync_permissions`).
+- New env: `PAYSTACK_PUBLIC_KEY`, `PAYSTACK_SECRET_KEY`, `OPENAI_MODEL`, `SUBSCRIPTION_TRIAL_DAYS`, `SUBSCRIPTION_GRACE_DAYS`, `LIBRARY_FINE_PER_DAY_KOBO`. New dependency: `openpyxl`.
+- Fixes found while building: invoice lines now re-read totals under a lock; invoice due dates are never in the past; plain inputs and date fields styled consistently.
+- 332 automated tests (SQLite + Postgres 16); upgrade from the 0.7.0 database tested.
+
+## 0.7.0 — 2026-12-05 — Sprint 7: Phase D part 2 + Phase E
+- Private file storage with upload safety (byte-level type check, limits, metadata stripping) and access-checked serving.
+- Message attachments, class group chats, near-live updates.
+- Events & Calendar.
+- Classroom Activity Centre with review, publishing and family gallery.
+- New permissions: `events.manage`, `activities.post`, `activities.review`. New env: `FILE_STORAGE`, `SUPABASE_STORAGE_BUCKET`.
+- Fix found by tests: conversation page crashed after a context-name clash.
+
+## 0.6.0 — 2026-12-05 — Sprint 6: Phase D (communication)
+- New `notifications` app: in-app inbox, bell, email delivery by preference with delivery records, dedupe.
+- New `connect` app: direct messages with contact rules, read state, reporting and moderation; announcements with a confirm-exact-recipients step.
+- Automatic notices: absences, results submitted/returned/published, guardian verified, message reports.
+- New permissions: `announcements.post`, `connect.moderate`.
+- Fixes found by tests: conversation reuse between the same two people; verification notice used a stale record.
+
+## 0.5.0 — 2026-12-05 — Sprint 5: gap filling
+- Email verification (auto-on with Resend); two-step sign-in with recovery codes; mandatory for platform admins.
+- Content-Security-Policy, Permissions-Policy, COOP headers.
+- Role editor with anti-escalation rules; custom roles; restore removed members.
+- Upgrades now remember which permissions each role was offered, so school removals stick.
+- Merge duplicate guardians and families.
+- Register edit window (per school); "Left early" attendance mark.
+- Character ratings on report cards; print a whole class's report cards.
+- Owner console: live users and a cost meter driven by measured usage and owner-entered prices.
+- Email log (domain only) for usage metering.
+- New dependencies: cryptography, pyotp, segno. New env: `REQUIRE_EMAIL_VERIFICATION`.
+
+## 0.4.0 — 2026-12-05 — Sprint 4: Phase C part 2 (results)
+- New `results` app: grading schemes and grades, assessment components per term, result sheets and scores, report comments.
+- Score entry for subject teachers; approval workflow with return/reopen and per-sheet history; publish per class.
+- Report cards (printable) for staff, parents (published only, permission-checked) and students.
+- End-of-year promotion with repeaters and graduation; class labels follow the current year.
+- Dashboard: results awaiting approval; quick links to registers and results.
+- New permissions: `results.enter`, `results.manage`, `results.approve`, `results.view_all`.
+- 167 automated tests (SQLite + Postgres 16).
+
+## 0.3.0 — 2026-12-05 — Sprint 3: Phase C part 1 (academic structure + attendance)
+- New `academics` app: academic years, terms/semesters, classes, subjects, class–subject–teacher assignments, per-year enrolments with history.
+- New `attendance` app: daily class registers (present/late/absent/excused + reason), day overview, class term report, student and parent views.
+- Teachers now see only students in classes they lead or teach (was: whole directory).
+- Registration picks a real class; class changes go through an audited "Change class" action; withdrawing a student ends their enrolment.
+- One-click conversion of old free-text class labels into classes and enrolments.
+- New permissions: `students.view_all`, `academics.manage`, `attendance.take`, `attendance.manage` (added to existing schools on deploy).
+- 132 automated tests (SQLite + Postgres 16).
+
+## 0.2.0 — 2026-12-05 — Sprint 2: Phase B Student & Family Core
+- New apps: `students` (students, admissions) and `familylink` (families, guardians, guardian links, access rules).
+- Admission numbers: per-school prefix + year + locked sequence; manual numbers allowed and checked.
+- Registration with optional guardian; sibling detection by email or Nigerian-normalised phone (no duplicate guardians).
+- Admissions workflow: record, review, accept (creates student + guardian link) or reject with reason.
+- Student 360 page; status changes; student portal login invitations.
+- FamilyLink: family directory, guardian records, verification (method + who/when), per-link access flags, custody restrictions, ending links with history.
+- Parent portal with child switching (validated on every request); student "My record" portal.
+- Invitations can target a guardian or student record; teacher-parents keep their staff role.
+- `sync_permissions` now also adds new permissions to existing schools' system roles (never removes).
+- Dashboard: student, admissions and verification KPIs; parent and student cards.
+- Fix: verification and student edits save only their own fields (a stale save could have unlinked a login).
+- 95 automated tests (SQLite + Postgres 16).
+
+## 0.1.0 — 2026-12-05 — Sprint 1: Phase A Foundation
+- New Django project: core, tenants, accounts, navigation, dashboard, platform_admin apps.
+- Multi-tenant schools with server-verified tenant resolution and school switching.
+- Four sign-up doors: Head Admin (register school), Admin (invite link), Teacher (teacher code), Parent (email invitation).
+- Per-school roles from 11 templates; permission codes seeded from the module registry.
+- Head Admin protections and Admin-management rules.
+- Member management, invitations, join-code rotation, roles viewer, school profile & branding, personal profile.
+- Append-only audit log with secret redaction; school and platform viewers.
+- 30-module navigation in 8 groups + Super Admin Console; honest "not yet built" pages.
+- Role-aware dashboard using real data only.
+- Super Admin Console: overview, school directory, suspend/reactivate, audit log, integration status.
+- Integration registry for all spec providers (status only, never values).
+- Login throttling, password reset via Resend, security headers, POST-only logout.
+- Supabase hardening command (RLS deny-all on public tables).
+- Render blueprint, build script, health check.
+- 54 automated tests (SQLite + Postgres 16).

@@ -1,0 +1,8 @@
+{% extends "auth_base.html" %}
+{% block title %}Recovery codes{% endblock %}
+{% block card %}
+<h1>Save your recovery codes</h1>
+<p>Each code works once if you lose your phone. Store them somewhere safe (print them or keep them in a password manager). <strong>They won't be shown again.</strong></p>
+<div class="linkbox" style="columns:2;font-size:1rem;line-height:1.9">{% for c in codes %}{{ c }}<br>{% endfor %}</div>
+<div class="toolbar" style="margin-top:1rem"><button class="btn" onclick="window.print()">Print</button><a class="btn btn-primary" href="{% url 'accounts:twofactor' %}">I've saved them</a></div>
+{% endblock %}

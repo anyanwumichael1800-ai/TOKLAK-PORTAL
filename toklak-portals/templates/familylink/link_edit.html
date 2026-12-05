@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}
+{% block page_title %}Access settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'familylink:guardian' link.guardian_id %}">{{ link.guardian.full_name }}</a></div>
+<h1>{{ link.guardian.full_name }} ↔ {{ link.student.full_name }}</h1></div></div>
+<div class="card" style="max-width:620px">
+  <p class="small muted">These settings control what this guardian sees about this child in the parent portal. Every change is recorded in the audit log.</p>
+  <form method="post" novalidate class="checks">{% csrf_token %}{% include "partials/form.html" %}
+  <button class="btn btn-primary">Save access settings</button> <a class="btn" href="{% url 'familylink:guardian' link.guardian_id %}">Cancel</a></form>
+</div>
+{% endblock %}

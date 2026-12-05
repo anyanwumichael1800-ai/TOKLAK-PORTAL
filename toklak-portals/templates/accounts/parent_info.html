@@ -1,0 +1,8 @@
+{% extends "auth_base.html" %}
+{% block title %}Parents · TOKLAK PORTALS{% endblock %}
+{% block card %}
+<h1>Parents and guardians</h1>
+<p>To protect children's information, parents join only through an invitation sent by their child's school to their email address.</p>
+<p>Open the invitation link in that email to create your account. If you haven't received one, contact the school office and ask them to invite you.</p>
+<p class="small muted">Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a>.</p>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "app_base.html" %}
+{% load static %}
+{% block page_title %}{{ t.title }}{% endblock %}
+{% block content %}
+<div class="cbt-bar" id="cbt" data-seconds="{{ seconds_left }}" data-save="{% url 'cbt:answer' a.pk %}" data-csrf="{{ csrf_token }}">
+  <strong>{{ t.title }}</strong><span class="spacer"></span><span id="cbt-answered">0</span>/{{ paper|length }} answered · <span class="cbt-timer" id="cbt-timer">--:--</span>
+</div>
+<form method="post" action="{% url 'cbt:submit' a.pk %}" id="cbt-form">{% csrf_token %}
+{% for q in paper %}<div class="card cbt-q" style="margin-bottom:.8rem"><div><strong>{{ q.n }}.</strong> <span style="white-space:pre-wrap">{{ q.text }}</span> <span class="small muted">({{ q.marks }} mark{{ q.marks|pluralize }})</span></div>
+  {% for o in q.options %}<label class="cbt-opt"><input type="radio" name="q{{ q.id }}" value="{{ o.pos }}" {% if o.chosen %}checked{% endif %}> <b>{{ o.letter }}.</b> {{ o.text }}</label>{% endfor %}
+</div>{% endfor %}
+<button class="btn btn-primary" onclick="return confirm('Submit your answers? You can\'t change them afterwards.')">Submit answers</button>
+<p class="small muted">Your answers save as you go. When the timer reaches zero your answers are submitted automatically.</p>
+</form>
+<script defer src="{% static 'js/cbt.js' %}"></script>
+{% endblock %}

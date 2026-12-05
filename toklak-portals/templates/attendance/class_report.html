@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ cls.name }} attendance{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'attendance:home' %}">Attendance</a> / <a href="{% url 'academics:class' cls.pk %}">{{ cls.name }}</a></div>
+<h1>{{ cls.name }} attendance</h1></div>
+{% if terms %}<form method="get" class="inline-form"><select name="term" onchange="this.form.submit()">{% for t in terms %}<option value="{{ t.pk }}" {% if term and t.pk == term.pk %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></form>{% endif %}</div>
+<div class="card table-wrap"><table class="table">
+  <thead><tr><th>Student</th><th>Present</th><th>Late</th><th>Absent</th><th>Excused</th><th>Days marked</th><th>Rate</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td><a href="{% url 'students:detail' r.s.pk %}">{{ r.s.full_name }}</a></td><td>{{ r.present }}</td><td>{{ r.late }}</td><td>{{ r.absent }}</td><td>{{ r.excused }}</td><td>{{ r.total }}</td>
+    <td>{% if r.rate is None %}<span class="muted">—</span>{% else %}<span class="rate" style="color:{% if r.rate >= 90 %}var(--ok){% elif r.rate >= 75 %}var(--warn){% else %}var(--bad){% endif %}">{{ r.rate }}%</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">No students enrolled.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="small muted" style="margin-top:.5rem">Rate = (present + late) ÷ days marked{% if term %}, for {{ term.name }}{% endif %}.</p>
+{% endblock %}

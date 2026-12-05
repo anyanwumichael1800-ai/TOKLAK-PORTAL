@@ -1,0 +1,13 @@
+{% extends "app_base.html" %}
+{% block page_title %}My record{% endblock %}
+{% block content %}
+<div class="page-head"><div class="person"><div class="avatar">{{ s.first_name|slice:":1" }}{{ s.last_name|slice:":1" }}</div><div><h1>{{ s.full_name }}</h1><p class="muted small" style="margin:0"><span class="mono">{{ s.admission_number }}</span> · {{ s.current_class|default:"Class not set" }}</p></div></div></div>
+<div class="grid grid-2">
+  <div class="card"><h2>My details</h2><table class="kv"><tbody>
+    <tr><td>Status</td><td>{{ s.get_status_display }}</td></tr>
+    <tr><td>Date of birth</td><td>{{ s.date_of_birth|date:"j M Y"|default:"—" }}</td></tr>
+    <tr><td>Admitted</td><td>{{ s.admission_date|date:"j M Y"|default:"—" }}</td></tr>
+  </tbody></table><p class="small muted" style="margin-top:.75rem">Something wrong? Tell the school office; only they can change your record.</p></div>
+  <div class="card"><h2>My results & attendance</h2><div class="toolbar"><a class="btn btn-primary btn-sm" href="{% url 'results:mine' %}">Report card</a><a class="btn btn-sm" href="{% url 'attendance:mine' %}">Attendance</a></div><p class="small muted">Results appear once the school publishes them.</p></div>
+</div>
+{% endblock %}

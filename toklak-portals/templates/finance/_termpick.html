@@ -1,0 +1,1 @@
+<form method="get" class="inline-form">{% if terms %}<select name="term" onchange="this.form.submit()">{% for t in terms %}<option value="{{ t.pk }}" {% if t == term %}selected{% endif %}>{{ t.academic_year.name }} · {{ t.name }}</option>{% endfor %}</select>{% endif %}</form>

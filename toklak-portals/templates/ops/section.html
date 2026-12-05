@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ mod.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ mod.icon }} {{ mod.name }}</h1>{% if sec.help %}<p class="muted small" style="margin:0;max-width:760px">{{ sec.help }}</p>{% endif %}</div></div>
+{% if sections|length > 1 %}<div class="tabs">{% for s in sections %}<a href="{% url 'ops:section' module s.key %}" {% if s.key == sec.key %}class="active"{% endif %}>{{ s.title }}</a>{% endfor %}</div>{% endif %}
+<div class="grid {% if form %}side-layout wide{% endif %}">
+  <div class="card table-wrap"><table class="table"><thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}{% if has_actions %}<th></th>{% endif %}</tr></thead><tbody>
+  {% for r in rows %}<tr>{% for c in r.cells %}<td {% if forloop.counter > 1 %}class="small"{% endif %} style="white-space:pre-wrap">{{ c }}</td>{% endfor %}
+    {% if has_actions %}<td style="min-width:11rem">{% if r.editable %}<a class="btn btn-sm" style="margin-bottom:.35rem" href="{% url 'ops:edit' module sec.key r.obj.pk %}">Edit</a>{% endif %}{% for a in r.actions %}<form method="post" action="{% url 'ops:action' module sec.key r.obj.pk a.name %}" style="display:flex;flex-wrap:wrap;gap:.3rem;margin:0 0 .35rem" {% if a.danger %}onsubmit="return confirm('{{ a.label }}?')"{% endif %}>{% csrf_token %}
+      {% if a.note %}<input name="note" placeholder="{{ a.note }}" style="padding:.3rem .5rem" {% if a.danger %}required{% endif %}>{% endif %}<button class="btn btn-sm {% if a.danger %}btn-danger{% endif %}">{{ a.label }}</button></form>{% endfor %}</td>{% endif %}</tr>
+  {% empty %}<tr><td colspan="{{ headers|length }}" class="muted small">Nothing here yet.</td></tr>{% endfor %}
+  </tbody></table>
+  {% if page.has_other_pages %}<div class="toolbar">{% if page.has_previous %}<a class="btn btn-sm" href="?page={{ page.previous_page_number }}">← Previous</a>{% endif %}{% if page.has_next %}<a class="btn btn-sm" href="?page={{ page.next_page_number }}">Next →</a>{% endif %}</div>{% endif %}
+  </div>
+  {% if form %}<form method="post" class="card" novalidate>{% csrf_token %}<h2>{{ sec.add_label }}</h2>{% include "partials/form.html" %}<button class="btn btn-primary">Save</button></form>{% endif %}
+</div>
+{% endblock %}

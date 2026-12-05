@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Payroll {{ r.month|date:"F Y" }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'staff:payroll' %}">Payroll</a></div><h1>Payroll {{ r.month|date:"F Y" }} {% if r.status == "approved" %}<span class="badge badge-ok">Approved by {{ r.approved_by.full_name|default:r.approved_by.email }}</span>{% else %}<span class="badge badge-warn">Draft</span>{% endif %}</h1></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="?export=bank">Bank schedule (CSV)</a>{% if r.status == "draft" %}<form method="post" onsubmit="return confirm('Approve this payroll? Payslips go to staff and nothing can change afterwards.')">{% csrf_token %}<button class="btn btn-sm btn-primary" name="action" value="approve">Approve</button></form>{% endif %}</div></div>
+{% if no_bands %}<div class="alert alert-warning">No PAYE bands are set, so PAYE is ₦0 on these payslips. Set rates on the Payroll page if TOKLAK should calculate it.</div>{% endif %}
+<div class="card table-wrap"><table class="table"><thead><tr><th>Staff</th><th>Gross</th><th>Pension</th><th>NHF</th><th>PAYE</th><th>Other</th><th>Net</th>{% if r.status == "draft" %}<th></th>{% endif %}</tr></thead><tbody>
+{% for p in slips %}<tr><td><a href="{% url 'staff:payslip' p.pk %}">{{ p.staff.user.full_name|default:p.staff.user.email }}</a></td><td>{{ p.gross_kobo|naira }}</td><td>{{ p.pension_kobo|naira }}</td><td>{{ p.nhf_kobo|naira }}</td><td>{{ p.paye_kobo|naira }}</td><td>{{ p.other_deductions_kobo|naira }}{% if p.deduction_note %}<div class="small muted">{{ p.deduction_note }}</div>{% endif %}</td><td><strong>{{ p.net_kobo|naira }}</strong></td>
+{% if r.status == "draft" %}<td><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="adjust"><input type="hidden" name="slip" value="{{ p.pk }}"><input name="amount" placeholder="₦" style="width:5rem"><input name="note" placeholder="Reason" style="width:7rem"><button class="btn btn-sm">Set</button></form></td>{% endif %}</tr>
+{% empty %}<tr><td colspan="8" class="muted small">No staff with a salary on their record.</td></tr>{% endfor %}
+<tr><td><strong>Total</strong></td><td>{{ totals.gross_kobo|naira }}</td><td>{{ totals.pension_kobo|naira }}</td><td>{{ totals.nhf_kobo|naira }}</td><td>{{ totals.paye_kobo|naira }}</td><td>{{ totals.other_deductions_kobo|naira }}</td><td><strong>{{ totals.net_kobo|naira }}</strong></td></tr></tbody></table>
+<p class="small muted">Employer pension contribution (not deducted from pay): {{ totals.employer_pension_kobo|naira }}.</p></div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}My staff record{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My staff record & payslips</h1></div></div>
+<div class="grid grid-2">
+<div class="card"><h2>Record</h2>{% if p %}<table class="kv"><tbody>
+<tr><td>Staff no.</td><td>{{ p.staff_number|default:"—" }}</td></tr><tr><td>Job</td><td>{{ p.job_title|default:"—" }} · {{ p.department }}</td></tr>
+<tr><td>Type</td><td>{{ p.get_employment_type_display }}</td></tr><tr><td>Employed</td><td>{{ p.date_employed|date:"j M Y"|default:"—" }}</td></tr>
+<tr><td>Bank</td><td>{{ p.bank_name|default:"—" }} {{ p.account_masked }}</td></tr><tr><td>Pension</td><td>{{ p.pension_administrator|default:"—" }}</td></tr>
+</tbody></table><p class="small muted">Something wrong? Ask HR, or use <a href="{% url 'safeguard:my_data' %}">My data</a> to request a correction.</p>{% else %}<p class="muted small">HR hasn't added your details yet.</p>{% endif %}</div>
+<div class="card"><h2>Payslips</h2><table class="table"><tbody>{% for s in slips %}<tr><td><a href="{% url 'staff:payslip' s.pk %}">{{ s.run.month|date:"F Y" }}</a></td><td>{{ s.net_kobo|naira }} net</td></tr>{% empty %}<tr><td class="muted small">None yet.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

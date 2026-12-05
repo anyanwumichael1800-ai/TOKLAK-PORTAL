@@ -1,0 +1,7 @@
+{% extends "app_base.html" %}
+{% block page_title %}Audit log{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>Audit log</h1></div></div>
+<form method="get" class="toolbar"><input type="search" name="action" value="{{ action }}" placeholder="Filter by action, e.g. member."><button class="btn">Filter</button></form>
+{% include "partials/audit_table.html" %}
+{% endblock %}

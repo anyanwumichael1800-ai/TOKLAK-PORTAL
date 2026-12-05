@@ -1,0 +1,31 @@
+{% extends "app_base.html" %}
+{% block page_title %}Import {{ job.filename }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ai:import_home' %}">Imports</a></div><h1>{{ job.filename }} <span class="badge">{{ job.status }}</span></h1>
+<p class="muted small" style="margin:0">{{ job.rows|length }} row{{ job.rows|length|pluralize }}</p></div></div>
+{% if job.status == "executed" %}
+<div class="card"><h2>Done</h2><p>Created <strong>{{ job.results.created }}</strong> student{{ job.results.created|pluralize }} ({{ job.results.enrolled }} placed in classes). Skipped {{ job.results.skipped }}.</p>
+{% if job.results.failed %}<p>Failed rows:</p><ul>{% for f in job.results.failed %}<li>Row {{ f.n }}: {{ f.error }}</li>{% endfor %}</ul>{% endif %}
+<a class="btn" href="{% url 'students:list' %}">Go to students</a></div>
+{% elif job.status == "cancelled" %}<div class="card">This import was cancelled.</div>
+{% else %}
+<form method="post" class="card" style="margin-bottom:1rem">{% csrf_token %}<input type="hidden" name="action" value="preview">
+  <h2>2. Match columns</h2><p class="small muted">We've guessed from your headers. Check each one.</p>
+  <div class="grid grid-4">{% for f, label, req in fields %}<div class="field"><label>{{ label }}{% if req %} *{% endif %}</label>
+    <select name="{{ f }}"><option value="">— not in file —</option>{% for i, h in cols %}<option value="{{ i }}" {% for k, v in job.mapping.items %}{% if k == f and v == i %}selected{% endif %}{% endfor %}>{{ h|default:"(blank header)" }}</option>{% endfor %}</select></div>{% endfor %}</div>
+  <div class="table-wrap"><table class="table small"><thead><tr>{% for i, h in cols %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for r in sample %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  <button class="btn btn-primary">Preview</button>
+</form>
+{% if job.status == "previewed" %}
+<div class="card"><h2>3. Review</h2>
+  <p><span class="badge badge-ok">{{ job.preview.counts.ok }} ready</span> <span class="badge badge-warn">{{ job.preview.counts.duplicate }} possible duplicates</span> <span class="badge badge-bad">{{ job.preview.counts.error }} with errors (will be skipped)</span></p>
+  <div class="table-wrap" style="max-height:420px;overflow:auto"><table class="table small"><thead><tr><th>Row</th><th>Name</th><th>Gender</th><th>DOB</th><th>Adm. no.</th><th>Class</th><th>Notes</th></tr></thead><tbody>
+  {% for r in rows %}<tr {% if r.status == "error" %}style="background:#fef2f2"{% elif r.status == "duplicate" %}style="background:#fffbeb"{% endif %}><td>{{ r.n }}</td><td>{{ r.data.first_name }} {{ r.data.middle_name|default:"" }} {{ r.data.last_name }}</td><td>{{ r.data.gender }}</td><td>{{ r.data.date_of_birth|default:"" }}</td><td>{{ r.data.admission_number|default:"auto" }}</td><td>{{ r.data.class_name|default:"" }}</td><td>{% for e in r.errors %}<div style="color:#b91c1c">{{ e }}</div>{% endfor %}{% for w in r.warnings %}<div style="color:#92400e">{{ w }}</div>{% endfor %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <form method="post" class="toolbar" style="margin-top:.75rem" onsubmit="return confirm('Create these student records now?')">{% csrf_token %}<input type="hidden" name="action" value="execute">
+    <label class="small"><input type="checkbox" name="include_duplicates"> Also import possible duplicates</label>
+    <button class="btn btn-primary">4. Approve and import</button></form>
+</div>{% endif %}
+<form method="post" style="margin-top:1rem">{% csrf_token %}<button class="btn btn-sm" name="action" value="cancel">Cancel import</button></form>
+{% endif %}
+{% endblock %}

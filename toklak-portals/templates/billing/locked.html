@@ -1,0 +1,12 @@
+{% extends "app_base.html" %}
+{% block page_title %}Not in your plan{% endblock %}
+{% block content %}
+<div class="card" style="max-width:620px;margin:2rem auto;text-align:center">
+  <h1>This module isn't in your school's current plan</h1>
+  {% if st.status == "expired" %}<p>Your school's subscription ended{% if st.period_end %} on {{ st.period_end|date:"j M Y" }}{% endif %}. Core features keep working and <strong>no data has been deleted</strong>. Renew to switch everything back on.</p>
+  {% elif st.status == "none" %}<p>Your school doesn't have a plan yet.</p>
+  {% else %}<p>You're on <strong>{{ st.plan.name }}</strong>, which doesn't include this module. Upgrading switches it on straight away.</p>{% endif %}
+  <a class="btn btn-primary" href="{% url 'billing:home' %}">See plans</a>
+  <a class="btn" href="{% url 'dashboard:home' %}">Back to dashboard</a>
+</div>
+{% endblock %}

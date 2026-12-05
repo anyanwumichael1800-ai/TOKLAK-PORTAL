@@ -1,0 +1,13 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Payslip {{ p.run.month|date:"F Y" }}{% endblock %}
+{% block content %}
+<div class="page-head no-print"><div><h1>Payslip</h1></div><button class="btn btn-sm" onclick="window.print()">Print</button></div>
+<div class="card print-page" style="max-width:560px"><h2 style="margin-top:0">{{ request.school.name }}</h2>
+<p class="small">Payslip for <strong>{{ p.run.month|date:"F Y" }}</strong> · {{ p.staff.user.full_name|default:p.staff.user.email }}{% if p.staff.staff_number %} · {{ p.staff.staff_number }}{% endif %}</p>
+<table class="kv"><tbody><tr><td>Basic</td><td>{{ p.basic_kobo|naira }}</td></tr><tr><td>Allowances</td><td>{{ p.allowances_kobo|naira }}</td></tr><tr><td><strong>Gross</strong></td><td><strong>{{ p.gross_kobo|naira }}</strong></td></tr>
+<tr><td>Pension (staff)</td><td>− {{ p.pension_kobo|naira }}</td></tr>{% if p.nhf_kobo %}<tr><td>NHF</td><td>− {{ p.nhf_kobo|naira }}</td></tr>{% endif %}<tr><td>PAYE</td><td>− {{ p.paye_kobo|naira }}</td></tr>
+{% if p.other_deductions_kobo %}<tr><td>Other ({{ p.deduction_note }})</td><td>− {{ p.other_deductions_kobo|naira }}</td></tr>{% endif %}
+<tr><td><strong>Net pay</strong></td><td><strong>{{ p.net_kobo|naira }}</strong></td></tr><tr><td class="muted">Employer pension</td><td class="muted">{{ p.employer_pension_kobo|naira }}</td></tr></tbody></table>
+<p class="small muted">{% if p.run.status == "draft" %}DRAFT — not yet approved.{% else %}Approved {{ p.run.updated_at|date:"j M Y" }}.{% endif %}</p></div>
+{% endblock %}

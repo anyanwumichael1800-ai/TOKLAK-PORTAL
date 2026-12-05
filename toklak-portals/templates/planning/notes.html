@@ -1,0 +1,12 @@
+{% extends "app_base.html" %}
+{% block page_title %}Lesson notes{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Lesson notes</h1><p class="muted small" style="margin:0">{% if reviewer %}{{ waiting }} waiting for vetting.{% else %}Your weekly lesson notes.{% endif %} Tip: ask Omega to “write my lesson note for JSS 1A Mathematics on fractions”.</p></div>
+{% if can_write %}<a class="btn btn-primary" href="{% url 'planning:note_new' %}">New lesson note</a>{% endif %}</div>
+{% with tab="notes" %}{% include "academics/_tabs.html" %}{% endwith %}
+<form method="get" class="toolbar"><select name="status" onchange="this.form.submit()"><option value="">All</option>{% for k, v in statuses %}<option value="{{ k }}" {% if k == status %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></form>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Week</th><th>Class · Subject</th><th>Topic</th><th>Teacher</th><th>Status</th></tr></thead><tbody>
+{% for n in notes %}<tr><td class="small">{{ n.week_starting|date:"j M Y" }}</td><td>{{ n.school_class.name }} · {{ n.subject.name }}</td><td><a href="{% url 'planning:note' n.pk %}">{{ n.topic }}</a>{% if n.ai_assisted %} <span class="badge badge-info">Omega</span>{% endif %}</td><td class="small">{{ n.teacher.full_name|default:n.teacher.email }}</td>
+<td>{% if n.status == "approved" %}<span class="badge badge-ok">Approved</span>{% elif n.status == "submitted" %}<span class="badge badge-warn">Waiting</span>{% elif n.status == "returned" %}<span class="badge badge-bad">Returned</span>{% else %}<span class="badge">Draft</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="muted small">No lesson notes yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

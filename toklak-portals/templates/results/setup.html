@@ -1,0 +1,44 @@
+{% extends "app_base.html" %}
+{% block page_title %}Grading & components{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Academics</h1></div>
+{% with tab="grading" %}{% include "academics/_tabs.html" %}{% endwith %}
+<div class="grid grid-2" style="align-items:start">
+  <div class="card">
+    <h2>Grading schemes</h2>
+    <p class="small muted">A score gets the highest grade whose starting percentage it reaches. Your school decides the grades.</p>
+    {% for sc in schemes %}
+    <div style="border-top:1px solid var(--line);padding-top:.75rem;margin-top:.75rem">
+      <div class="section-title"><h3 style="margin:0">{{ sc.name }} {% if sc.is_default %}<span class="badge badge-ok">In use</span>{% endif %}</h3>
+        <div class="toolbar" style="margin:0">{% if not sc.is_default %}<form method="post">{% csrf_token %}<input type="hidden" name="scheme" value="{{ sc.pk }}"><button class="btn btn-sm" name="action" value="default">Use this scheme</button></form>{% endif %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="scheme" value="{{ sc.pk }}"><input type="hidden" name="value" value="{% if sc.show_positions %}0{% else %}1{% endif %}"><button class="btn btn-sm" name="action" value="positions">{% if sc.show_positions %}Hide{% else %}Show{% endif %} positions</button></form></div></div>
+      <table class="table"><thead><tr><th>Grade</th><th>From</th><th>Remark</th><th></th></tr></thead><tbody>
+      {% for b in sc.bands.all %}<tr><td><strong>{{ b.grade }}</strong></td><td>{{ b.min_score|floatformat:"-2" }}%</td><td class="small">{{ b.remark }}</td>
+        <td>{% if b.min_score %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="band" value="{{ b.pk }}"><button class="btn btn-sm btn-danger" name="action" value="remove_band">Remove</button></form>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>
+      <form method="post" class="inline-form" style="margin-top:.5rem;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="scheme" value="{{ sc.pk }}">
+        <input type="text" name="grade" placeholder="Grade" maxlength="6" style="width:5rem" required><input type="text" name="min_score" placeholder="From %" style="width:5.5rem" required inputmode="decimal"><input type="text" name="remark" placeholder="Remark" maxlength="40" style="width:9rem"><button class="btn btn-sm" name="action" value="add_band">Add grade</button></form>
+    </div>
+    {% empty %}<p class="muted">No grading scheme yet. Start from a template, then adjust it.</p>{% endfor %}
+    <form method="post" class="inline-form" style="margin-top:1rem">{% csrf_token %}<select name="template" aria-label="Template">{% for k, label in templates %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select><button class="btn btn-sm btn-primary" name="action" value="template">Create from template</button></form>
+  </div>
+  <div class="card">
+    <div class="section-title"><h2>Assessment components</h2>
+      {% if terms %}<form method="get" class="inline-form"><select name="term" onchange="this.form.submit()" aria-label="Term">{% for t in terms %}<option value="{{ t.pk }}" {% if term and t.pk == term.pk %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></form>{% endif %}</div>
+    {% if not term %}<p class="muted">Create a term first.</p>{% else %}
+    <p class="small muted">The parts that make up each subject's result for {{ term }}, e.g. 1st CA /20, 2nd CA /20, Exam /60. Percentages are worked out from the total.</p>
+    <table class="table"><tbody>{% for c in components %}<tr><td>{{ c.name }}</td><td>/ {{ c.max_score|floatformat:"-2" }}</td><td><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="term" value="{{ term.pk }}"><input type="hidden" name="component" value="{{ c.pk }}"><button class="btn btn-sm btn-danger" name="action" value="remove_component">Remove</button></form></td></tr>{% empty %}<tr><td class="muted">None yet.</td></tr>{% endfor %}
+    {% if components %}<tr><td><strong>Total</strong></td><td><strong>{{ component_total|floatformat:"-2" }}</strong></td><td></td></tr>{% endif %}</tbody></table>
+    <form method="post" class="inline-form" style="margin-top:.75rem">{% csrf_token %}<input type="hidden" name="term" value="{{ term.pk }}"><input type="text" name="name" placeholder="e.g. 1st CA" required maxlength="40"><input type="text" name="max_score" placeholder="Max" style="width:5rem" required inputmode="decimal"><button class="btn btn-sm btn-primary" name="action" value="add_component">Add</button></form>
+    {% if not components and terms|length > 1 %}<form method="post" class="inline-form" style="margin-top:.75rem">{% csrf_token %}<input type="hidden" name="term" value="{{ term.pk }}"><select name="from_term" aria-label="Copy from">{% for t in terms %}{% if t.pk != term.pk %}<option value="{{ t.pk }}">{{ t }}</option>{% endif %}{% endfor %}</select><button class="btn btn-sm" name="action" value="copy_components">Copy from that term</button></form>{% endif %}
+    {% endif %}
+  </div>
+</div>
+<div class="card" style="margin-top:1rem">
+  <h2>Character ratings on report cards</h2>
+  <p class="small muted">Class teachers rate each student 1–5 on these each term. Turn off any your school doesn't use.</p>
+  <div class="perm-chips" style="margin-bottom:.75rem">{% for it in rating_items %}<form method="post" action="{% url 'results:rating_items' %}" class="inline-form">{% csrf_token %}<input type="hidden" name="item" value="{{ it.pk }}"><button class="badge {% if it.is_active %}badge-ok{% endif %}" name="action" value="toggle" style="border:0;cursor:pointer" title="{{ it.get_category_display }}: click to turn {% if it.is_active %}off{% else %}on{% endif %}">{{ it.name }}{% if not it.is_active %} (off){% endif %}</button></form>{% empty %}<span class="muted small">None yet.</span>{% endfor %}</div>
+  <div class="toolbar">{% if not rating_items %}<form method="post" action="{% url 'results:rating_items' %}">{% csrf_token %}<button class="btn btn-sm btn-primary" name="action" value="standard">Add the standard items</button></form>{% endif %}
+  <form method="post" action="{% url 'results:rating_items' %}" class="inline-form">{% csrf_token %}<input type="text" name="name" placeholder="e.g. Leadership" maxlength="60" required><select name="category" aria-label="Category">{% for v, l in rating_categories %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select><button class="btn btn-sm" name="action" value="add">Add</button></form></div>
+</div>
+{% endblock %}

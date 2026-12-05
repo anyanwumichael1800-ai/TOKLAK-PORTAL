@@ -1,0 +1,211 @@
+from django import forms
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from apps.accounts.decorators import school_required
+from apps.accounts.models import Membership
+from apps.core.audit import _client_ip
+from apps.core.money import MoneyError, to_kobo
+from apps.students.models import Student
+
+from . import services
+from .models import Certificate
+from .sections import MANAGE, MODULE_SECTIONS, STAFF, VIEW, complaint_from
+
+NON_STAFF_ROLES = ("parent", "student")
+
+
+def build_form(section, membership, data=None, instance=None):
+    school = membership.school
+    User = get_user_model()
+
+    class Form(forms.ModelForm):
+        class Meta:
+            model = section.model
+            fields = section.fields
+            labels = section.labels
+
+        def validate_unique(self):  # the database constraints (and services) decide
+            pass
+
+    form = Form(data, instance=instance)
+    for name in list(form.fields):
+        mf = section.model._meta.get_field(name)
+        f = form.fields[name]
+        if name == "student":
+            form.fields[name] = forms.CharField(label="Student admission number", max_length=40,
+                                                required=not mf.null,
+                                                initial=instance.student.admission_number
+                                                if instance is not None and instance.student_id else "")
+
+            def clean_student(self, _n=name):
+                v = self.cleaned_data.get(_n, "").strip()
+                if not v:
+                    return None
+                s = Student.objects.filter(school=school, admission_number__iexact=v).first()
+                if s is None:
+                    raise forms.ValidationError("No student with that admission number.")
+                return s
+            Form.clean_student = clean_student
+        elif name.endswith("_kobo"):
+            form.fields[name] = forms.CharField(label=section.labels.get(name, "Amount (₦)"), required=False,
+                                                initial=getattr(instance, name) / 100 if instance is not None else "")
+
+            def clean_money(self, _n=name):
+                v = self.cleaned_data.get(_n, "").strip()
+                try:
+                    return to_kobo(v) if v else 0
+                except MoneyError as exc:
+                    raise forms.ValidationError(str(exc)) from exc
+            setattr(Form, f"clean_{name}", clean_money)
+        elif isinstance(f, forms.ModelChoiceField):
+            rel = mf.related_model
+            if rel is User:
+                f.queryset = User.objects.filter(memberships__school=school, memberships__status=Membership.ACTIVE) \
+                    .exclude(memberships__role__key__in=NON_STAFF_ROLES).distinct().order_by("full_name")
+            else:
+                f.queryset = rel.objects.filter(school=school)
+        elif isinstance(f, forms.DateField):
+            f.widget = forms.DateInput(attrs={"type": "date"})
+        elif isinstance(f, forms.TimeField):
+            f.widget = forms.TimeInput(attrs={"type": "time"})
+        elif isinstance(f.widget, forms.Textarea):
+            f.widget.attrs["rows"] = 2
+    return form
+
+
+def _ctx(request, module):
+    if module not in MODULE_SECTIONS:
+        raise Http404
+    m = request.membership
+    if not m.has_perm(f"{module}.view"):
+        raise PermissionDenied
+    manager = m.has_perm(f"{module}.manage")
+    visible = [s for s in MODULE_SECTIONS[module] if s.see == VIEW or manager]
+    return m, manager, visible
+
+
+def _can_add(m, manager, section):
+    return manager or section.add == VIEW or (section.add == STAFF and m.role.key not in NON_STAFF_ROLES)
+
+
+def _allowed_actions(m, manager, section, obj):
+    out = []
+    for a in section.actions:
+        if not a.when(obj):
+            continue
+        if a.who == MANAGE and manager:
+            out.append(a)
+        elif a.who == "owner" and section.owner_field and getattr(obj, f"{section.owner_field}_id") == m.user_id:
+            out.append(a)
+    return out
+
+
+@school_required
+def section(request, module, key=None):
+    from apps.navigation.registry import MODULES_BY_SLUG
+    m, manager, visible = _ctx(request, module)
+    mod = MODULES_BY_SLUG[module]
+    if not visible:
+        return render(request, "ops/restricted.html", {"mod": mod})
+    sec = next((s for s in visible if s.key == key), None) if key else visible[0]
+    if sec is None:
+        raise Http404
+    can_add = _can_add(m, manager, sec)
+    form = None
+    if can_add:
+        form = build_form(sec, m, request.POST if request.method == "POST" else None)
+        if request.method == "POST" and form.is_valid():
+            try:
+                services.create(m, sec, form.save(commit=False), module, request=request)
+            except services.OpsError as exc:
+                form.add_error(None, str(exc))
+            else:
+                messages.success(request, "Saved.")
+                return redirect("ops:section", module=module, key=sec.key)
+    elif request.method == "POST":
+        raise PermissionDenied
+    qs = sec.model.objects.filter(school=request.school)
+    if sec.select_related:
+        qs = qs.select_related(*sec.select_related)
+    if not manager and sec.scope:
+        qs = sec.scope(m, qs)
+    page = Paginator(qs, 50).get_page(request.GET.get("page"))
+    rows = []
+    for o in page:
+        cells = [(complaint_from(o, manager) if fn is None else fn(o)) for _, fn in sec.columns]
+        rows.append({"obj": o, "cells": cells, "actions": _allowed_actions(m, manager, sec, o),
+                     "editable": manager and sec.editable})
+    return render(request, "ops/section.html", {
+        "mod": mod, "module": module, "sections": visible, "sec": sec, "form": form, "rows": rows, "page": page,
+        "headers": [h for h, _ in sec.columns], "manager": manager,
+        "has_actions": any(r["actions"] or r["editable"] for r in rows)})
+
+
+@school_required
+def edit_record(request, module, key, pk):
+    from django.forms.models import model_to_dict
+
+    from apps.core import audit
+    from apps.navigation.registry import MODULES_BY_SLUG
+    m, manager, visible = _ctx(request, module)
+    sec = next((s for s in visible if s.key == key), None)
+    if sec is None or not manager or not sec.editable:
+        raise Http404
+    obj = get_object_or_404(sec.model, pk=pk, school=request.school)
+    before = {k: str(v) for k, v in model_to_dict(obj, fields=sec.fields).items()}
+    form = build_form(sec, m, request.POST if request.method == "POST" else None, instance=obj)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save(commit=False)
+        saved.school = request.school
+        try:
+            saved.save()
+        except Exception as exc:  # noqa: BLE001 - constraint clash etc. shown to the user
+            form.add_error(None, f"Couldn't save: {exc}")
+        else:
+            after = {k: str(v) for k, v in model_to_dict(saved, fields=sec.fields).items()}
+            changes = ", ".join(f"{k}: {before.get(k)} → {v}" for k, v in after.items() if before.get(k) != v)
+            audit.record(f"ops.{module}.{key}_edited", request=request, school=request.school, target=saved,
+                         summary=f"{sec.title}: edited {str(saved)[:60]} ({changes[:150] or 'no changes'})")
+            messages.success(request, "Saved. The change is in the audit log.")
+            return redirect("ops:section", module=module, key=key)
+    return render(request, "ops/edit.html", {"mod": MODULES_BY_SLUG[module], "module": module, "sec": sec, "form": form,
+                                             "obj": obj})
+
+
+@school_required
+@require_POST
+def action(request, module, key, pk, name):
+    m, manager, visible = _ctx(request, module)
+    sec = next((s for s in visible if s.key == key), None)
+    act = next((a for a in sec.actions if a.name == name), None) if sec else None
+    if act is None:
+        raise Http404
+    qs = sec.model.objects.filter(school=request.school)
+    if not manager and sec.scope:
+        qs = sec.scope(m, qs)
+    obj = get_object_or_404(qs, pk=pk)
+    try:
+        msg = services.run_action(m, sec, act, obj, request.POST.get("note", ""), module, request=request)
+    except services.OpsError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, msg)
+    return redirect("ops:section", module=module, key=key)
+
+
+def verify_certificate(request, code):
+    """Public. Shows only what a verifier needs; rate-limited per IP."""
+    key = f"verify:{_client_ip(request)}"
+    n = cache.get(key, 0)
+    if n >= 30:
+        return render(request, "ops/verify.html", {"limited": True}, status=429)
+    cache.set(key, n + 1, 60)
+    c = Certificate.objects.select_related("student", "school").filter(code=code.strip().upper()[:12]).first()
+    return render(request, "ops/verify.html", {"c": c, "code": code[:12]}, status=200 if c else 404)

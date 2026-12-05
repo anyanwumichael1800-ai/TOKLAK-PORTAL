@@ -1,0 +1,8 @@
+{% if summary.total %}
+<div class="stat-row">
+  <div><div class="small muted">Rate</div><div class="rate" style="font-size:1.4rem;color:{% if summary.rate >= 90 %}var(--ok){% elif summary.rate >= 75 %}var(--warn){% else %}var(--bad){% endif %}">{{ summary.rate }}%</div></div>
+  <div><div class="small muted">Present</div><div style="font-size:1.4rem">{{ summary.present }}</div></div>
+  <div><div class="small muted">Late</div><div style="font-size:1.4rem">{{ summary.late }}{% if summary.left_early %} <span class="small muted">+{{ summary.left_early }} left early</span>{% endif %}</div></div>
+  <div><div class="small muted">Absent</div><div style="font-size:1.4rem">{{ summary.absent }}{% if summary.excused %} <span class="small muted">+{{ summary.excused }} excused</span>{% endif %}</div></div>
+</div>
+{% else %}<p class="small muted" style="margin:0">No attendance recorded{% if term %} this term{% endif %} yet.</p>{% endif %}

@@ -1,0 +1,14 @@
+{% extends "auth_base.html" %}
+{% block title %}Join as Teacher · TOKLAK PORTALS{% endblock %}
+{% block card %}
+<h1>Join as a Teacher</h1>
+<p class="muted small">Enter the teacher code your school gave you.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% with form=code_form %}{% include "partials/form.html" %}{% endwith %}
+  {% if account_form %}{% with form=account_form %}{% include "partials/form.html" %}{% endwith %}
+  <p class="small muted">Already have an account? <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Sign in first</a>.</p>
+  {% else %}<p class="small">Signed in as {{ request.user.email }}.</p>{% endif %}
+  <button class="btn btn-primary btn-block">Join school</button>
+</form>
+{% endblock %}

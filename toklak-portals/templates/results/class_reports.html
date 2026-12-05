@@ -1,0 +1,23 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ cls.name }} report cards{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'results:home' %}?term={{ term.pk }}">Results</a></div>
+<h1>{{ cls.name }} · {{ term }}</h1></div>
+{% if can_publish %}<form method="post" onsubmit="return confirm('Publish all approved subjects for {{ cls.name|escapejs }}? Parents and students will see them immediately.')">{% csrf_token %}<input type="hidden" name="term" value="{{ term.pk }}">
+<button class="btn btn-primary" name="action" value="publish" {% if not approved %}disabled title="No approved subjects waiting"{% endif %}>Publish {{ approved }} approved subject{{ approved|pluralize }}</button></form>{% endif %}</div>
+
+<div class="toolbar"><a class="btn btn-sm" href="{% url 'results:class_print' cls.pk %}?term={{ term.pk }}">Print all report cards</a> <a class="btn btn-sm" href="{% url 'results:class_reports_pdf' cls.pk %}?term={{ term.pk }}">Download all as PDF</a>
+{% if cls.class_teacher_id == request.user.pk or "results.manage" in request.membership.permission_codes %}<a class="btn btn-sm" href="{% url 'results:ratings' cls.pk %}?term={{ term.pk }}">Character ratings</a>{% endif %}</div>
+<div class="card" style="margin-bottom:1rem"><h2>Subjects</h2>
+{% for s in sheets %}<a href="{% url 'results:sheet' cls.pk s.subject_id %}?term={{ term.pk }}" style="margin-right:.6rem;display:inline-block">{{ s.subject.name }} {% with sheet=s %}{% include "results/_status.html" %}{% endwith %}</a>{% empty %}<span class="muted small">No scores started yet.</span>{% endfor %}
+<p class="small muted" style="margin:.5rem 0 0">Parents and students see a subject only once it's published.</p></div>
+
+<div class="card table-wrap"><table class="table">
+  <thead><tr>{% if show_positions %}<th>Pos.</th>{% endif %}<th>Student</th><th>Average</th><th>Grade</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>{% if show_positions %}<td>{{ r.pos|default:"—" }}</td>{% endif %}<td>{{ r.s.full_name }}</td>
+  <td>{% if r.avg is not None %}{{ r.avg|floatformat:1 }}%{% else %}<span class="muted">—</span>{% endif %}</td><td><strong>{{ r.grade.grade }}</strong></td>
+  <td><a class="btn btn-sm" href="{% url 'results:report_card' r.s.pk %}?term={{ term.pk }}">Report card</a></td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">No students enrolled.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="small muted" style="margin-top:.5rem">Averages here include every subject with complete scores, published or not.</p>
+{% endblock %}

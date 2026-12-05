@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% block page_title %}Reported messages{% endblock %}
+{% block content %}
+<div class="page-head"><h1>School Connect</h1></div>
+{% include "connect/_tabs.html" %}
+<p class="small muted">You see only the reported message and the few messages before it. Hiding a message replaces it with a notice for everyone in the conversation; it's recorded in the audit log.</p>
+{% for it in items %}<div class="card">
+  <p class="small muted">Reported by {{ it.r.reporter.full_name|default:"—" }} · {{ it.r.created_at|timesince }} ago · reason: <strong>{{ it.r.reason }}</strong></p>
+  <div class="thread">{% for c in it.context %}<div class="bubble" style="opacity:.6"><div style="white-space:pre-wrap">{{ c.body|truncatechars:300 }}</div><div class="meta">{{ c.sender.full_name }}</div></div>{% endfor %}
+  <div class="bubble" style="border:2px solid var(--bad)"><div style="white-space:pre-wrap">{{ it.r.message.body }}</div><div class="meta">{{ it.r.message.sender.full_name }} · {{ it.r.message.created_at|date:"j M, H:i" }}</div></div></div>
+  <form method="post" class="inline-form" style="margin-top:.75rem;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="report" value="{{ it.r.pk }}"><input type="text" name="note" placeholder="Note (optional)" maxlength="200">
+    <button class="btn btn-sm btn-danger" name="action" value="hide">Hide message</button><button class="btn btn-sm" name="action" value="dismiss">Dismiss report</button></form>
+</div>{% empty %}<div class="card empty">No open reports.</div>{% endfor %}
+{% endblock %}

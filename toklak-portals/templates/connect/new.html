@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% block page_title %}New message{% endblock %}
+{% block content %}
+<div class="page-head"><h1>New message</h1></div>
+{% include "connect/_tabs.html" %}
+<div class="card" style="max-width:720px">
+{% if not people and not q %}<p class="muted">There's nobody you can message yet. Parents can message the school office and their children's teachers once the school has verified them; students can message their teachers.</p>
+{% else %}
+<form method="get" class="toolbar"><input type="search" name="q" value="{{ q }}" placeholder="Search by name"><button class="btn btn-sm">Search</button></form>
+<form method="post" novalidate>{% csrf_token %}
+  <div class="field"><label for="to">To</label><select id="to" name="to" required><option value="">Choose…</option>{% for p in people %}<option value="{{ p.pk }}" {% if to == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.full_name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="subject">Subject (optional)</label><input id="subject" type="text" name="subject" maxlength="160"></div>
+  <div class="field"><label for="body">Message</label><textarea id="body" name="body" rows="5" maxlength="4000" required></textarea></div>
+  <button class="btn btn-primary">Send</button>
+</form>{% endif %}
+</div>
+{% endblock %}

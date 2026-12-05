@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% block page_title %}{% if note %}Edit lesson note{% else %}New lesson note{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'planning:notes' %}">Lesson notes</a></div><h1>{% if note %}Edit lesson note{% else %}New lesson note{% endif %}</h1></div></div>
+{% if note.status == "returned" %}<div class="alert alert-warning"><strong>Returned:</strong> {{ note.review_note }}</div>{% endif %}
+<form method="post" class="card" style="max-width:820px" novalidate>{% csrf_token %}
+  {% include "partials/form.html" %}
+  <div class="toolbar"><button class="btn">Save draft</button><button class="btn btn-primary" name="submit_now" value="1">Save and submit for vetting</button></div>
+</form>
+{% endblock %}

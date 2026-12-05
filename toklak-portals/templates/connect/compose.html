@@ -1,0 +1,33 @@
+{% extends "app_base.html" %}
+{% block page_title %}New announcement{% endblock %}
+{% block content %}
+<div class="page-head"><h1>School Connect</h1></div>
+{% include "connect/_tabs.html" %}
+{% if preview %}
+<div class="card" style="max-width:820px">
+  <h2>Check before sending</h2>
+  <div class="alert alert-warning">This will notify <strong>{{ total }}</strong> {{ total|pluralize:"person,people" }} in the app{% if total %} and by email where they've allowed it{% endif %}. It can't be unsent.</div>
+  <table class="kv"><tbody>
+    <tr><td>Audience</td><td>{% for v, l in audiences %}{% if v == audience %}{{ l }}{% endif %}{% endfor %}{% if chosen_classes %}: {% for c in chosen_classes %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</td></tr>
+    <tr><td>Recipients by role</td><td>{% for r, n in by_role %}{{ r }}: {{ n }}{% if not forloop.last %} · {% endif %}{% empty %}<span class="muted">Nobody</span>{% endfor %}</td></tr>
+  </tbody></table>
+  <h3 style="margin-top:1rem">{{ title }}</h3><div class="linkbox" style="white-space:pre-wrap;font-family:inherit;font-size:.95rem">{{ body }}</div>
+  <details style="margin-top:.75rem"><summary class="small">Show recipients{% if total > 100 %} (first 100){% endif %}</summary><p class="small">{% for u in recipients %}{{ u.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p></details>
+  <form method="post" class="toolbar" style="margin-top:1rem">{% csrf_token %}
+    <input type="hidden" name="title" value="{{ title }}"><input type="hidden" name="body" value="{{ body }}"><input type="hidden" name="audience" value="{{ audience }}">
+    {% for c in class_ids %}<input type="hidden" name="classes" value="{{ c }}">{% endfor %}<input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+    {% if total %}<button class="btn btn-primary" name="step" value="send">Send to {{ total }} {{ total|pluralize:"person,people" }}</button>{% endif %}
+    <button class="btn" name="step" value="edit">Edit</button>
+  </form>
+</div>
+{% endif %}
+{% if not preview %}
+<form method="post" class="card" style="max-width:820px" novalidate>{% csrf_token %}
+  <div class="field"><label for="title">Title</label><input id="title" type="text" name="title" value="{{ title|default:'' }}" maxlength="160" required></div>
+  <div class="field"><label for="body">Message</label><textarea id="body" name="body" rows="8" required>{{ body|default:'' }}</textarea></div>
+  <div class="field"><label for="aud">Who should receive it?</label><select id="aud" name="audience">{% for v, l in audiences %}<option value="{{ v }}" {% if v == audience %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Classes (only for "Specific classes")</label><div class="checks" style="columns:3">{% for c in classes %}<label><input type="checkbox" name="classes" value="{{ c.pk }}" {% if c.pk in class_ids %}checked{% endif %}> {{ c.name }}</label>{% empty %}<span class="muted small">No classes yet.</span>{% endfor %}</div></div>
+  <button class="btn btn-primary" name="step" value="preview">Review recipients</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}{{ p.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'store:home' %}">Campus Store</a></div><h1>{{ p.name }} {% if not p.is_active %}<span class="badge">Hidden</span>{% endif %}</h1>
+<p class="muted small" style="margin:0">{{ p.get_category_display }} · {{ p.price_kobo|naira }}{% if p.description %} · {{ p.description }}{% endif %}</p></div>
+<div class="toolbar" style="margin:0"><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="price"><input name="price" size="8" placeholder="New price ₦"><button class="btn btn-sm">Change price</button></form>
+<form method="post">{% csrf_token %}<button class="btn btn-sm" name="action" value="toggle">{% if p.is_active %}Hide from sale{% else %}Offer for sale{% endif %}</button></form></div></div>
+<div class="card" style="margin-bottom:1rem"><div class="table-wrap"><table class="table"><thead><tr><th>Variant</th><th>SKU</th><th>Price</th><th>In stock</th><th>Receive stock</th><th>Stock count</th></tr></thead><tbody>
+{% for v in variants %}<tr><td>{{ v.label }}</td><td class="mono">{{ v.sku }}</td><td>{{ v.price_kobo|naira }}</td><td><strong>{{ v.stock }}</strong>{% if v.stock <= v.reorder_level %} <span class="badge badge-warn">Low</span>{% endif %}</td>
+<td><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="receive"><input type="hidden" name="variant" value="{{ v.pk }}"><input name="quantity" type="number" min="1" style="width:5rem" required><input name="note" placeholder="Supplier / note" style="width:9rem"><button class="btn btn-sm">Add</button></form></td>
+<td><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="adjust"><input type="hidden" name="variant" value="{{ v.pk }}"><input name="counted" type="number" min="0" style="width:5rem" placeholder="Counted" required><input name="note" placeholder="Reason (required)" style="width:9rem" required><button class="btn btn-sm">Set</button></form></td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="card"><h2>Stock history</h2><table class="table"><thead><tr><th>When</th><th>Variant</th><th>Change</th><th>Reason</th><th>Note</th><th>By</th></tr></thead><tbody>
+{% for m in movements %}<tr><td class="small">{{ m.created_at|date:"j M Y H:i" }}</td><td>{{ m.variant.label }}</td><td>{% if m.change > 0 %}+{% endif %}{{ m.change }}</td><td>{{ m.get_reason_display }}</td><td class="small">{{ m.note }}</td><td class="small">{{ m.by.email|default:"—" }}</td></tr>{% empty %}<tr><td colspan="6" class="muted small">No movements yet.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

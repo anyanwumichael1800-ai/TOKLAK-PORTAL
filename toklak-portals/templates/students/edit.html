@@ -1,0 +1,6 @@
+{% extends "app_base.html" %}
+{% block page_title %}Edit {{ s.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'students:list' %}">Students</a> / <a href="{% url 'students:detail' s.pk %}">{{ s.full_name }}</a></div><h1>Edit student</h1></div></div>
+<div class="card" style="max-width:640px"><form method="post" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Save</button> <a class="btn" href="{% url 'students:detail' s.pk %}">Cancel</a></form></div>
+{% endblock %}

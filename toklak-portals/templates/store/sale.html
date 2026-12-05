@@ -1,0 +1,19 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Receipt {{ s.number }}{% endblock %}
+{% block content %}
+<div class="page-head no-print"><div>{% if manage %}<div class="breadcrumbs"><a href="{% url 'store:sales' %}">Sales</a></div>{% endif %}<h1>Receipt {{ s.number }}</h1></div>
+<button class="btn btn-sm" onclick="window.print()">Print</button></div>
+<div class="card print-page" style="max-width:620px">
+  <h2 style="margin-top:0">{{ request.school.name }}</h2>
+  <p class="small">Campus Store receipt <span class="mono">{{ s.number }}</span> · {{ s.created_at|date:"j M Y H:i" }}{% if s.status == "refunded" %} · <span class="badge badge-bad">REFUNDED</span>{% endif %}</p>
+  <p class="small">Customer: {{ s.student.full_name|default:s.customer_name|default:"Walk-in" }}{% if s.student %} ({{ s.student.admission_number }}){% endif %}</p>
+  <table class="table"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Amount</th></tr></thead><tbody>
+  {% for l in lines %}<tr><td>{{ l.variant.product.name }} — {{ l.variant.label }}</td><td>{{ l.quantity }}</td><td>{{ l.unit_price_kobo|naira }}</td><td>{% widthratio l.unit_price_kobo 1 l.quantity as amt %}{{ amt|naira }}</td></tr>{% endfor %}
+  <tr><td colspan="3"><strong>Total</strong></td><td><strong>{{ s.total_kobo|naira }}</strong></td></tr></tbody></table>
+  <p class="small">Paid by {{ s.get_method_display }}{% if s.reference %} · Ref {{ s.reference }}{% endif %} · Served by {{ s.sold_by.full_name|default:s.sold_by.email }}</p>
+  {% if s.status == "refunded" %}<p class="small">Refunded {{ s.refunded_at|date:"j M Y" }}: {{ s.refund_reason }}</p>{% endif %}
+</div>
+{% if manage and s.status == "paid" %}<form method="post" action="{% url 'store:refund' s.pk %}" class="card inline-form no-print" style="max-width:620px;margin-top:1rem" onsubmit="return confirm('Refund this sale and return the items to stock?')">{% csrf_token %}
+<input name="reason" placeholder="Reason for refund" required style="flex:1"><button class="btn btn-danger btn-sm">Refund</button></form>{% endif %}
+{% endblock %}

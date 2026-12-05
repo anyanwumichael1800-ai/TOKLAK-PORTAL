@@ -1,0 +1,16 @@
+{% extends "app_base.html" %}
+{% block page_title %}Report card{% endblock %}
+{% block content %}
+{% if not staff_view %}
+<div class="page-head no-print"><div><h1>{% if portal == "parent" %}{{ child.first_name }}'s report card{% else %}My report card{% endif %}</h1></div>
+{% if terms %}<form method="get" class="inline-form"><select name="term" onchange="this.form.submit()" aria-label="Term">{% for t in terms %}<option value="{{ t.pk }}" {% if term and t.pk == term.pk %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></form>{% endif %}</div>
+{% if portal == "parent" %}<p class="no-print"><a href="{% url 'familylink:portal' %}">← Back to My children</a></p>{% endif %}
+{% endif %}
+
+{% if not card %}
+<div class="card empty">No results have been published yet. They'll appear here once the school publishes them.</div>
+{% else %}
+<div class="toolbar no-print">{% if staff_view %}<a class="btn btn-sm" href="{% url 'results:class_reports' card.school_class.pk %}?term={{ card.term.pk }}">← {{ card.school_class.name }}</a>{% endif %}<a class="btn btn-sm btn-primary" href="{% url 'results:report_card_pdf' card.student.pk %}?term={{ card.term.pk }}">Download PDF</a><button class="btn btn-sm" onclick="window.print()">Print</button></div>
+{% include "results/_card.html" %}
+{% endif %}
+{% endblock %}

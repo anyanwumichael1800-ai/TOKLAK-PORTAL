@@ -1,0 +1,12 @@
+{% extends "app_base.html" %}
+{% block page_title %}Subjects{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Academics</h1></div>
+{% with tab="subjects" %}{% include "academics/_tabs.html" %}{% endwith %}
+<div class="grid grid-2" style="align-items:start">
+  <div class="card table-wrap"><table class="table"><thead><tr><th>Subject</th><th>Code</th><th>Classes</th></tr></thead>
+    <tbody>{% for s in subjects %}<tr><td>{{ s.name }}</td><td class="mono small">{{ s.code|default:"—" }}</td><td>{{ s.n }}</td></tr>{% empty %}<tr><td colspan="3" class="empty">No subjects yet.</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card"><h2>Add subject</h2><form method="post" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Add subject</button></form>
+  <p class="small muted" style="margin-top:.75rem">Then open a class to assign subjects and their teachers.</p></div>
+</div>
+{% endblock %}

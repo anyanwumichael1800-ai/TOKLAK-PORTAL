@@ -1,0 +1,18 @@
+{% extends "platform_admin/base.html" %}
+{% load money %}
+{% block content %}
+<h1>Plans & prices</h1>
+<p class="small muted">Prices are in naira (e.g. 35000 or 35000.50). Modules: comma-separated slugs, or * for all. Changes apply to new payments; existing paid periods are honoured.</p>
+{% for p in plans %}<form method="post" class="card" style="margin-bottom:.75rem">{% csrf_token %}<input type="hidden" name="plan" value="{{ p.pk }}">
+  <div class="section-title"><h2 style="margin:0">{{ p.name }} <span class="badge">{{ p.get_scope_display }}</span> <span class="mono small">{{ p.code }}</span></h2>
+  <label class="small"><input type="checkbox" name="is_active" {% if p.is_active %}checked{% endif %}> Offered</label></div>
+  <div class="grid grid-4">
+    <div class="field"><label>Name</label><input name="name" value="{{ p.name }}"></div>
+    <div class="field"><label>Monthly (₦)</label><input name="monthly" value="{% widthratio p.price_monthly_kobo 100 1 %}"></div>
+    <div class="field"><label>Annual (₦, blank = none)</label><input name="annual" value="{% if p.price_annual_kobo %}{% widthratio p.price_annual_kobo 100 1 %}{% endif %}"></div>
+    <div class="field"><label>AI requests / month</label><input name="credits" value="{{ p.ai_credits_monthly }}"></div>
+  </div>
+  <div class="field"><label>Modules</label><input name="modules" value="{{ p.modules|join:', ' }}"></div>
+  <button class="btn btn-primary btn-sm">Save</button>
+</form>{% endfor %}
+{% endblock %}

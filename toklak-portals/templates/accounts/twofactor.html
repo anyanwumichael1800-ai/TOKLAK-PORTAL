@@ -1,0 +1,4 @@
+{% extends "app_base.html" %}
+{% block page_title %}Two-step sign-in{% endblock %}
+{% block body %}{% if request.school %}{{ block.super }}{% else %}{% include "accounts/_twofactor_standalone.html" %}{% endif %}{% endblock %}
+{% block content %}{% include "accounts/_twofactor_body.html" %}{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="brandline"><a href="{% url 'landing' %}" style="color:#fff">TOKLAK PORTALS</a></div>
+    <div class="card">
+      {% include "partials/messages.html" %}
+      {% block card %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

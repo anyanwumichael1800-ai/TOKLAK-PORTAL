@@ -1,0 +1,12 @@
+{% for m in msgs %}
+  {% if m.hidden_at %}<div class="bubble hidden-msg" data-id="{{ m.pk }}">This message was removed by the school's moderators.</div>
+  {% else %}<div class="bubble {% if m.sender_id == request.user.pk %}mine{% endif %}" data-id="{{ m.pk }}">
+    {% if convo.kind == "class_group" and m.sender_id != request.user.pk %}<div class="meta" style="margin:0 0 .2rem"><strong>{{ m.sender.full_name }}</strong></div>{% endif %}
+    {% if m.body %}<div style="white-space:pre-wrap">{{ m.body }}</div>{% endif %}
+    {% for a in m.attachments.all %}{% if a.file.kind == "image" %}<a href="{% url 'file' a.file.pk %}" target="_blank" rel="noopener"><img src="{% url 'file' a.file.pk %}" alt="Photo" class="att-img" loading="lazy"></a>
+    {% else %}<a class="att-doc" href="{% url 'file' a.file.pk %}?download=1">📄 {{ a.file.original_name }} <span class="muted small">({{ a.file.size|filesizeformat }})</span></a>{% endif %}{% endfor %}
+    <div class="meta">{% if m.sender_id != request.user.pk and convo.kind != "class_group" %}{{ m.sender.full_name }} · {% endif %}{{ m.created_at|date:"j M, H:i" }}{% if m.sender_id == request.user.pk and forloop.last and seen_at and seen_at >= m.created_at %} · Seen{% endif %}</div>
+    {% if m.sender_id != request.user.pk %}{% if m.pk in reported %}<div class="meta">You reported this message.</div>{% else %}
+    <details><summary>Report</summary><form method="post" action="{% url 'connect:report' m.pk %}" class="inline-form" style="margin-top:.3rem">{% csrf_token %}<input type="text" name="reason" placeholder="What's wrong?" maxlength="300" required><button class="btn btn-sm btn-danger">Report</button></form></details>{% endif %}{% endif %}
+  </div>{% endif %}
+{% endfor %}

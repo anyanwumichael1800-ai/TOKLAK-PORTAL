@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block page_title %}New activity{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'activities:home' %}">Activities</a></div><h1>New classroom activity</h1></div></div>
+<form method="post" enctype="multipart/form-data" class="card" style="max-width:640px" novalidate>{% csrf_token %}
+  <div class="field"><label for="cls">Class</label><select id="cls" name="school_class">{% for c in classes %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="title">Title</label><input id="title" type="text" name="title" maxlength="160" required placeholder="e.g. Science practical: growing beans"></div>
+  <div class="field"><label for="date">Date</label><input id="date" type="date" name="activity_date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+  <div class="field"><label for="desc">What happened?</label><textarea id="desc" name="description" rows="4"></textarea></div>
+  <div class="field"><label for="files">Photos or videos</label><input id="files" type="file" name="files" multiple accept="image/*,video/mp4" capture="environment">
+    <span class="helptext">On a phone this opens the camera. Up to 12 per activity; photos 10 MB, videos 50 MB (MP4). Location data is removed from photos.</span></div>
+  <p class="small muted">Saved as a draft. Nothing is shared with families until a reviewer approves and publishes it.</p>
+  <button class="btn btn-primary">Save draft</button>
+</form>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "app_base.html" %}
+{% block page_title %}Conversation{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'connect:home' %}">Messages</a></div>
+{% if group %}<h1>{{ convo.school_class.name }} class group</h1><p class="muted small" style="margin:0">{{ members }} member{{ members|pluralize }}: the class's teachers and verified parents · {% if convo.parents_can_post %}everyone can post{% else %}only teachers post{% endif %}</p>
+{% else %}<h1>{% for u in others %}{{ u.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</h1>{% if convo.subject %}<p class="muted small" style="margin:0">{{ convo.subject }}</p>{% endif %}{% endif %}</div>
+{% if can_configure %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="group_settings"><label class="checks" style="margin:0"><input type="checkbox" name="parents_can_post" {% if convo.parents_can_post %}checked{% endif %}> Parents can post</label><button class="btn btn-sm">Save</button></form>{% endif %}</div>
+<div class="card" style="max-width:820px">
+  <div class="thread" id="thread" data-poll="{% url 'connect:poll' convo.pk %}" data-last="{{ last_id }}">{% include "connect/_messages.html" %}{% if not msgs %}<p class="muted" id="empty-note">No messages yet.</p>{% endif %}</div>
+  {% if can_send %}
+  <form method="post" enctype="multipart/form-data" class="composer">{% csrf_token %}
+    <div style="flex:1;display:flex;flex-direction:column;gap:.4rem"><textarea name="body" maxlength="4000" placeholder="Write a message…" aria-label="Message"></textarea>
+    <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,application/pdf" aria-label="Attach photos or PDFs" class="small"></div>
+    <button class="btn btn-primary">Send</button></form>
+  <p class="small muted" style="margin-top:.5rem">Photos and PDFs, up to 4 per message (10 MB each). Location data is removed from photos. New messages appear automatically.</p>
+  {% else %}<p class="small muted" style="margin-top:1rem">Only teachers post in this group. To ask something privately, <a href="{% url 'connect:new' %}">message a teacher</a>.</p>{% endif %}
+</div>
+<script>
+(function(){var t=document.getElementById('thread');if(!t)return;var busy=false;
+setInterval(function(){if(busy||document.hidden)return;busy=true;
+fetch(t.dataset.poll+'?after='+t.dataset.last,{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(d){
+if(d&&d.html.trim()){var e=document.getElementById('empty-note');if(e)e.remove();t.insertAdjacentHTML('beforeend',d.html);t.dataset.last=d.last_id;}
+}).catch(function(){}).finally(function(){busy=false;});},10000);})();
+</script>
+{% endblock %}

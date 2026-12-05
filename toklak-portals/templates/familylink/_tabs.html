@@ -1,0 +1,5 @@
+<nav class="tabs">
+  <a href="{% url 'familylink:families' %}" class="{% if tab == 'families' %}on{% endif %}">Families</a>
+  <a href="{% url 'familylink:guardians' %}" class="{% if tab == 'guardians' %}on{% endif %}">Guardians</a>
+  <a href="{% url 'familylink:guardians' %}?v=unverified" class="{% if tab == 'unverified' %}on{% endif %}">Awaiting verification</a>
+</nav>

@@ -1,0 +1,33 @@
+{% extends "app_base.html" %}
+{% block page_title %}Results{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Results</h1>
+<p class="muted small" style="margin:0">{% if term %}{{ term }}{% else %}No current term{% endif %}{% if scheme %} · grading: {{ scheme.name }}{% endif %}</p></div>
+{% if terms %}<form method="get" class="inline-form"><select name="term" onchange="this.form.submit()" aria-label="Term">{% for t in terms %}<option value="{{ t.pk }}" {% if term and t.pk == term.pk %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></form>{% endif %}</div>
+{% with tab="results" %}{% include "academics/_tabs.html" %}{% endwith %}
+
+{% if not term %}<div class="card empty">Set up an academic year and a current term in Academics first.</div>
+{% else %}
+{% if not scheme or not components %}<div class="alert alert-warning">
+  {% if not scheme %}No grading scheme yet. {% endif %}{% if not components %}No assessment components (e.g. CA and Exam) for {{ term.name }} yet. {% endif %}
+  {% if "results.manage" in request.membership.permission_codes %}<a href="{% url 'results:setup' %}?term={{ term.pk }}">Set them up</a>.{% else %}An administrator needs to set this up.{% endif %}</div>{% endif %}
+
+{% if queue %}<div class="card" style="margin-bottom:1rem"><h2>Waiting for your approval ({{ queue|length }})</h2>
+<table class="table"><tbody>{% for s in queue %}<tr><td>{{ s.subject }}</td><td>{{ s.school_class }}</td><td><a class="btn btn-sm btn-primary" href="{% url 'results:sheet' s.school_class_id s.subject_id %}?term={{ term.pk }}">Review</a></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+
+{% if mine %}<div class="card" style="margin-bottom:1rem"><h2>My subjects</h2>
+<table class="table"><thead><tr><th>Subject</th><th>Class</th><th>Status</th><th></th></tr></thead><tbody>
+{% for r in mine %}<tr><td>{{ r.cs.subject }}</td><td>{{ r.cs.school_class }}</td><td>{% with sheet=r.sheet %}{% include "results/_status.html" %}{% endwith %}</td>
+<td><a class="btn btn-sm {% if not r.sheet or r.sheet.is_editable %}btn-primary{% endif %}" href="{% url 'results:sheet' r.cs.school_class_id r.cs.subject_id %}?term={{ term.pk }}">{% if not r.sheet or r.sheet.is_editable %}Enter scores{% else %}View{% endif %}</a></td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+
+{% if led %}<div class="card" style="margin-bottom:1rem"><h2>Class{{ led|length|pluralize:"es" }} I lead</h2>{% for c in led %}<a class="btn btn-sm" href="{% url 'results:class_reports' c.pk %}?term={{ term.pk }}">{{ c.name }} report cards</a> {% endfor %}</div>{% endif %}
+
+{% if grid %}<div class="card table-wrap"><h2>All classes</h2>
+<table class="table"><thead><tr><th>Class</th><th>Subjects</th><th></th></tr></thead><tbody>
+{% for g in grid %}<tr><td><strong>{{ g.cls.name }}</strong><div class="small muted">{{ g.published }}/{{ g.cells|length }} published</div></td>
+<td>{% for c in g.cells %}<a href="{% url 'results:sheet' g.cls.pk c.cs.subject_id %}?term={{ term.pk }}" title="{{ c.cs.teacher.full_name|default:'No teacher' }}" style="margin-right:.5rem;white-space:nowrap;display:inline-block">{{ c.cs.subject.name }} {% with sheet=c.sheet %}{% include "results/_status.html" %}{% endwith %}</a>{% empty %}<span class="muted small">No subjects assigned</span>{% endfor %}</td>
+<td><a class="btn btn-sm{% if g.approved %} btn-primary{% endif %}" href="{% url 'results:class_reports' g.cls.pk %}?term={{ term.pk }}">Report cards{% if g.approved %} · {{ g.approved }} to publish{% endif %}</a></td></tr>{% empty %}<tr><td class="empty" colspan="3">No classes.</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% endif %}
+{% endblock %}

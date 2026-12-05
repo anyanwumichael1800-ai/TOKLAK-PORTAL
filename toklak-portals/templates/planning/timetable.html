@@ -1,0 +1,30 @@
+{% extends "app_base.html" %}
+{% block page_title %}Timetable{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Timetable</h1><p class="muted small" style="margin:0">{% if cls %}{{ cls.name }}{% else %}Your teaching week{% endif %}</p></div>
+<form method="get" class="inline-form"><select name="class" onchange="this.form.submit()"><option value="">My timetable</option>{% for c in classes %}<option value="{{ c.pk }}" {% if c == cls %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></form></div>
+{% with tab="timetable" %}{% include "academics/_tabs.html" %}{% endwith %}
+{% if not periods %}<div class="alert alert-info">No periods yet.{% if manage %} Add the school day's periods below (e.g. Period 1, 08:00–08:40).{% endif %}</div>{% endif %}
+{% if cls %}
+<div class="card table-wrap" style="margin-bottom:1rem"><table class="table"><thead><tr><th>Period</th>{% for d, label in days %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in grid %}<tr {% if row.period.is_break %}style="background:#F9FAFB"{% endif %}><td class="small"><strong>{{ row.period.name }}</strong><br>{{ row.period.start_time|time:"H:i" }}–{{ row.period.end_time|time:"H:i" }}</td>
+  {% for cell in row.cells %}<td class="small">{% if row.period.is_break %}<span class="muted">{{ row.period.name }}</span>{% else %}
+    {% if cell.slot %}<strong>{% if cell.slot.class_subject %}{{ cell.slot.class_subject.subject.name }}{% else %}{{ cell.slot.label }}{% endif %}</strong>{% if cell.slot.class_subject.teacher %}<br><span class="muted">{{ cell.slot.class_subject.teacher.full_name }}</span>{% endif %}{% if cell.slot.room %}<br><span class="muted">{{ cell.slot.room }}</span>{% endif %}{% endif %}
+    {% if manage %}<details><summary class="muted" style="cursor:pointer">{% if cell.slot %}Change{% else %}+ Add{% endif %}</summary>
+      <form method="post" style="display:grid;gap:.25rem;margin-top:.25rem">{% csrf_token %}<input type="hidden" name="class" value="{{ cls.pk }}"><input type="hidden" name="day" value="{{ cell.day }}"><input type="hidden" name="period" value="{{ row.period.pk }}">
+        <select name="class_subject"><option value="">— no subject —</option>{% for cs in subjects %}<option value="{{ cs.pk }}" {% if cell.slot.class_subject_id == cs.pk %}selected{% endif %}>{{ cs.subject.name }}{% if cs.teacher %} · {{ cs.teacher.full_name }}{% endif %}</option>{% endfor %}</select>
+        <input name="label" placeholder="or label, e.g. Assembly" value="{{ cell.slot.label }}"><input name="room" placeholder="Room (optional)" value="{{ cell.slot.room }}">
+        <button class="btn btn-sm">Save</button></form></details>{% endif %}{% endif %}</td>{% endfor %}</tr>
+{% empty %}<tr><td colspan="{{ days|length|add:1 }}" class="muted small">Add periods first.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small muted">The app stops a teacher or a room being booked in two classes at the same time.</p>
+{% else %}
+<div class="grid grid-3">{% for label, slots in mine %}<div class="card"><h3 style="margin-top:0">{{ label }}</h3><ul class="activity">{% for s in slots %}<li><strong>{{ s.period.start_time|time:"H:i" }}</strong> {{ s.class_subject.subject.name }} · {{ s.school_class.name }}{% if s.room %} · {{ s.room }}{% endif %}</li>{% empty %}<li class="muted small">No lessons.</li>{% endfor %}</ul></div>{% endfor %}</div>
+{% endif %}
+{% if manage %}<div class="grid grid-2" style="margin-top:1rem">
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="period"><h2>Add a period</h2>
+  <div class="grid grid-3"><div class="field"><label>Name</label><input name="name" placeholder="Period 1" required></div><div class="field"><label>Starts</label><input type="time" name="start" required></div><div class="field"><label>Ends</label><input type="time" name="end" required></div></div>
+  <label class="small"><input type="checkbox" name="is_break"> This is a break</label><div><button class="btn btn-primary btn-sm" style="margin-top:.5rem">Add period</button></div></form>
+<div class="card"><h2>Periods</h2><ul class="activity">{% for p in periods %}<li>{{ p }}{% if p.is_break %} <span class="badge">Break</span>{% endif %} <form method="post" class="inline-form" onsubmit="return confirm('Remove this period and its lessons?')">{% csrf_token %}<input type="hidden" name="action" value="remove_period"><input type="hidden" name="period" value="{{ p.pk }}"><button class="btn btn-sm">Remove</button></form></li>{% empty %}<li class="muted small">None yet.</li>{% endfor %}</ul></div>
+</div>{% endif %}
+{% endblock %}

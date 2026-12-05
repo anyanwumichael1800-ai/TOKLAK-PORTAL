@@ -1,0 +1,17 @@
+{% load static %}
+{% load i18n %}
+<div id="ai-dock" class="ai-dock no-print" data-ask="{% url 'ai:api_ask' %}" data-action="{% url 'ai:api_action' 0 %}" data-history="{% url 'ai:api_history' 0 %}" data-csrf="{{ csrf_token }}">
+  <button type="button" class="ai-fab" id="ai-fab" aria-label="Ask Omega">✦ <span>{% translate "Ask Omega" %}</span></button>
+  <section class="ai-panel" id="ai-panel" hidden aria-label="Omega">
+    <header><strong>✦ Omega</strong><span class="spacer"></span><button type="button" class="btn btn-sm" id="ai-new" title="{% translate "New chat" %}">{% translate "New" %}</button><button type="button" class="btn btn-sm" id="ai-close" aria-label="Close">✕</button></header>
+    <div class="ai-log" id="ai-log"><p class="muted small">Hi, I'm Omega. Tell me what to do, e.g. “Send a message to Mrs Ada about tomorrow's PTA meeting”, “Mark Chidi and Tobi absent in JSS 1A”, or “Lend Things Fall Apart to Zainab”. I'll do it on screen and ask you to confirm before anything is saved.</p></div>
+    <form id="ai-form" class="ai-form"><textarea id="ai-text" rows="2" maxlength="4000" placeholder="{% translate "What should I do?" %}" required></textarea><button class="btn btn-primary btn-sm">{% translate "Send" %}</button></form>
+  </section>
+  <div class="ai-cursor" id="ai-cursor" hidden><span class="ai-cursor-dot"></span><span class="ai-cursor-say" id="ai-say"></span></div>
+  <div class="ai-confirm" id="ai-confirm" hidden role="dialog" aria-label="Confirm Omega's action">
+    <div class="small muted">✦ {% translate "Omega has prepared this. Nothing has been saved yet." %}</div>
+    <div class="ai-confirm-text" id="ai-confirm-text"></div>
+    <div class="toolbar" style="margin:.6rem 0 0"><button type="button" class="btn btn-primary" id="ai-yes">{% translate "Confirm" %}</button><button type="button" class="btn" id="ai-no">{% translate "Cancel" %}</button></div>
+  </div>
+</div>
+<script defer src="{% static 'js/ai-agent.js' %}"></script>

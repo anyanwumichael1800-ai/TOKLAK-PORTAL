@@ -1,0 +1,22 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}New sale{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'store:home' %}">Campus Store</a></div><h1>New sale</h1></div></div>
+<form method="post" class="grid side-layout wide" x-data="{t:{}}">{% csrf_token %}
+<div class="card table-wrap"><table class="table"><thead><tr><th>Item</th><th>Price</th><th>In stock</th><th>Qty</th></tr></thead><tbody>
+{% for v in variants %}<tr><td>{{ v.product.name }} <span class="muted small">{{ v.label }}</span></td><td>{{ v.price_kobo|naira }}</td><td>{{ v.stock }}</td>
+<td><input type="number" name="q{{ v.pk }}" min="0" max="{{ v.stock }}" value="0" style="width:5rem" @input="t['{{ v.pk }}']=($event.target.value||0)*{{ v.price_kobo }}"></td></tr>
+{% empty %}<tr><td colspan="4" class="muted small">Nothing in stock. Receive stock on a product first.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="card"><h2>Payment</h2>
+  <p style="font-size:1.4rem;font-weight:700">₦<span x-text="(Object.values(t).reduce((a,b)=>a+Number(b),0)/100).toLocaleString()">0</span></p>
+  <div class="field"><label>Paid by</label><select name="method">{% for k, v in methods %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Transfer / POS reference</label><input name="reference" maxlength="100"><div class="helptext">Required for transfer and POS.</div></div>
+  <div class="field"><label>Student admission no. (optional)</label><input name="student"><div class="helptext">Links the receipt to the student so parents can see it.</div></div>
+  <div class="field"><label>Customer name (optional)</label><input name="customer_name" maxlength="120"></div>
+  <button class="btn btn-primary btn-block">Record sale</button>
+  <p class="small muted">Card payments online are not taken here; this records a payment already received.</p>
+</div>
+</form>
+{% endblock %}

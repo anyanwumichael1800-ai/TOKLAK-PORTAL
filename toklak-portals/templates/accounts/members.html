@@ -1,0 +1,48 @@
+{% extends "app_base.html" %}
+{% block page_title %}Members{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>Members</h1></div>
+  <a class="btn btn-primary" href="{% url 'accounts:invitations' %}">Invite someone</a>
+</div>
+<form method="get" class="toolbar">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search name or email">
+  <select name="role"><option value="">All roles</option>{% for r in roles %}<option value="{{ r.key }}" {% if r.key == role_filter %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select>
+  {% if show_removed %}<input type="hidden" name="show" value="removed">{% endif %}
+  <button class="btn">Filter</button>
+  {% if show_removed %}<a class="btn" href="{% url 'accounts:members' %}">Show active members</a>{% else %}<a class="btn" href="?show=removed">Show removed members</a>{% endif %}
+</form>
+{% if show_removed %}<div class="alert alert-info">Removed members. Restoring gives them back their previous role.</div>{% endif %}
+<div class="card table-wrap">
+  <table class="table">
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th></th></tr></thead>
+    <tbody>
+    {% for m, manageable in rows %}
+      <tr>
+        <td>{{ m.user.full_name }}{% if m.is_head %} <span class="badge badge-info">Head Admin</span>{% endif %}</td>
+        <td class="small">{{ m.user.email }}</td>
+        <td>{{ m.role.name }}</td>
+        <td class="small muted">{{ m.created_at|date:"j M Y" }}</td>
+        <td style="white-space:nowrap">
+          {% if manageable and show_removed %}
+          <form method="post" action="{% url 'accounts:member_restore' m.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm">Restore</button></form>
+          {% elif manageable %}
+          <form method="post" action="{% url 'accounts:member_change_role' m.pk %}" class="inline-form">{% csrf_token %}
+            <select name="role" aria-label="New role">{% for r in role_form.fields.role.queryset %}<option value="{{ r.pk }}" {% if r.pk == m.role_id %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select>
+            <button class="btn btn-sm">Change</button>
+          </form>
+          <form method="post" action="{% url 'accounts:member_remove' m.pk %}" class="inline-form" onsubmit="return confirm('Remove {{ m.user.full_name|escapejs }} from the school?')">{% csrf_token %}
+            <button class="btn btn-sm btn-danger">Remove</button>
+          </form>
+          {% else %}<span class="small muted">—</span>{% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="empty">No members match.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page.has_other_pages %}<p class="small" style="margin-top:.75rem">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&q={{ q|urlencode }}&role={{ role_filter }}">← Prev</a>{% endif %} Page {{ page.number }} of {{ page.paginator.num_pages }} {% if page.has_next %}<a href="?page={{ page.next_page_number }}&q={{ q|urlencode }}&role={{ role_filter }}">Next →</a>{% endif %}</p>{% endif %}
+<p class="small muted" style="margin-top:.75rem">The Head Admin can't be removed. Only the Head Admin can remove or change an Admin.</p>
+{% endblock %}

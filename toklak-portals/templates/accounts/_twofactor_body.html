@@ -1,0 +1,22 @@
+<div class="page-head"><div>{% if request.school %}<div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div>{% endif %}<h1>Two-step sign-in</h1></div></div>
+{% if required %}<div class="alert alert-warning">Platform administrators must turn on two-step sign-in before opening the Super Admin Console.</div>{% endif %}
+{% if request.user.has_2fa %}
+<div class="card" style="max-width:640px">
+  <p><span class="badge badge-ok">On</span> since {{ request.user.totp_enabled_at|date:"j M Y" }}. You have {{ codes_left }} unused recovery code{{ codes_left|pluralize }}.</p>
+  <form method="post" class="inline-form" style="margin-bottom:1rem">{% csrf_token %}<input type="text" name="code" placeholder="Current code" inputmode="numeric" maxlength="12" required><button class="btn btn-sm" name="action" value="new_codes">Get new recovery codes</button></form>
+  {% if not request.user.is_platform_admin %}
+  <details><summary class="btn btn-sm btn-danger">Turn off</summary>
+    <form method="post" style="margin-top:.75rem">{% csrf_token %}<div class="field"><label>Password</label><input type="password" name="password" required></div><div class="field"><label>Code</label><input type="text" name="code" inputmode="numeric" maxlength="12" required></div><button class="btn btn-danger btn-sm" name="action" value="disable">Turn off two-step sign-in</button></form>
+  </details>{% endif %}
+</div>
+{% else %}
+<div class="card" style="max-width:640px">
+  <p>Protect your account with a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy…) as well as your password.</p>
+  <ol>
+    <li>In the app, add an account and scan this QR code:<div style="margin:.75rem 0">{{ qr|safe }}</div>
+      <div class="small muted">Can't scan? Enter this key: <span class="mono">{{ secret }}</span></div></li>
+    <li style="margin-top:.75rem">Enter the 6-digit code the app shows:
+      <form method="post" class="inline-form" style="margin-top:.5rem">{% csrf_token %}<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required><button class="btn btn-primary" name="action" value="enable">Turn on</button></form></li>
+  </ol>
+</div>
+{% endif %}

@@ -1,0 +1,18 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}My AI plan{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My personal AI plan</h1><p class="muted small" style="margin:0">Personal plans only add AI credits for you. They never unlock school modules or change what you're allowed to see.</p></div></div>
+{% if credits %}<div class="grid grid-2" style="margin-bottom:1rem">
+  <div class="card kpi"><div class="label">School credits left this month</div><div class="value">{{ credits.school_left }}</div><div class="small muted">Used first, so you never pay twice.</div></div>
+  <div class="card kpi"><div class="label">Personal credits left</div><div class="value">{{ credits.personal_left }} / {{ credits.personal_allow }}</div></div>
+</div>{% endif %}
+<p>Current: <strong>{{ sub.plan.name|default:"Free" }}</strong>{% if sub.period_end %} · until {{ sub.period_end|date:"j M Y" }}{% endif %}</p>
+{% if not paystack %}<div class="alert alert-info">Online payment isn't configured yet.</div>{% endif %}
+<div class="grid grid-4">{% for p in plans %}<div class="card"><h3 style="margin-top:0">{{ p.name }}</h3>
+  <div style="font-size:1.2rem;font-weight:700">{% if p.price_monthly_kobo %}{{ p.price_monthly_kobo|naira }}<span class="small muted"> / month</span>{% else %}Free{% endif %}</div>
+  <p class="small">{{ p.ai_credits_monthly }} AI requests / month</p>
+  {% if p.price_monthly_kobo and paystack %}<form method="post" action="{% url 'billing:me_checkout' p.code %}">{% csrf_token %}<button class="btn btn-primary btn-sm" name="period" value="monthly">Pay monthly</button></form>{% endif %}
+</div>{% endfor %}</div>
+{% if history %}<div class="card" style="margin-top:1rem"><h2>Payments</h2><table class="table"><tbody>{% for t in history %}<tr><td>{{ t.created_at|date:"j M Y" }}</td><td class="mono">{{ t.reference }}</td><td>{{ t.amount_kobo|naira }}</td><td>{{ t.status }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% endblock %}

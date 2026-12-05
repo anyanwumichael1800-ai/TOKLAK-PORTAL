@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% block page_title %}Notification preferences{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'notifications:inbox' %}">Notifications</a></div><h1>Notification preferences</h1></div></div>
+<form method="post" class="card" style="max-width:620px">{% csrf_token %}
+  <p class="small muted">You always see notifications here in the app. Choose which ones also go to your email ({{ request.user.email }}), SMS or WhatsApp{% if phone %} ({{ phone }}){% endif %}.</p>
+  {% if not phone %}<div class="alert alert-warning">Add your phone number in <a href="{% url 'accounts:profile' %}">your profile</a> to get SMS and WhatsApp notices.</div>{% endif %}
+  {% if not email_ready %}<div class="alert alert-info">Email isn't set up for TOKLAK PORTALS yet, so nothing is emailed for now. Your choices are saved for when it is.</div>{% endif %}
+  <table class="table"><thead><tr><th>Type</th><th>In-app</th><th>Email</th><th>SMS</th><th>WhatsApp</th></tr></thead><tbody>
+  {% for key, label, email, sms, wa in rows %}<tr><td>{{ label }}</td><td>✓ Always</td>
+    <td><input type="checkbox" name="email_{{ key }}" {% if email %}checked{% endif %} aria-label="Email for {{ label }}"></td>
+    <td>{% if sms_ready %}<input type="checkbox" name="sms_{{ key }}" {% if sms %}checked{% endif %} aria-label="SMS for {{ label }}">{% else %}<span class="small muted">Not set up</span>{% endif %}</td>
+    <td>{% if whatsapp_ready %}<input type="checkbox" name="wa_{{ key }}" {% if wa %}checked{% endif %} aria-label="WhatsApp for {{ label }}">{% else %}<span class="small muted">Not set up</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  <button class="btn btn-primary" style="margin-top:1rem">Save preferences</button>
+</form>
+{% endblock %}

@@ -50,6 +50,17 @@ class Preference(models.Model):
     email = models.BooleanField(default=True)
     sms = models.BooleanField(null=True)       # None = the category's default
     whatsapp = models.BooleanField(null=True)  # None = the category's default
+    push = models.BooleanField(null=True)      # None = the category's default (on)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "category"], name="one_pref_per_category")]
+
+
+class DeviceToken(models.Model):
+    """A browser/phone that agreed to receive push notifications (Firebase)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_devices")
+    token = models.CharField(max_length=512, unique=True)
+    label = models.CharField(max_length=120, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)

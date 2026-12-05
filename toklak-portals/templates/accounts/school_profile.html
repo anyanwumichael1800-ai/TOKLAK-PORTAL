@@ -1,8 +1,17 @@
-{% extends "app_base.html" %}
+{% extends "app_base.html" %}{% load photos %}
 {% block page_title %}School profile{% endblock %}
 {% block content %}
 <div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>School profile & branding</h1></div></div>
 <div class="card" style="max-width:640px">
+  <h3 style="margin-top:0">School logo</h3>
+  <div class="photo-edit">{% school_logo request.school 88 %}
+    <form method="post" action="{% url 'accounts:school_logo' %}" enctype="multipart/form-data">{% csrf_token %}
+      <input type="file" name="logo" accept="image/*" required aria-label="Choose the school logo"><button class="btn btn-primary btn-sm">Upload logo</button></form>
+    {% if request.school.logo_id %}<form method="post" action="{% url 'accounts:school_logo' %}">{% csrf_token %}<input type="hidden" name="remove" value="1"><button class="btn btn-sm">Remove</button></form>{% endif %}
+  </div>
+  <p class="small muted">Shown in the menu for everyone in the school and printed on report cards. A square PNG with a transparent background looks best.</p>
+</div>
+<div class="card" style="max-width:640px;margin-top:1rem">
   <form method="post" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Save changes</button></form>
 </div>
 {% endblock %}

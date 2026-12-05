@@ -1,4 +1,4 @@
-# TOKLAK PORTALS: release notes (0.9 — Phases A–H and the "best school portal" batch)
+# TOKLAK PORTALS: release notes (0.9.2 — Phases A–H, the "best school portal" batch, and integrations)
 
 One combined release of everything built so far. Deploy with `DEPLOY_ONCE.md`.
 
@@ -73,6 +73,15 @@ One combined release of everything built so far. Deploy with `DEPLOY_ONCE.md`.
 - Edit screens (audited, old → new values) for operations records.
 - **School fees are records only**: parents pay at the bank or school office; Paystack is used only for subscriptions.
 
+## New in 0.9.2
+- **Omega opens pages for you.** "Open JSS 1A's report cards", "show me the timetable": it goes straight there.
+- **New look:** the TOKLAK T logo with a dark navy, blue and gold circuit theme.
+- **Push notifications** on phones and computers (Firebase), chosen per type in Notifications → Preferences.
+- **Bus route maps** (Google Maps), **video calls** in one-to-one School Connect chats (Daily), and **Omega reads photos of documents** (📎).
+- **Pictures everywhere:** everyone can add a profile picture; the school can upload its logo (shown in the menu and printed on report cards); each student can have a photo (when registering, editing, or from the student's page), printed on their report card; HR can add staff pictures.
+- **Sentry** error alerts and **PostHog** usage analytics, both without personal data.
+Set the keys up with `DEPLOY_ONCE.md` step 4d.
+
 ## Security
 Email verification (auto with Resend) · two-step sign-in (required for platform admins) · login throttling · content-security policy · private file storage with byte-level type checks and photo location stripping · Supabase tables locked from the public API · tenant isolation tested throughout.
 
@@ -85,4 +94,4 @@ Live users now / last hour / last day by school, and a monthly cost meter: measu
 - Upgrades from earlier versions were tested and are safe to re-run.
 
 ## Not built yet (next batch)
-Phase J (production hardening, Help centre). Paystack, OpenAI, Termii and WhatsApp are **configured but not yet verified live**: do the test payment, a test question to Omega and a test notice after deploying (DEPLOY_ONCE.md steps 4a–4c). The Yorùbá, Igbo and Hausa wording should be checked by native speakers. Known limitations are listed honestly in `docs/KNOWN_ISSUES.md`.
+Phase J (production hardening, Help centre). Paystack, OpenAI, Termii, WhatsApp, Firebase, Google Maps, Daily, Sentry, PostHog and Google Cloud Vision are **configured but not yet verified live**: do the test payment, a test question to Omega and a test notice after deploying (DEPLOY_ONCE.md steps 4a–4c). The Yorùbá, Igbo and Hausa wording should be checked by native speakers. Known limitations are listed honestly in `docs/KNOWN_ISSUES.md`.

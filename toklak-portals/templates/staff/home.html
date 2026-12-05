@@ -1,9 +1,9 @@
-{% extends "app_base.html" %}
+{% extends "app_base.html" %}{% load photos %}
 {% block page_title %}Teachers & Staff{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Teachers & Staff</h1></div>{% if payroll %}<a class="btn btn-sm" href="{% url 'staff:payroll' %}">Payroll</a>{% endif %}</div>
 <div class="card table-wrap"><table class="table"><thead><tr><th>Name</th><th>Role</th><th>Job title</th><th>Department</th><th>Type</th><th>Employed</th>{% if hr %}<th></th>{% endif %}</tr></thead><tbody>
-{% for m, p in rows %}<tr><td><strong>{{ m.user.full_name|default:m.user.email }}</strong><div class="small muted">{{ m.user.email }} {{ m.user.phone }}</div></td><td class="small">{{ m.role.name }}</td><td>{{ p.job_title|default:"—" }}</td><td>{{ p.department|default:"—" }}</td><td class="small">{{ p.get_employment_type_display|default:"—" }}</td><td class="small">{{ p.date_employed|date:"j M Y"|default:"—" }}</td>
+{% for m, p in rows %}<tr><td><span class="name-cell">{% avatar m.user 36 %}<span><strong>{{ m.user.full_name|default:m.user.email }}</strong><div class="small muted">{{ m.user.email }} {{ m.user.phone }}</div></span></span></td><td class="small">{{ m.role.name }}</td><td>{{ p.job_title|default:"—" }}</td><td>{{ p.department|default:"—" }}</td><td class="small">{{ p.get_employment_type_display|default:"—" }}</td><td class="small">{{ p.date_employed|date:"j M Y"|default:"—" }}</td>
 {% if hr %}<td><a class="btn btn-sm" href="{% url 'staff:edit' m.user_id %}">{% if p %}Edit{% else %}Add details{% endif %}</a></td>{% endif %}</tr>
 {% empty %}<tr><td colspan="7" class="muted small">No staff yet.</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

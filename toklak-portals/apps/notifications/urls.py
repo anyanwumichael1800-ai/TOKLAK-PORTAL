@@ -9,4 +9,5 @@ urlpatterns = [
     path("<int:pk>/", views.open_notification, name="open"),
     path("read-all/", views.mark_all_read, name="read_all"),
     path("preferences/", views.preferences, name="preferences"),
+    path("push-device/", views.push_device, name="push_device"),
 ]

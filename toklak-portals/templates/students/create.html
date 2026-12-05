@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head"><h1>Register a student</h1></div>
 {% with tab="create" %}{% include "students/_tabs.html" %}{% endwith %}
-<form method="post" novalidate class="grid grid-2" style="align-items:start">
+<form method="post" novalidate enctype="multipart/form-data" class="grid grid-2" style="align-items:start">
   {% csrf_token %}
   {% if family %}<input type="hidden" name="family" value="{{ family.pk }}">{% endif %}
   <div class="card">

@@ -70,6 +70,16 @@
 - Service worker caches static files only, never school pages. CSV exports are protected against spreadsheet formula injection.
 - Data-protection: self-service JSON export (rate-limited, audited), requests to the school with recorded answers, consent history kept append-only.
 
+## 0.9.2 integrations
+- Third-party origins are allowed only on the page that needs them: Google Maps frames on the route-map page; Daily frames, camera and microphone on the call page; Firebase scripts on the notification-preferences page. Every other page keeps the strict policy.
+- Video rooms are private, expire after 2 hours and need a per-person token, which is only issued to the conversation's participants. Calls aren't recorded.
+- Push messages carry only what the in-app notification shows; dead device tokens are deleted. The Firebase private key stays on the server.
+- Sentry: `send_default_pii` off, and a scrubber removes users, cookies, form bodies, query strings and headers (except user-agent/referer).
+- PostHog: sent from the server only, with hashed user/school IDs and numbers removed from paths; no browser tracking script.
+- Omega document reading: the photo is re-encoded (location data removed), not stored, and the text is marked to Omega as data, not instructions.
+
+- Pictures are private: a person's picture is visible only to people who share a school with them; a student's photo only to staff who can see that student, the child's verified parents and the student; a school logo only to its members. Uploads are checked as real images, shrunk to 512 px and stripped of location data; old pictures are deleted when replaced. The general file route never serves them.
+
 ## Credential rotation
 1. Create the new key at the provider.
 2. Update it in Render → Environment → Save (service restarts).

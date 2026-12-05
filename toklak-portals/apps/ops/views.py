@@ -209,3 +209,37 @@ def verify_certificate(request, code):
     cache.set(key, n + 1, 60)
     c = Certificate.objects.select_related("student", "school").filter(code=code.strip().upper()[:12]).first()
     return render(request, "ops/verify.html", {"c": c, "code": code[:12]}, status=200 if c else 404)
+
+
+@school_required
+def route_map(request, pk):
+    """Google Maps directions through a route's stops (Maps Embed API)."""
+    import os
+    from urllib.parse import urlencode
+
+    from apps.core.integrations import is_configured
+    from apps.navigation.registry import MODULES_BY_SLUG
+
+    from .models import Route
+    m, manager, visible = _ctx(request, "transport")
+    route = get_object_or_404(Route, pk=pk, school=request.school)
+    stops = [s.strip() for s in route.stops.splitlines() if s.strip()]
+    where = ", ".join(x for x in (request.school.state, request.school.country or "Nigeria") if x)
+    places = [f"{s}, {where}" for s in stops]
+    src = ""
+    if is_configured("google_maps") and places:
+        key = os.environ["GOOGLE_MAPS_API_KEY"]
+        if len(places) == 1:
+            src = "https://www.google.com/maps/embed/v1/place?" + urlencode({"key": key, "q": places[0]})
+        else:
+            q = {"key": key, "origin": places[0], "destination": places[-1], "mode": "driving"}
+            if len(places) > 2:
+                q["waypoints"] = "|".join(places[1:-1][:20])
+            src = "https://www.google.com/maps/embed/v1/directions?" + urlencode(q)
+    resp = render(request, "ops/route_map.html", {"mod": MODULES_BY_SLUG["transport"], "route": route, "stops": stops,
+                                                   "src": src, "configured": is_configured("google_maps")})
+    if src:
+        from apps.core.middleware import CSP
+        resp["Content-Security-Policy"] = CSP.replace("default-src 'self'",
+                                                      "default-src 'self'; frame-src https://www.google.com")
+    return resp

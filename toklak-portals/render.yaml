@@ -62,3 +62,31 @@ services:
         value: "toklak-private"
       - key: REQUIRE_EMAIL_VERIFICATION
         value: "auto"
+      - key: FCM_PROJECT_ID
+        sync: false
+      - key: FCM_CLIENT_EMAIL
+        sync: false
+      - key: FCM_PRIVATE_KEY
+        sync: false
+      - key: FCM_WEB_API_KEY
+        sync: false
+      - key: FCM_SENDER_ID
+        sync: false
+      - key: FCM_APP_ID
+        sync: false
+      - key: FCM_VAPID_KEY
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: DAILY_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        value: "production"
+      - key: POSTHOG_API_KEY
+        sync: false
+      - key: POSTHOG_HOST
+        value: "https://us.i.posthog.com"
+      - key: GOOGLE_CLOUD_VISION_API_KEY
+        sync: false

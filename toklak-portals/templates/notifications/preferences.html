@@ -1,4 +1,4 @@
-{% extends "app_base.html" %}
+{% extends "app_base.html" %}{% load static %}
 {% block page_title %}Notification preferences{% endblock %}
 {% block content %}
 <div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'notifications:inbox' %}">Notifications</a></div><h1>Notification preferences</h1></div></div>
@@ -6,12 +6,27 @@
   <p class="small muted">You always see notifications here in the app. Choose which ones also go to your email ({{ request.user.email }}), SMS or WhatsApp{% if phone %} ({{ phone }}){% endif %}.</p>
   {% if not phone %}<div class="alert alert-warning">Add your phone number in <a href="{% url 'accounts:profile' %}">your profile</a> to get SMS and WhatsApp notices.</div>{% endif %}
   {% if not email_ready %}<div class="alert alert-info">Email isn't set up for TOKLAK PORTALS yet, so nothing is emailed for now. Your choices are saved for when it is.</div>{% endif %}
-  <table class="table"><thead><tr><th>Type</th><th>In-app</th><th>Email</th><th>SMS</th><th>WhatsApp</th></tr></thead><tbody>
-  {% for key, label, email, sms, wa in rows %}<tr><td>{{ label }}</td><td>✓ Always</td>
+  <table class="table"><thead><tr><th>Type</th><th>In-app</th><th>Email</th><th>SMS</th><th>WhatsApp</th><th>Push</th></tr></thead><tbody>
+  {% for key, label, email, sms, wa, push in rows %}<tr><td>{{ label }}</td><td>✓ Always</td>
     <td><input type="checkbox" name="email_{{ key }}" {% if email %}checked{% endif %} aria-label="Email for {{ label }}"></td>
     <td>{% if sms_ready %}<input type="checkbox" name="sms_{{ key }}" {% if sms %}checked{% endif %} aria-label="SMS for {{ label }}">{% else %}<span class="small muted">Not set up</span>{% endif %}</td>
-    <td>{% if whatsapp_ready %}<input type="checkbox" name="wa_{{ key }}" {% if wa %}checked{% endif %} aria-label="WhatsApp for {{ label }}">{% else %}<span class="small muted">Not set up</span>{% endif %}</td></tr>{% endfor %}
+    <td>{% if whatsapp_ready %}<input type="checkbox" name="wa_{{ key }}" {% if wa %}checked{% endif %} aria-label="WhatsApp for {{ label }}">{% else %}<span class="small muted">Not set up</span>{% endif %}</td>
+    <td>{% if push_ready %}<input type="checkbox" name="push_{{ key }}" {% if push %}checked{% endif %} aria-label="Push for {{ label }}">{% else %}<span class="small muted">Not set up</span>{% endif %}</td></tr>{% endfor %}
   </tbody></table>
   <button class="btn btn-primary" style="margin-top:1rem">Save preferences</button>
 </form>
+{% if push_ready %}
+<div class="card" style="max-width:620px;margin-top:1rem" id="push-card" data-endpoint="{% url 'notifications:push_device' %}" data-csrf="{{ csrf_token }}">
+  <h3 style="margin-top:0">🔔 Push notifications on this device</h3>
+  <p class="small muted">Get alerts on this phone or computer even when TOKLAK isn't open. {{ devices }} device{{ devices|pluralize }} turned on for your account.</p>
+  <button type="button" class="btn btn-gold" id="push-on">Turn on push for this device</button>
+  <button type="button" class="btn" id="push-off" hidden>Turn off push for this device</button>
+  <p class="small" id="push-status" aria-live="polite"></p>
+  <p class="small muted">On iPhone, first add TOKLAK to your Home Screen (Share → Add to Home Screen), then open it from there.</p>
+</div>
+{{ push_config|json_script:"push-config" }}
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+<script src="{% static 'js/push.js' %}"></script>
+{% endif %}
 {% endblock %}

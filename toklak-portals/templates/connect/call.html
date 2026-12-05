@@ -1,0 +1,7 @@
+{% extends "app_base.html" %}
+{% block page_title %}Video call{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'connect:conversation' convo.pk %}">Back to the conversation</a></div><h1>📹 Video call</h1>
+<p class="muted small" style="margin:0">Private to this conversation · ends {{ room.expires_at|time:"H:i" }} · not recorded. Allow camera and microphone when your browser asks.</p></div></div>
+<div class="card" style="padding:0;overflow:hidden"><iframe title="Video call" src="{{ src }}" allow="camera; microphone; display-capture; autoplay; fullscreen" style="width:100%;height:min(72vh,720px);border:0;display:block"></iframe></div>
+{% endblock %}

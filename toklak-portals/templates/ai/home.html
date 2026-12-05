@@ -9,14 +9,14 @@
   <p class="small muted">AI credits left: school {{ credits.school_left }}, personal {{ credits.personal_left }}. <a href="{% url 'billing:me' %}">More</a></p></div>
   <div class="card">
     <div class="thread" style="min-height:240px">
-    {% for m in msgs %}<div class="bubble {% if m.role == 'user' %}mine{% endif %}" style="white-space:pre-wrap;margin-bottom:.6rem;{% if m.role == 'user' %}background:#eef2ff{% endif %}">{{ m.content }}</div>
+    {% for m in msgs %}<div class="bubble {% if m.role == 'user' %}mine{% endif %}" style="white-space:pre-wrap;margin-bottom:.6rem;{% if m.role == 'user' %}background:var(--info-bg){% endif %}">{{ m.content }}</div>
     {% empty %}<div class="muted small"><p>Try:</p><ul>{% for t in tool_names %}<li>{{ t }}</li>{% empty %}<li>Ask a general question about running your school.</li>{% endfor %}</ul></div>{% endfor %}
     </div>
-    {% for a in actions %}<div class="card" style="border-left:4px solid {% if a.status == 'proposed' %}#f59e0b{% elif a.status == 'executed' %}#16a34a{% else %}#94a3b8{% endif %};margin:.6rem 0">
+    {% for a in actions %}<div class="card" style="border-left:4px solid {% if a.status == 'proposed' %}var(--gold){% elif a.status == 'executed' %}var(--ok){% else %}var(--ink-3){% endif %};margin:.6rem 0">
       <div class="small muted">Prepared by Omega · {{ a.status|capfirst }}</div>
       <div style="white-space:pre-wrap">{{ a.summary }}</div>
       {% if a.status == "proposed" %}<form method="post" action="{% url 'ai:action' a.pk %}" class="toolbar" style="margin:.5rem 0 0">{% csrf_token %}<button class="btn btn-primary btn-sm" name="decision" value="confirm">Confirm</button><button class="btn btn-sm" name="decision" value="reject">Cancel</button></form>
-      {% elif a.status == "failed" %}<div class="small" style="color:#b91c1c">{{ a.result.error }}</div>{% endif %}
+      {% elif a.status == "failed" %}<div class="small" style="color:var(--bad)">{{ a.result.error }}</div>{% endif %}
     </div>{% endfor %}
     {% if configured %}<form method="post" action="{% if conv %}{% url 'ai:send_to' conv.pk %}{% else %}{% url 'ai:send' %}{% endif %}" class="composer" style="margin-top:.75rem">{% csrf_token %}
       <textarea name="text" rows="3" maxlength="4000" required placeholder="e.g. How many fees are still outstanding this term?" style="width:100%"></textarea>

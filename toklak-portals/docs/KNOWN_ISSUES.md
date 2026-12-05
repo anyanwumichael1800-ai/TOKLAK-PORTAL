@@ -47,3 +47,6 @@
 | K44 | Offline mode shows an offline page; it doesn't let people keep working offline (privacy on shared phones) | — | By design for now |
 | K45 | The privacy notice is a plain-language template, not legal advice | — | Lawyer review before launch |
 | K38 | Library fines are recorded, not invoiced; transport/boarding fees aren't linked to invoices automatically | Add them as optional fee items | Link in a later phase |
+| K40 | Firebase push, Google Maps, Daily calls, Sentry, PostHog and Google Cloud Vision are **configured, not verified** live | Each is tested with simulated responses only | Add the keys (DEPLOY_ONCE.md 4d) and try each once |
+| K41 | iPhone push only works when TOKLAK is added to the Home Screen (iOS 16.4+) | iPhone users who use Safari tabs get no push | Explained on the preferences page |
+| K42 | Route maps use stop names, so vague stop names can map to the wrong place | Wrong pins | Use specific stop names; pick-on-map editor later |

@@ -485,5 +485,26 @@ def my_payslips(m):
             .select_related("run").order_by("-run__month")[:24]]
 
 
+@tool("open_page", "OPEN a page of the app for the user right now (no confirmation needed; opening changes nothing). "
+      "Use whenever the user says open, go to, show me, take me to, or wants to see a page. Pages: dashboard, students, "
+      "student, register_student, admissions, academics, class, subjects, timetable, lesson_notes, new_lesson_note, cbt, "
+      "my_cbt, attendance, register, attendance_report, results, results_sheet, class_report_cards, report_card, "
+      "report_card_pdf, my_children_results, my_results, messages, new_message, announcements, new_announcement, "
+      "calendar, new_event, activities, families, my_children, safety, pickup_approvals, gate, fees, finance, invoices, "
+      "expenses, family_fees, store, store_till, store_sales, reports, staff, payroll, my_payslips, members, "
+      "invitations, roles, settings, school_profile, my_profile, two_step, integrations, audit_log, notifications, "
+      "notification_settings, subscription, omega, import_students, my_data, data_requests, and the operations "
+      "modules library, transport, boarding, health, hr, procurement, facilities, security, clubs, certificates, "
+      "complaints. Some pages need a student, class_name or subject.",
+      {"page": {"type": "string"}, "student": {"type": "string"}, "class_name": {"type": "string"},
+       "subject": {"type": "string"}},
+      perm="dashboard.view", module="dashboard", required=("page",))
+def open_page(m, page, student="", class_name="", subject=""):
+    from .navigate import resolve
+    url, label = resolve(m, page, student, class_name, subject)
+    return {"_navigate": url, "status": "opening", "page": label,
+            "note": "The page is opening on the user's screen now. Tell them briefly what they'll see."}
+
+
 from . import actions  # noqa: E402,F401  (registers the action tools)
 RUNNERS = actions.RUNNERS

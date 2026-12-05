@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}TOKLAK PORTALS — the school operating system{% endblock %}
 {% block body %}
 <div class="auth-wrap">
   <div class="hero">
-    <h1>TOKLAK PORTALS</h1>
+    <img class="hero-mark" src="{% static 'icons/icon-512.png' %}" alt="TOKLAK" width="168" height="168">
+    <h1>TOKLAK <span class="gold">PORTALS</span></h1>
     <p>One connected platform for school administration, academics, families, communication and finance — built for Nigerian schools.</p>
     <div style="display:flex;gap:.75rem;justify-content:center;margin-top:1.5rem">
       <button class="btn btn-primary" onclick="document.getElementById('doors').showModal()">Get started</button>

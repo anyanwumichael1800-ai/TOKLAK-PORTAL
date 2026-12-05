@@ -11,4 +11,10 @@ Live status is on the **Integrations** page in the app and on the Super Admin Co
 | Supabase Storage | Optional (required for uploads in production) | Code ready; not tried against a live bucket | Files (E) | Upload one photo after deploy |
 | Termii (SMS) | Optional | **Configured, not verified**: send API; tested with simulated responses | Notices, phone invitations | Send yourself a test notice |
 | WhatsApp Business Cloud API | Optional | **Configured, not verified**: template messages; needs an approved template | Notices, phone invitations | Send yourself a test notice |
-| FCM, Daily/Agora, Google Maps, Sentry, PostHog, Google Cloud Vision | Optional | Not used yet | See PROVIDER_DEPENDENCIES.md | — |
+| Firebase Cloud Messaging | Optional | **Configured, not verified**: HTTP v1 with a signed service-account token; tested with simulated responses | Push notifications | Turn on push in Preferences, send yourself a message |
+| Google Maps (Embed API) | Optional | **Configured, not verified**: directions embed through a route's stops | Transport → Routes → Map | Open a route map |
+| Daily | Optional | **Configured, not verified**: private rooms + meeting tokens; tested with simulated responses | School Connect video calls | Call a second account |
+| Agora | Not used | Daily does the calls; keys not needed | — | — |
+| Sentry | Optional | **Configured, not verified**: server errors with personal data stripped | Monitoring | Check the first event after deploy |
+| PostHog | Optional | **Configured, not verified**: anonymous server-side page views | Analytics | See page views in PostHog |
+| Google Cloud Vision | Optional | **Configured, not verified**: DOCUMENT_TEXT_DETECTION; OpenAI vision is the fallback | Omega 📎 document reading | Attach a photo to Omega |

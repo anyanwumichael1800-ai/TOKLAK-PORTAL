@@ -115,7 +115,9 @@ MODULE_SECTIONS = {
                 (("Route", lambda o: o.name), ("Vehicle", lambda o: str(o.vehicle) if o.vehicle else "—"),
                  ("Departs", lambda o: o.morning_departure.strftime("%H:%M") if o.morning_departure else "—"),
                  ("Stops", lambda o: " → ".join(s.strip() for s in o.stops.splitlines() if s.strip())),
-                 ("Students", lambda o: o.assignments.filter(active=True).count())),
+                 ("Students", lambda o: o.assignments.filter(active=True).count()),
+                 ("Map", lambda o: format_html('<a href="{}">Map</a>', reverse("ops:route_map", args=[o.pk]))
+                  if o.stops.strip() else "")),
                 select_related=("vehicle",), add_label="Add route"),
         Section("vehicles", "Vehicles & drivers", M.Vehicle,
                 ("name", "plate_number", "capacity", "driver_name", "driver_phone"),

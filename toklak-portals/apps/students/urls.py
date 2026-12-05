@@ -13,6 +13,7 @@ urlpatterns = [
     path("admissions/<int:pk>/", views.application_detail, name="application"),
     path("<int:pk>/", views.student_detail, name="detail"),
     path("<int:pk>/edit/", views.student_edit, name="edit"),
+    path("<int:pk>/photo/", views.student_photo, name="photo"),
     path("<int:pk>/status/", views.student_status, name="status"),
     path("<int:pk>/class/", views.student_change_class, name="change_class"),
     path("<int:pk>/link-guardian/", views.student_link_guardian, name="link_guardian"),

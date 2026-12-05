@@ -241,3 +241,37 @@ class ApiAndDockTests(Base):
         c.force_login(self.head)
         r = c.post(reverse("ai:api_ask"), json.dumps({"text": "hi"}), content_type="application/json")
         self.assertEqual(r.status_code, 403)
+
+
+@mock.patch.dict(os.environ, OPENAI)
+class OpenPageTests(Base):
+    def test_open_page_navigates_without_confirmation(self):
+        self.client.force_login(self.head)
+        with mock.patch("apps.ai.llm.chat", side_effect=[
+                call("open_page", {"page": "report_card", "student": "Chidi"}), answer("Here is Chidi's report card.")]):
+            r = self.client.post(reverse("ai:api_ask"), json.dumps({"text": "open Chidi's report card"}),
+                                 content_type="application/json").json()
+        self.assertEqual(r["navigate"], reverse("results:report_card", args=[self.chidi.pk]))
+        self.assertEqual(r["actions"], [])
+        self.assertFalse(AIAction.objects.exists())
+
+    def test_pages_resolve_and_respect_visibility(self):
+        from apps.ai.navigate import PAGES, resolve
+        for key, (_, _, needs) in PAGES.items():
+            if needs in (None, "class?"):
+                url, _ = resolve(self.hm, key)
+                self.assertTrue(url.startswith("/"), key)
+        self.assertEqual(resolve(self.hm, "register", class_name="JSS 1A")[0],
+                         reverse("attendance:register", args=[self.c1.pk]))
+        self.assertEqual(resolve(self.hm, "library")[0], reverse("ops:library"))
+        other = user("t9@a.ng", "T9")
+        om = acc.join_with_teacher_code(other, self.school.teacher_join_code)
+        with self.assertRaises(tools.ToolError):
+            resolve(om, "student", student="Chidi")  # not their class
+        with self.assertRaises(tools.ToolError):
+            resolve(self.hm, "nonsense")
+
+    def test_prompt_says_it_can_open_pages(self):
+        p = ai.system_prompt(self.hm)
+        self.assertIn("You CAN open pages", p)
+        self.assertIn("open_page", [s["function"]["name"] for s in tools.schemas_for(self.hm)])

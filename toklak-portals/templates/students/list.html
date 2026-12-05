@@ -1,4 +1,4 @@
-{% extends "app_base.html" %}
+{% extends "app_base.html" %}{% load photos %}
 {% block page_title %}Students{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Students</h1>{% if can_manage %}<a class="btn btn-primary" href="{% url 'students:create' %}">Register student</a>{% endif %}</div>
@@ -13,7 +13,7 @@
   <thead><tr><th>Admission no.</th><th>Name</th><th>Class</th><th>Gender</th><th>Status</th></tr></thead>
   <tbody>{% for s in page %}<tr>
     <td class="mono small">{{ s.admission_number }}</td>
-    <td><a href="{% url 'students:detail' s.pk %}">{{ s.full_name }}</a></td>
+    <td><span class="name-cell">{% student_avatar s 32 %}<a href="{% url 'students:detail' s.pk %}">{{ s.full_name }}</a></span></td>
     <td>{{ s.current_class|default:"—" }}</td><td class="small">{{ s.get_gender_display }}</td>
     <td>{% if s.status == "active" %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge">{{ s.get_status_display }}</span>{% endif %}</td>
   </tr>{% empty %}<tr><td colspan="5" class="empty">{% if q %}No students match “{{ q }}”.{% else %}No students yet.{% if can_manage %} <a href="{% url 'students:create' %}">Register the first one</a>.{% endif %}{% endif %}</td></tr>{% endfor %}</tbody>

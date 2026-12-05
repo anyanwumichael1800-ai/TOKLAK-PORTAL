@@ -4,7 +4,7 @@
 <div class="page-head"><div><h1>Pickup approvals & consent</h1></div><a class="btn btn-sm" href="{% url 'safeguard:gate' %}">Open the gate check</a></div>
 <div class="grid grid-2">
 <div class="card"><h2>People waiting for approval</h2>
-{% for p in pending %}<div style="border-bottom:1px solid #E5E7EB;padding:.5rem 0;display:flex;gap:.7rem">{% if p.photo %}<img src="{% url 'file' p.photo_id %}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px">{% endif %}
+{% for p in pending %}<div style="border-bottom:1px solid var(--line);padding:.5rem 0;display:flex;gap:.7rem">{% if p.photo %}<img src="{% url 'file' p.photo_id %}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px">{% endif %}
 <div style="flex:1"><strong>{{ p.full_name }}</strong> · {{ p.relationship }} {% if p.phone %}· {{ p.phone }}{% endif %}<div class="small muted">For {{ p.student.full_name }} · asked by {{ p.requested_by.full_name|default:p.requested_by.email }}</div>
 <form method="post" class="inline-form" style="margin-top:.3rem;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="person" value="{{ p.pk }}"><input name="note" placeholder="Note (optional)"><button class="btn btn-sm btn-primary" name="action" value="approve">Approve</button><button class="btn btn-sm" name="action" value="decline">Decline</button></form></div></div>
 {% empty %}<p class="muted small">Nobody waiting.</p>{% endfor %}</div>

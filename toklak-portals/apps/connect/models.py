@@ -81,3 +81,15 @@ class MessageReport(TenantScopedModel):
 class MessageAttachment(TenantScopedModel):
     message = models.ForeignKey(Message, on_delete=models.CASCADE, related_name="attachments")
     file = models.OneToOneField("core.StoredFile", on_delete=models.CASCADE, related_name="message_attachment")
+
+
+class CallRoom(TenantScopedModel):
+    """A short-lived private Daily video room for one direct conversation."""
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="calls")
+    name = models.CharField(max_length=80, unique=True)
+    url = models.URLField()
+    expires_at = models.DateTimeField()
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]

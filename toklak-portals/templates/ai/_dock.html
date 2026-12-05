@@ -4,8 +4,8 @@
   <button type="button" class="ai-fab" id="ai-fab" aria-label="Ask Omega">✦ <span>{% translate "Ask Omega" %}</span></button>
   <section class="ai-panel" id="ai-panel" hidden aria-label="Omega">
     <header><strong>✦ Omega</strong><span class="spacer"></span><button type="button" class="btn btn-sm" id="ai-new" title="{% translate "New chat" %}">{% translate "New" %}</button><button type="button" class="btn btn-sm" id="ai-close" aria-label="Close">✕</button></header>
-    <div class="ai-log" id="ai-log"><p class="muted small">Hi, I'm Omega. Tell me what to do, e.g. “Send a message to Mrs Ada about tomorrow's PTA meeting”, “Mark Chidi and Tobi absent in JSS 1A”, or “Lend Things Fall Apart to Zainab”. I'll do it on screen and ask you to confirm before anything is saved.</p></div>
-    <form id="ai-form" class="ai-form"><textarea id="ai-text" rows="2" maxlength="4000" placeholder="{% translate "What should I do?" %}" required></textarea><button class="btn btn-primary btn-sm">{% translate "Send" %}</button></form>
+    <div class="ai-log" id="ai-log"><p class="muted small">Hi, I'm Omega. Tell me what to do, e.g. “Send a message to Mrs Ada about tomorrow's PTA meeting”, “Mark Chidi and Tobi absent in JSS 1A”, “Open JSS 1A's report cards”, or tap 📎 to show me a photo of a document. I open pages straight away; for changes I do it on screen and ask you to confirm before anything is saved.</p></div>
+    <form id="ai-form" class="ai-form"><label class="ai-attach" title="{% translate "Attach a photo of a document" %}">📎<input type="file" id="ai-file" accept="image/*" capture="environment" hidden></label><textarea id="ai-text" rows="2" maxlength="4000" placeholder="{% translate "What should I do?" %}" required></textarea><button class="btn btn-primary btn-sm">{% translate "Send" %}</button></form>
   </section>
   <div class="ai-cursor" id="ai-cursor" hidden><span class="ai-cursor-dot"></span><span class="ai-cursor-say" id="ai-say"></span></div>
   <div class="ai-confirm" id="ai-confirm" hidden role="dialog" aria-label="Confirm Omega's action">

@@ -93,6 +93,7 @@ MIDDLEWARE = [
     "apps.billing.middleware.EntitlementMiddleware",
     "apps.core.middleware.LastSeenMiddleware",
     "apps.core.middleware.UserLanguageMiddleware",
+    "apps.core.analytics.AnalyticsMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -217,3 +218,12 @@ LOGGING = {
 
 # Django admin is disabled unless a secret path is configured (e.g. "ops-7f3k2/").
 DJANGO_ADMIN_PATH = os.environ.get("DJANGO_ADMIN_PATH", "").strip()
+
+# ---- Monitoring & analytics (optional) ----
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
+if SENTRY_DSN:
+    from apps.core.monitoring import init_sentry
+    init_sentry(SENTRY_DSN)
+
+POSTHOG_API_KEY = os.environ.get("POSTHOG_API_KEY", "").strip()
+POSTHOG_HOST = (os.environ.get("POSTHOG_HOST", "").strip() or "https://us.i.posthog.com").rstrip("/")

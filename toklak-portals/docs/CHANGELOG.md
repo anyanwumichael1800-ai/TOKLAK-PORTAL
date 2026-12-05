@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.2 — 2026-12-05 — Omega opens pages, new look, integrations
+- Omega `open_page` tool (`apps/ai/navigate.py`, ~65 pages): opens pages straight away, no confirmation; respects what the user may see.
+- New logo and dark navy/blue/gold circuit theme (`static/brand/`, icons, theme layer in `toklak.css`).
+- Push notifications via Firebase Cloud Messaging (`apps/notifications/push.py`, `DeviceToken`, `Preference.push`, `static/js/push.js`, push handlers in the service worker).
+- Google Maps route maps (`ops:route_map`), Daily video calls (`apps/connect/calls.py`, `CallRoom`), Google Cloud Vision / OpenAI document reading for Omega (`apps/ai/vision.py`, 📎 in the dock).
+- Pictures: `User.photo`, `Student.photo`, `School.logo` (private StoredFiles; `apps/core/photos.py`, `{% load photos %}` tags, `/app/photos/...` routes with their own access checks). Upload on My profile, School profile, Register/Edit student, the student page and HR's staff page. Shown in the top bar, menu, student list, staff list, members, parent portal and on PDF report cards.
+- Sentry (scrubbed) and PostHog (server-side, anonymous) — `apps/core/analytics.py`.
+- New env: `FCM_WEB_API_KEY`, `FCM_SENDER_ID`, `FCM_APP_ID`, `FCM_VAPID_KEY`, `GOOGLE_CLOUD_VISION_API_KEY`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`. Removed: `GOOGLE_CLOUD_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS`. Agora is not used.
+
 ## 0.9.0 — 2026-12-05 — Omega and the "best school portal" batch
 - School fees are records only (client decision): online fee checkout removed; any fee transaction reaching Paystack is rejected. Paystack takes subscription money only.
 - Omega (renamed from "AI Workspace"): on-screen agent dock on every page (`static/js/ai-agent.js`) that plays each proposal on the real pages before a Confirm card; ~40 tools (`apps/ai/tools.py`, `apps/ai/actions.py`); long-term memory tools (`payment_history`, `student_history`, `search_history`, `recall_conversations`); JSON API (`/app/ai/api/…`); paused during CBT attempts; respects AI opt-outs; replies in the user's language.

@@ -22,6 +22,9 @@ from apps.familylink.forms import LinkGuardianForm
 from apps.familylink.models import Family
 
 from . import services
+from apps.core import photos
+from apps.core.files import FileRejected
+
 from .forms import (AcceptForm, ApplicationForm, PortalInviteForm, RegisterStudentForm, RejectForm, StatusForm,
                     StudentForm)
 from .models import Application, Student
@@ -63,13 +66,16 @@ def student_create(request):
     fam_id = request.GET.get("family") or request.POST.get("family")
     if fam_id:
         family = get_object_or_404(Family, pk=fam_id, school=request.school)
-    form = RegisterStudentForm(request.POST or None, school=request.school)
+    form = RegisterStudentForm(request.POST or None, request.FILES or None, school=request.school)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
             with transaction.atomic():
                 student = services.register_student(school=request.school, data=d, request=request, family=family,
                                                     admission_number=d.get("admission_number"))
+                if d.get("picture"):
+                    photos.set_photo(student, d["picture"], purpose="student_photo", school=request.school,
+                                     by=request.user, request=request)
                 if d.get("school_class"):
                     year = current_year(request.school)
                     if year is None:
@@ -87,7 +93,8 @@ def student_create(request):
                     if not created:
                         messages.info(request, f"{guardian.full_name} was already on record, so {student.first_name} "
                                                f"was linked to them and added to {guardian.family or 'their family'}.")
-        except (services.StudentError, family_services.FamilyError, academic_services.AcademicsError) as exc:
+        except (services.StudentError, family_services.FamilyError, academic_services.AcademicsError,
+                FileRejected) as exc:
             form.add_error(None, str(exc))
         else:
             messages.success(request, f"{student.full_name} registered as {student.admission_number}.")
@@ -151,12 +158,38 @@ def student_change_class(request, pk):
 @require_perm("students.manage")
 def student_edit(request, pk):
     student = _student(request, pk)
-    form = StudentForm(request.POST or None, instance=student)
+    form = StudentForm(request.POST or None, request.FILES or None, instance=student)
     if request.method == "POST" and form.is_valid():
-        services.update_student(student=student, data=form.cleaned_data, changed=form.changed_data, request=request)
-        messages.success(request, "Student record saved.")
-        return redirect("students:detail", pk=student.pk)
+        try:
+            with transaction.atomic():
+                services.update_student(student=student, data=form.cleaned_data,
+                                        changed=[c for c in form.changed_data if c != "picture"], request=request)
+                if form.cleaned_data.get("picture"):
+                    photos.set_photo(student, form.cleaned_data["picture"], purpose="student_photo",
+                                     school=request.school, by=request.user, request=request)
+        except FileRejected as exc:
+            form.add_error("picture", str(exc))
+        else:
+            messages.success(request, "Student record saved.")
+            return redirect("students:detail", pk=student.pk)
     return render(request, "students/edit.html", {"form": form, "s": student})
+
+
+@require_perm("students.manage")
+@require_POST
+def student_photo(request, pk):
+    student = _student(request, pk)
+    try:
+        if request.POST.get("remove"):
+            photos.remove_photo(student, purpose="student_photo", school=request.school, request=request)
+            messages.success(request, "Photo removed.")
+        else:
+            photos.set_photo(student, request.FILES.get("photo"), purpose="student_photo", school=request.school,
+                             by=request.user, request=request)
+            messages.success(request, f"Photo updated for {student.first_name}.")
+    except FileRejected as exc:
+        messages.error(request, str(exc))
+    return redirect("students:detail", pk=pk)
 
 
 @require_perm("students.manage")

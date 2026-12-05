@@ -8,6 +8,10 @@ DATE = forms.DateInput(attrs={"type": "date"})
 
 
 class StudentForm(forms.ModelForm):
+    picture = forms.FileField(required=False, label="Photo",
+                              widget=forms.ClearableFileInput(attrs={"accept": "image/*"}),
+                              help_text="Optional. A clear head-and-shoulders photo (JPG, PNG or WebP).")
+
     class Meta:
         model = Student
         fields = ["first_name", "middle_name", "last_name", "gender", "date_of_birth",

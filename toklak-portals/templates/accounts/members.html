@@ -1,4 +1,4 @@
-{% extends "app_base.html" %}
+{% extends "app_base.html" %}{% load photos %}
 {% block page_title %}Members{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -19,7 +19,7 @@
     <tbody>
     {% for m, manageable in rows %}
       <tr>
-        <td>{{ m.user.full_name }}{% if m.is_head %} <span class="badge badge-info">Head Admin</span>{% endif %}</td>
+        <td><span class="name-cell">{% avatar m.user 32 %}<span>{{ m.user.full_name }}</span></span>{% if m.is_head %} <span class="badge badge-info">Head Admin</span>{% endif %}</td>
         <td class="small">{{ m.user.email }}</td>
         <td>{{ m.role.name }}</td>
         <td class="small muted">{{ m.created_at|date:"j M Y" }}</td>

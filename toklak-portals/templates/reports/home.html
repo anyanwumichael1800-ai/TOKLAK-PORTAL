@@ -10,7 +10,7 @@
     <h2 style="margin-top:0">{{ data.title }}</h2><p class="small muted">{{ data.help }}</p>
     <div class="table-wrap"><table class="table"><thead><tr>{% for c in data.columns %}<th>{{ c }}</th>{% endfor %}{% if data.bar is not None %}<th style="width:28%"></th>{% endif %}</tr></thead><tbody>
     {% for row in table %}<tr>{% for c in row.cells %}<td>{{ c }}</td>{% endfor %}
-      {% if data.bar is not None %}<td>{% if row.pct is not None %}<div style="background:#E5E7EB;border-radius:4px;height:10px"><div style="width:{{ row.pct }}%;height:10px;border-radius:4px;background:{% if row.pct < 50 %}#DC2626{% elif row.pct < 80 %}#F59E0B{% else %}#16A34A{% endif %}"></div></div>{% endif %}</td>{% endif %}</tr>
+      {% if data.bar is not None %}<td>{% if row.pct is not None %}<div style="background:var(--line);border-radius:4px;height:10px"><div style="width:{{ row.pct }}%;height:10px;border-radius:4px;background:{% if row.pct < 50 %}var(--bad){% elif row.pct < 80 %}var(--gold){% else %}var(--ok){% endif %}"></div></div>{% endif %}</td>{% endif %}</tr>
     {% empty %}<tr><td colspan="{{ data.columns|length }}" class="muted small">No data yet.</td></tr>{% endfor %}</tbody></table></div>
   {% else %}<p class="muted">Choose a report.</p>{% endif %}</div>
 </div>

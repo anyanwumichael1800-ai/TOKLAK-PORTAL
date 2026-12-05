@@ -220,6 +220,19 @@ Statuses: NOT STARTED · PLANNED · IN PROGRESS · IMPLEMENTED · TESTED · VERI
 | Audited edit screens for operations records | TESTED | `EditTests` |
 | Yorùbá / Igbo / Hausa (navigation + parent pages) | VERIFIED | test_languages.py + screenshot. **Native-speaker review pending** |
 
+## 0.9.2 — Omega opens pages, new look, all integrations
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Omega opens any page on request (no confirmation; only pages the user may see) | VERIFIED | OpenPageTests + browser |
+| New TOKLAK logo and navy/blue/gold circuit theme | VERIFIED | Screenshots (desktop, phone) |
+| Push notifications (Firebase) | TESTED (mocked) | PushTests. **Not verified live** |
+| Bus route maps (Google Maps) | TESTED (mocked) | MapsTests |
+| Video calls in School Connect (Daily) | TESTED (mocked) | CallTests |
+| Omega reads photos of documents (Vision / OpenAI fallback) | TESTED (mocked) | VisionTests |
+| Profile pictures, school logo, student photos (also on report cards); HR staff pictures | VERIFIED | test_photos.py + browser |
+| Sentry error monitoring, PostHog analytics (anonymous) | TESTED (mocked) | SentryTests, AnalyticsTests |
+
 ## Later phases
 
 | Module | Phase | Status |

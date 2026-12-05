@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% load static %}
 {% block body %}
 <div class="auth-wrap">
   <div class="auth-card">
-    <div class="brandline"><a href="{% url 'landing' %}" style="color:#fff">TOKLAK PORTALS</a></div>
+    <div class="brandline"><a href="{% url 'landing' %}"><img src="{% static 'brand/logo-mark.webp' %}" alt="" width="44" height="44"><span>TOKLAK <b>PORTALS</b></span></a></div>
     <div class="card">
       {% include "partials/messages.html" %}
       {% block card %}{% endblock %}

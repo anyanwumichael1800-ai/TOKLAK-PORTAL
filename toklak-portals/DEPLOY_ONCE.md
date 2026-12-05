@@ -77,6 +77,41 @@ Then in Meta for Developers → your app → WhatsApp → API Setup: copy the **
 Each SMS/WhatsApp message costs money: add them in the owner console (step 6) with the provider's prices; the meter counts messages sent.
 People choose their channels at Notifications → Preferences; by default SMS is only used for absences and account notices.
 
+## 4d. The extra integrations (push, maps, video calls, monitoring, analytics, document reading), optional
+Each one switches on by itself as soon as its keys are in Render (Render → your service → **Environment** → add the key → **Save, rebuild and deploy**). The owner console's **Integrations** page then shows it as *Configured*. Until you've tried each one live, treat it as *configured, not verified*. Check each provider's own pricing page before you turn on billing.
+
+**1) Firebase Cloud Messaging (push notifications), 7 keys**
+1. console.firebase.google.com → **Add project** → name it `toklak` (Google Analytics: off is fine).
+2. ⚙️ **Project settings → General → Your apps → Web (</>)** → register an app called `TOKLAK web`. From the config it shows, copy:
+   `apiKey` → `FCM_WEB_API_KEY`, `projectId` → `FCM_PROJECT_ID`, `messagingSenderId` → `FCM_SENDER_ID`, `appId` → `FCM_APP_ID`.
+3. **Project settings → Cloud Messaging → Web Push certificates → Generate key pair** → copy the long key → `FCM_VAPID_KEY`.
+4. **Project settings → Service accounts → Generate new private key** → a JSON file downloads. Open it in Notepad and copy:
+   `client_email` → `FCM_CLIENT_EMAIL`, `private_key` (the whole thing from `-----BEGIN PRIVATE KEY-----` to `-----END PRIVATE KEY-----\n`) → `FCM_PRIVATE_KEY`.
+   ⚠️ This file is a password. Never put it on GitHub; delete it from your Downloads after pasting.
+5. Test: open TOKLAK → Notifications → Preferences → **Turn on push for this device** → allow. Then send yourself a message from another account.
+
+**2) Google Maps (bus route maps), 1 key**
+console.cloud.google.com → pick/create a project → **APIs & Services → Library → "Maps Embed API" → Enable** → **Credentials → Create credentials → API key**.
+Click the key → **Application restrictions: Websites** → add `https://toklak-portal.onrender.com/*` (and your own domain later) → **API restrictions: Maps Embed API** → Save. Put it in `GOOGLE_MAPS_API_KEY`.
+Test: Transport → Routes → a route with stops → **Map**.
+
+**3) Google Cloud Vision (Omega reads photos of documents), 1 key**
+Same Google Cloud project → **Library → "Cloud Vision API" → Enable** (Google asks for a billing account) → **Credentials → Create credentials → API key** → restrict it to **Cloud Vision API** → put it in `GOOGLE_CLOUD_VISION_API_KEY`.
+(Without it, Omega still reads documents using your OpenAI key.) Test: open Omega → 📎 → take a photo of a register → "what does this say?".
+
+**4) Daily (video calls in School Connect), 1 key**
+dashboard.daily.co → sign up → **Developers → API key** → copy → `DAILY_API_KEY`.
+Test: Messages → open a one-to-one conversation → **📹 Video call**. The other person gets a notification and a **Join call** button. Rooms are private and expire after 2 hours.
+*Agora:* not needed. Daily does the calls, so leave `AGORA_APP_ID` / `AGORA_APP_CERTIFICATE` empty.
+
+**5) Sentry (tells you when something crashes), 1 key**
+sentry.io → sign up → **Create project → Django** → copy the **DSN** (looks like `https://abc@o123.ingest.sentry.io/456`) → `SENTRY_DSN`. Optional: `SENTRY_ENVIRONMENT=production`.
+Names, emails, cookies and form data are removed before anything is sent.
+
+**6) PostHog (which pages get used), 1 key + region**
+posthog.com → sign up (choose **US** or **EU** cloud) → **Project settings → Project API key** (starts with `phc_`) → `POSTHOG_API_KEY`. Set `POSTHOG_HOST` to `https://us.i.posthog.com` or `https://eu.i.posthog.com` to match.
+TOKLAK sends page views from the server with hashed IDs and numbers removed from links; no names, emails or children's data, and no tracking script in the browser.
+
 ## 5. Your owner account
 Render → service → **Shell**:
 ```bash

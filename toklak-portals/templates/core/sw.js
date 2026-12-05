@@ -30,3 +30,22 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(req).catch(() => caches.match("/offline/")));
   }
 });
+
+/* Push notifications (Firebase data messages: {title, body, url}). */
+self.addEventListener("push", (e) => {
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch (err) { p = {}; }
+  const d = p.data || (p.notification ? { title: p.notification.title, body: p.notification.body } : {});
+  const url = (d.url && d.url.startsWith("/") && !d.url.startsWith("//")) ? d.url : "/app/";
+  e.waitUntil(self.registration.showNotification(d.title || "TOKLAK PORTALS", {
+    body: d.body || "", icon: "{% static 'icons/icon-192.png' %}", badge: "{% static 'icons/favicon-48.png' %}",
+    data: { url: url }, tag: url }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/app/";
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if ("focus" in c) { c.navigate(url); return c.focus(); } }
+    return clients.openWindow(url);
+  }));
+});

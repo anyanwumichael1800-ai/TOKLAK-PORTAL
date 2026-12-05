@@ -37,6 +37,8 @@ def send(request, pk=None):
         services.ask(membership=request.membership, conversation=conv, text=request.POST.get("text", ""))
     except services.AIError as exc:
         messages.error(request, str(exc))
+    if getattr(conv, "navigate", ""):
+        return redirect(conv.navigate)
     if not conv.messages.exists():
         conv.delete()
         return redirect("ai:home")
@@ -126,18 +128,25 @@ def api_ask(request):
     import json
 
     from django.http import JsonResponse
-    try:
-        body = json.loads(request.body or b"{}")
-    except ValueError:
-        return JsonResponse({"error": "Bad request."}, status=400)
+    document = None
+    if request.content_type.startswith("multipart/"):
+        body = {"text": request.POST.get("text", ""), "conversation": request.POST.get("conversation") or None}
+        document = request.FILES.get("document")
+    else:
+        try:
+            body = json.loads(request.body or b"{}")
+        except ValueError:
+            return JsonResponse({"error": "Bad request."}, status=400)
     cid = body.get("conversation")
     conv = AIConversation.objects.filter(pk=cid, school=request.school, user=request.user).first() if cid else None
     conv = conv or services.new_conversation(request.membership)
     try:
-        reply, actions = services.ask(membership=request.membership, conversation=conv, text=str(body.get("text", "")))
+        reply, actions = services.ask(membership=request.membership, conversation=conv, text=str(body.get("text", "")),
+                                      document=document)
     except services.AIError as exc:
         return JsonResponse({"conversation": conv.pk, "error": str(exc)}, status=200)
-    return JsonResponse({"conversation": conv.pk, "reply": reply.content, "actions": [_action_json(a) for a in actions]})
+    return JsonResponse({"conversation": conv.pk, "reply": reply.content, "actions": [_action_json(a) for a in actions],
+                         "navigate": getattr(conv, "navigate", "")})
 
 
 @require_perm("ai_workspace.view")

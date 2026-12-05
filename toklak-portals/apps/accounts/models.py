@@ -42,6 +42,7 @@ class User(AbstractUser):
     email = models.EmailField(unique=True)
     full_name = models.CharField(max_length=150)
     phone = models.CharField(max_length=30, blank=True)
+    photo = models.ForeignKey("core.StoredFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     language = models.CharField("Language", max_length=5, default="en",
                                 choices=[("en", "English"), ("yo", "Yorùbá"), ("ig", "Igbo"), ("ha", "Hausa")])
     # Platform (Super Admin Console) access. Never granted through school roles.

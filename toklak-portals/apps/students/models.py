@@ -24,6 +24,7 @@ class Student(TenantScopedModel):
     address = models.CharField(max_length=255, blank=True)
     state_of_origin = models.CharField(max_length=60, blank=True)
     previous_school = models.CharField(max_length=200, blank=True)
+    photo = models.ForeignKey("core.StoredFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     family = models.ForeignKey("familylink.Family", null=True, blank=True, on_delete=models.SET_NULL,
                                related_name="students")
     # Student portal login (optional).

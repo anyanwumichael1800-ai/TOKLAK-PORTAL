@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static photos %}
 {% block title %}{% block page_title %}{% endblock %} · {{ request.school.name }} · TOKLAK{% endblock %}
 {% block body_attrs %}style="--brand: {{ request.school.primary_color }}"{% endblock %}
 {% block body %}
 <div class="shell" x-data="{open:false}" :class="open && 'nav-open'">
   <aside class="sidebar" aria-label="Main navigation">
     <div class="brand">
-      <div class="logo">{{ request.school.name|slice:":1"|upper }}</div>
+      {% if request.school.logo_id %}{% school_logo request.school 38 %}{% else %}<img class="logo-mark" src="{% static 'brand/logo-mark.webp' %}" alt="TOKLAK" width="38" height="38">{% endif %}
       <div>
         <div class="school">{{ request.school.name }}</div>
         <div class="role">{{ request.membership.role.name }}{% if request.membership.is_head %} · owner{% endif %}</div>
@@ -47,7 +47,7 @@
       {% endif %}
       <button type="button" class="btn btn-sm" id="install-app" hidden>⤓ {% translate "Install app" %}</button>
       <a class="btn btn-sm" href="{% url 'notifications:inbox' %}" aria-label="Notifications" title="Notifications">🔔{% if unread_notifications %} <span class="badge badge-bad" style="margin-left:.2rem">{{ unread_notifications }}</span>{% endif %}</a>
-      <span class="small muted">{{ request.user.full_name }}</span>
+      <a class="topbar-user small muted" href="{% url 'accounts:profile' %}" title="{% translate "My profile" %}">{% avatar request.user 30 %}<span>{{ request.user.full_name }}</span></a>
       <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm">{% translate "Log out" %}</button></form>
     </header>
     <main class="content">

@@ -10,7 +10,7 @@
   <div class="tabs"><a href="?" {% if not cat %}class="active"{% endif %}>All</a>{% for k, v in categories %}<a href="?cat={{ k }}" {% if cat == k %}class="active"{% endif %}>{{ v }}</a>{% endfor %}</div>
   <div class="table-wrap"><table class="table"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Variants & stock</th></tr></thead><tbody>
   {% for p in products %}<tr><td><a href="{% url 'store:product' p.pk %}">{{ p.name }}</a>{% if not p.is_active %} <span class="badge">Hidden</span>{% endif %}</td><td>{{ p.get_category_display }}</td><td>{{ p.price_kobo|naira }}</td>
-  <td class="small">{% for v in p.variants.all %}{{ v.label }}: <strong {% if v.stock <= v.reorder_level %}style="color:#b45309"{% endif %}>{{ v.stock }}</strong>{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>
+  <td class="small">{% for v in p.variants.all %}{{ v.label }}: <strong {% if v.stock <= v.reorder_level %}style="color:var(--warn)"{% endif %}>{{ v.stock }}</strong>{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>
   {% empty %}<tr><td colspan="4" class="muted small">No products yet. Add your first one.</td></tr>{% endfor %}
   </tbody></table></div>
 </div>

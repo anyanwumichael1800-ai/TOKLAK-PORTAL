@@ -1,8 +1,17 @@
-{% extends "app_base.html" %}
+{% extends "app_base.html" %}{% load photos %}
 {% block page_title %}My profile{% endblock %}
 {% block content %}
 <div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>My profile</h1></div></div>
 <div class="card" style="max-width:560px">
+  <h3 style="margin-top:0">Profile picture</h3>
+  <div class="photo-edit">{% avatar request.user 88 %}
+    <form method="post" action="{% url 'accounts:profile_photo' %}" enctype="multipart/form-data">{% csrf_token %}
+      <input type="file" name="photo" accept="image/*" required aria-label="Choose a profile picture"><button class="btn btn-primary btn-sm">Upload</button></form>
+    {% if request.user.photo_id %}<form method="post" action="{% url 'accounts:profile_photo' %}">{% csrf_token %}<input type="hidden" name="remove" value="1"><button class="btn btn-sm">Remove</button></form>{% endif %}
+  </div>
+  <p class="small muted">JPG, PNG or WebP. Only people in your school(s) can see it.</p>
+</div>
+<div class="card" style="max-width:560px;margin-top:1rem">
   <p class="small muted">Email: {{ request.user.email }}</p>
   <form method="post" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Save</button></form>
 </div>

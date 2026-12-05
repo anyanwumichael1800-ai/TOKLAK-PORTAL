@@ -331,6 +331,46 @@ def profile(request):
     return render(request, "accounts/profile.html", {"form": form})
 
 
+@login_required
+@require_POST
+def profile_photo(request):
+    from apps.core import photos
+    from apps.core.files import FileRejected
+    school = getattr(request, "school", None)
+    if school is None:
+        messages.error(request, "Join or open a school first.")
+        return redirect("accounts:profile")
+    try:
+        if request.POST.get("remove"):
+            photos.remove_photo(request.user, purpose="avatar", school=school, request=request)
+            messages.success(request, "Profile picture removed.")
+        else:
+            photos.set_photo(request.user, request.FILES.get("photo"), purpose="avatar", school=school,
+                             by=request.user, request=request)
+            messages.success(request, "Profile picture updated.")
+    except FileRejected as exc:
+        messages.error(request, str(exc))
+    return redirect("accounts:profile")
+
+
+@require_perm("school.settings")
+@require_POST
+def school_logo(request):
+    from apps.core import photos
+    from apps.core.files import FileRejected
+    try:
+        if request.POST.get("remove"):
+            photos.remove_photo(request.school, purpose="logo", school=request.school, request=request)
+            messages.success(request, "Logo removed.")
+        else:
+            photos.set_photo(request.school, request.FILES.get("logo"), purpose="logo", school=request.school,
+                             by=request.user, request=request)
+            messages.success(request, "School logo updated.")
+    except FileRejected as exc:
+        messages.error(request, str(exc))
+    return redirect("accounts:school_profile")
+
+
 @require_perm("school.settings")
 def school_profile(request):
     school = request.school

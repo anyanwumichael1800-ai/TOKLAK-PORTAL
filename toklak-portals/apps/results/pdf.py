@@ -32,14 +32,40 @@ def _esc(text):
     return (str(text or "")).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def _picture(stored, size=22 * mm):
+    """A logo/photo as a fixed-size image for the PDF, or None (never breaks the PDF)."""
+    if stored is None:
+        return None
+    try:
+        import io
+
+        from reportlab.platypus import Image as RLImage
+
+        from apps.core.files import open_file
+        with open_file(stored) as fh:
+            data = io.BytesIO(fh.read())
+        img = RLImage(data, width=size, height=size, kind="proportional")
+        return img
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _card_flowables(card, school):
     st = _styles()
     s, term = card["student"], card["term"]
-    out = [Paragraph(_esc(school.name), st["school"])]
+    title = [Paragraph(_esc(school.name), st["school"])]
     sub = " · ".join(x for x in [getattr(school, "motto", ""), getattr(school, "address", "")] if x)
     if sub:
-        out.append(Paragraph(_esc(sub), st["sub"]))
-    out.append(Paragraph(f"<b>Report card</b> — {_esc(term.academic_year.name)} {_esc(term.name)}", st["sub"]))
+        title.append(Paragraph(_esc(sub), st["sub"]))
+    title.append(Paragraph(f"<b>Report card</b> — {_esc(term.academic_year.name)} {_esc(term.name)}", st["sub"]))
+    logo, photo = _picture(getattr(school, "logo", None)), _picture(getattr(s, "photo", None))
+    if logo or photo:
+        head = Table([[logo or "", title, photo or ""]], colWidths=[26 * mm, 128 * mm, 26 * mm])
+        head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (2, 0), (2, 0), "RIGHT"),
+                                  ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+        out = [head]
+    else:
+        out = title
     out.append(Spacer(1, 4 * mm))
     info = [["Student", s.full_name, "Admission no.", s.admission_number],
             ["Class", getattr(card["school_class"], "name", "—"), "Gender", s.get_gender_display()]]

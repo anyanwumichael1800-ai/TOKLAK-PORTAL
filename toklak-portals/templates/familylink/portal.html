@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}
-{% load i18n %}
+{% load i18n photos %}
 {% block page_title %}{% translate "My children" %}{% endblock %}
 {% block content %}
 <div class="page-head"><h1>{% translate "My children" %}</h1></div>
@@ -16,7 +16,7 @@
   </form>
   {% endif %}
   <div class="card">
-    <div class="person"><div class="avatar">{{ child.first_name|slice:":1" }}{{ child.last_name|slice:":1" }}</div>
+    <div class="person">{% student_avatar child 64 %}
       <div><h2 style="margin:0">{{ child.full_name }}</h2><p class="muted small" style="margin:0">{{ child.current_class|default:"Class not set" }} · <span class="mono">{{ child.admission_number }}</span> · {{ child.get_status_display }}</p></div></div>
   </div>
   <div class="grid grid-2" style="margin-top:1rem;align-items:start">

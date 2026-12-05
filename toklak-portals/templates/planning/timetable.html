@@ -7,7 +7,7 @@
 {% if not periods %}<div class="alert alert-info">No periods yet.{% if manage %} Add the school day's periods below (e.g. Period 1, 08:00–08:40).{% endif %}</div>{% endif %}
 {% if cls %}
 <div class="card table-wrap" style="margin-bottom:1rem"><table class="table"><thead><tr><th>Period</th>{% for d, label in days %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
-{% for row in grid %}<tr {% if row.period.is_break %}style="background:#F9FAFB"{% endif %}><td class="small"><strong>{{ row.period.name }}</strong><br>{{ row.period.start_time|time:"H:i" }}–{{ row.period.end_time|time:"H:i" }}</td>
+{% for row in grid %}<tr {% if row.period.is_break %}style="background:var(--surface-2)"{% endif %}><td class="small"><strong>{{ row.period.name }}</strong><br>{{ row.period.start_time|time:"H:i" }}–{{ row.period.end_time|time:"H:i" }}</td>
   {% for cell in row.cells %}<td class="small">{% if row.period.is_break %}<span class="muted">{{ row.period.name }}</span>{% else %}
     {% if cell.slot %}<strong>{% if cell.slot.class_subject %}{{ cell.slot.class_subject.subject.name }}{% else %}{{ cell.slot.label }}{% endif %}</strong>{% if cell.slot.class_subject.teacher %}<br><span class="muted">{{ cell.slot.class_subject.teacher.full_name }}</span>{% endif %}{% if cell.slot.room %}<br><span class="muted">{{ cell.slot.room }}</span>{% endif %}{% endif %}
     {% if manage %}<details><summary class="muted" style="cursor:pointer">{% if cell.slot %}Change{% else %}+ Add{% endif %}</summary>

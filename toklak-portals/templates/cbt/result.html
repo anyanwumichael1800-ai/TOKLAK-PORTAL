@@ -5,7 +5,7 @@
 <p class="muted small" style="margin:0">{{ a.student.full_name }} · submitted {{ a.submitted_at|date:"j M Y H:i" }}{% if a.auto_submitted %} (time ran out){% endif %}</p></div></div>
 {% if visible %}<div class="card kpi" style="max-width:320px;margin-bottom:1rem"><div class="label">Score</div><div class="value">{{ a.score }} / {{ a.max_score }}</div><div class="small muted">{% widthratio a.score a.max_score 100 %}%</div></div>
 {% else %}<div class="alert alert-info">Submitted. Your score will be shown {% if a.test.show_results == "after_close" %}after the test closes ({{ a.test.closes_at|date:"j M H:i" }}){% else %}by your teacher{% endif %}.</div>{% endif %}
-{% for r in review %}<div class="card" style="margin-bottom:.6rem;border-left:4px solid {% if r.right %}#16A34A{% else %}#DC2626{% endif %}"><div><strong>{{ r.n }}.</strong> {{ r.text }}</div>
-<ol type="A" class="small" style="margin:.3rem 0 .2rem 1.2rem">{% for o in r.options %}<li style="{% if forloop.counter0 == r.correct %}font-weight:700;color:#15803D{% elif forloop.counter0 == r.chosen %}color:#B91C1C;text-decoration:line-through{% endif %}">{{ o }}</li>{% endfor %}</ol>
+{% for r in review %}<div class="card" style="margin-bottom:.6rem;border-left:4px solid {% if r.right %}var(--ok){% else %}var(--bad){% endif %}"><div><strong>{{ r.n }}.</strong> {{ r.text }}</div>
+<ol type="A" class="small" style="margin:.3rem 0 .2rem 1.2rem">{% for o in r.options %}<li style="{% if forloop.counter0 == r.correct %}font-weight:700;color:var(--ok){% elif forloop.counter0 == r.chosen %}color:var(--bad);text-decoration:line-through{% endif %}">{{ o }}</li>{% endfor %}</ol>
 {% if r.chosen is None %}<div class="small muted">Not answered.</div>{% endif %}{% if r.explanation %}<div class="small muted">{{ r.explanation }}</div>{% endif %}</div>{% endfor %}
 {% endblock %}

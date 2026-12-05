@@ -71,7 +71,7 @@ def manifest(request):
     from django.templatetags.static import static
     data = {
         "name": "TOKLAK PORTALS", "short_name": "TOKLAK", "start_url": "/app/?source=pwa", "scope": "/",
-        "display": "standalone", "background_color": "#F3F4F6", "theme_color": "#1E40AF",
+        "display": "standalone", "background_color": "#070D1A", "theme_color": "#070D1A",
         "description": "School management for Nigerian schools: students, results, attendance, messages and more.",
         "icons": [{"src": static("icons/icon-192.png"), "sizes": "192x192", "type": "image/png"},
                   {"src": static("icons/icon-512.png"), "sizes": "512x512", "type": "image/png"},
@@ -101,3 +101,63 @@ def service_worker(request):
 def offline(request):
     from django.shortcuts import render
     return render(request, "core/offline.html")
+
+
+def _serve_photo(stored):
+    from django.http import FileResponse, Http404
+
+    from .files import open_file
+    if stored is None:
+        raise Http404
+    try:
+        fh = open_file(stored)
+    except (FileNotFoundError, OSError) as exc:
+        raise Http404 from exc
+    resp = FileResponse(fh, content_type=stored.content_type)
+    resp["Content-Disposition"] = "inline"
+    resp["Cache-Control"] = "private, max-age=86400"
+    resp["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    resp["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+def user_photo(request, pk, ver=None):
+    """A person's profile picture: visible to people who share a school with them."""
+    from django.http import Http404
+
+    from apps.accounts.models import User
+
+    from .photos import may_see_user_photo
+    person = User.objects.filter(pk=pk).select_related("photo").first()
+    if person is None or not may_see_user_photo(request.user, person):
+        raise Http404
+    return _serve_photo(person.photo)
+
+
+def student_photo(request, pk, ver=None):
+    """A student's photo: the school's staff who can see the student, the child's parents, and the student."""
+    from django.http import Http404
+
+    from apps.students.models import Student
+
+    from .photos import may_see_student_photo
+    if not request.user.is_authenticated or getattr(request, "school", None) is None:
+        raise Http404
+    student = Student.objects.filter(pk=pk, school=request.school).select_related("photo").first()
+    if student is None or not may_see_student_photo(request, student):
+        raise Http404
+    return _serve_photo(student.photo)
+
+
+def school_logo(request, pk, ver=None):
+    """A school's logo: shown to its members (and printed on its report cards)."""
+    from django.http import Http404
+
+    from apps.accounts.models import Membership
+    from apps.tenants.models import School
+    school = School.objects.filter(pk=pk).select_related("logo").first()
+    if school is None or not request.user.is_authenticated or not (
+            request.user.is_platform_admin
+            or Membership.objects.filter(user=request.user, school=school, status=Membership.ACTIVE).exists()):
+        raise Http404
+    return _serve_photo(school.logo)

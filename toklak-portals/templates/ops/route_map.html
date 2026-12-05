@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ route.name }} · map{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ops:section' 'transport' 'routes' %}">Transport · Routes</a></div><h1>{{ route.name }}</h1>
+<p class="muted small" style="margin:0">{{ stops|join:" → " }}{% if route.vehicle %} · {{ route.vehicle }}{% endif %}</p></div></div>
+{% if src %}<div class="card" style="padding:0;overflow:hidden"><iframe title="Map of {{ route.name }}" src="{{ src }}" width="100%" height="520" style="border:0;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
+<p class="small muted">Directions follow the stops in order. Make stop names specific (e.g. "Ikeja Along bus stop") for a better route.</p>
+{% elif not configured %}<div class="alert alert-info">Maps aren't set up yet: the platform owner needs to add a Google Maps API key.</div>
+{% else %}<div class="alert alert-info">Add stops to this route (one per line) to see it on a map.</div>{% endif %}
+{% endblock %}

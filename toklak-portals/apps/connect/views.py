@@ -91,6 +91,8 @@ def conversation(request, pk):
                can_configure=group and (convo.school_class.class_teacher_id == request.user.pk
                                         or request.membership.has_perm("connect.moderate")),
                tab="inbox", **_common(request))
+    from . import calls
+    ctx.update(calls_enabled=calls.enabled() and not group, active_call=calls.current_room(convo) if not group else None)
     return render(request, "connect/conversation.html", ctx)
 
 
@@ -208,3 +210,39 @@ def compose(request):
                chosen_classes=classes.filter(pk__in=class_ids))
     return render(request, "connect/compose.html", ctx)
 
+
+
+@school_required
+@require_POST
+def call_start(request, pk):
+    from . import calls
+    convo = _readable(request, pk)
+    try:
+        calls.start(user=request.user, conversation=convo, request=request)
+    except calls.CallError as exc:
+        messages.error(request, str(exc))
+        return redirect("connect:conversation", pk=pk)
+    return redirect("connect:call_join", pk=pk)
+
+
+@school_required
+def call_join(request, pk):
+    from apps.core.middleware import CSP
+
+    from . import calls
+    convo = _readable(request, pk)
+    room = calls.current_room(convo)
+    if room is None or not convo.participants.filter(user=request.user).exists():
+        messages.info(request, "There's no active call here. Start one from the conversation.")
+        return redirect("connect:conversation", pk=pk)
+    try:
+        token = calls.token_for(user=request.user, room=room)
+    except calls.CallError as exc:
+        messages.error(request, str(exc))
+        return redirect("connect:conversation", pk=pk)
+    resp = render(request, "connect/call.html", {"convo": convo, "src": f"{room.url}?t={token}", "room": room})
+    resp["Content-Security-Policy"] = CSP.replace("default-src 'self'", "default-src 'self'; frame-src https://*.daily.co")
+    resp["Permissions-Policy"] = ('camera=(self "https://*.daily.co"), microphone=(self "https://*.daily.co"), '
+                                  'display-capture=(self "https://*.daily.co"), autoplay=(self "https://*.daily.co")')
+    resp["Cache-Control"] = "no-store"
+    return resp

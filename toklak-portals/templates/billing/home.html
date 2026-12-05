@@ -19,7 +19,7 @@
 
 <h2>Plans</h2>
 <div class="grid grid-3" style="margin-bottom:1rem">
-{% for p in plans %}<div class="card"{% if st.plan == p %} style="outline:2px solid var(--primary,#2563eb)"{% endif %}>
+{% for p in plans %}<div class="card"{% if st.plan == p %} style="outline:2px solid var(--accent)"{% endif %}>
   <h3 style="margin-top:0">{{ p.name }} {% if st.plan == p %}<span class="badge badge-ok">Current</span>{% endif %}</h3>
   <div style="font-size:1.4rem;font-weight:700">{{ p.price_monthly_kobo|naira }}<span class="small muted"> / month</span></div>
   {% if p.price_annual_kobo %}<div class="small muted">or {{ p.price_annual_kobo|naira }} / year</div>{% endif %}

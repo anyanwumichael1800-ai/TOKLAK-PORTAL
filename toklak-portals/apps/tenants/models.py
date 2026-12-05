@@ -41,6 +41,7 @@ class School(TimeStampedModel):
     timezone = models.CharField(max_length=64, default="Africa/Lagos")
     primary_color = models.CharField(max_length=7, default="#1E40AF", validators=[hex_color])
     motto = models.CharField(max_length=200, blank=True)
+    logo = models.ForeignKey("core.StoredFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # Admission numbers: "<prefix><year>/<seq>", e.g. "KMC/2026/0001". Sequence is
     # incremented under a row lock so two registrations never get the same number.
     admission_number_prefix = models.CharField(max_length=20, blank=True)

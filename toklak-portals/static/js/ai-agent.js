@@ -43,6 +43,7 @@
   (state.log || []).forEach(function (m) { render(m.role, m.text); });
   if (state.open) open(true);
   $("ai-fab").onclick = function () { open(true); };
+  if ($("ai-file")) $("ai-file").onchange = function () { $("ai-form").classList.toggle("has-file", !!this.files[0]); };
   $("ai-close").onclick = function () { open(false); };
   $("ai-new").onclick = function () {
     state = { open: true }; save(); $("ai-log").innerHTML = ""; render("assistant", "New chat. What should I do?");
@@ -59,14 +60,26 @@
   $("ai-form").onsubmit = function (e) {
     e.preventDefault();
     var text = $("ai-text").value.trim();
-    if (!text || state.busy) return;
+    var file = $("ai-file") && $("ai-file").files[0];
+    if ((!text && !file) || state.busy) return;
     $("ai-text").value = "";
-    log("user", text);
+    log("user", (file ? "📎 " + file.name + (text ? "\n" : "") : "") + text);
     state.busy = true; save();
     var thinking = document.createElement("div");
     thinking.className = "ai-msg ai-assistant ai-thinking"; thinking.textContent = "Working…";
     $("ai-log").appendChild(thinking);
-    post(dock.dataset.ask, { text: text, conversation: state.conv }).then(function (res) {
+    var request;
+    if (file) {
+      var fd = new FormData();
+      fd.append("text", text); fd.append("document", file);
+      if (state.conv) fd.append("conversation", state.conv);
+      $("ai-file").value = ""; $("ai-form").classList.remove("has-file");
+      request = fetch(dock.dataset.ask, { method: "POST", credentials: "same-origin",
+        headers: { "X-CSRFToken": dock.dataset.csrf }, body: fd }).then(function (r) { return r.json(); });
+    } else {
+      request = post(dock.dataset.ask, { text: text, conversation: state.conv });
+    }
+    request.then(function (res) {
       thinking.remove();
       state.busy = false;
       if (res.conversation) state.conv = res.conversation;
@@ -74,6 +87,11 @@
       log("assistant", res.reply || "");
       state.queue = (res.actions || []).map(function (a) { return { id: a.id, summary: a.summary, steps: a.steps || [], i: 0 }; });
       save();
+      if (res.navigate && res.navigate.charAt(0) === "/" && res.navigate.charAt(1) !== "/") {
+        sayText("Opening…");
+        setTimeout(function () { location.href = res.navigate; }, slow ? 600 : 50);
+        return;
+      }
       next();
     }).catch(function () { thinking.remove(); state.busy = false; save(); log("assistant", "⚠ Couldn't reach the server."); });
   };

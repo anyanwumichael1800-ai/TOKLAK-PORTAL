@@ -5,6 +5,7 @@ from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
+from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -58,6 +59,25 @@ def home(request):
     return render(request, "staff/home.html", {"rows": [(m, profiles.get(m.user_id)) for m in members],
                                                "hr": request.membership.has_perm("hr.manage"),
                                                "payroll": request.membership.has_perm("payroll.manage")})
+
+
+@require_perm("hr.manage")
+@require_POST
+def photo(request, user_id):
+    """HR can add or change a staff member's picture (e.g. for ID cards)."""
+    from apps.core import photos
+    from apps.core.files import FileRejected
+    m = get_object_or_404(services.staff_members(request.school), user_id=user_id)
+    try:
+        if request.POST.get("remove"):
+            photos.remove_photo(m.user, purpose="avatar", school=request.school, request=request)
+        else:
+            photos.set_photo(m.user, request.FILES.get("photo"), purpose="avatar", school=request.school,
+                             by=request.user, request=request)
+        messages.success(request, "Picture saved.")
+    except FileRejected as exc:
+        messages.error(request, str(exc))
+    return redirect("staff:edit", user_id=user_id)
 
 
 @require_perm("hr.manage")

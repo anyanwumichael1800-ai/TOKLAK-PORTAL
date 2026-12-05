@@ -1,9 +1,9 @@
-{% extends "app_base.html" %}
+{% extends "app_base.html" %}{% load photos %}
 {% block page_title %}{{ s.full_name }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div class="person">
-    <div class="avatar">{{ s.first_name|slice:":1" }}{{ s.last_name|slice:":1" }}</div>
+    {% student_avatar s 72 %}
     <div>
       <div class="breadcrumbs"><a href="{% url 'students:list' %}">Students</a></div>
       <h1>{{ s.full_name }}</h1>
@@ -14,6 +14,9 @@
   {% if can_manage %}
   <div class="toolbar" style="margin:0">
     <a class="btn" href="{% url 'students:edit' s.pk %}">Edit</a>
+    <form method="post" action="{% url 'students:photo' s.pk %}" enctype="multipart/form-data" class="inline-form" x-data>{% csrf_token %}
+      <label class="btn btn-sm" style="cursor:pointer">📷 {% if s.photo_id %}Change photo{% else %}Add photo{% endif %}<input type="file" name="photo" accept="image/*" hidden @change="$el.form.submit()"></label></form>
+    {% if s.photo_id %}<form method="post" action="{% url 'students:photo' s.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="remove" value="1"><button class="btn btn-sm" title="Remove photo">✕ Photo</button></form>{% endif %}
     <form method="post" action="{% url 'students:status' s.pk %}" class="inline-form" onsubmit="return confirm('Change this student\'s status?')">{% csrf_token %}
       {{ status_form.status }}<button class="btn btn-sm">Set status</button>
     </form>

@@ -22,8 +22,15 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage, Storage
 
-LIMITS = {"image": 10 * 1024 * 1024, "pdf": 10 * 1024 * 1024, "video": 50 * 1024 * 1024}
+LIMITS = {"image": 20 * 1024 * 1024, "pdf": 10 * 1024 * 1024, "video": 50 * 1024 * 1024}
 MAX_IMAGE_EDGE = 2560
+
+# Photo formats phones and computers produce that browsers can't all show. They are
+# accepted and converted to JPEG (or PNG when they have transparency).
+_CONVERT = "image/x-convert"
+_HEIF_BRANDS = (b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1", b"avif", b"avis")
+_VIDEO_BRANDS = (b"isom", b"iso2", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"MSNV",
+                 b"3gp4", b"3gp5", b"3gp6", b"3g2a", b"dash", b"mp71")
 
 
 class FileRejected(Exception):
@@ -40,14 +47,29 @@ def sniff(head: bytes):
         return "image/webp", "image"
     if head.startswith(b"%PDF-"):
         return "application/pdf", "pdf"
-    if head[4:8] == b"ftyp" and head[8:12] in (b"isom", b"iso2", b"mp41", b"mp42", b"avc1", b"M4V ", b"MSNV"):
+    if head[4:8] == b"ftyp" and head[8:12] in _HEIF_BRANDS:
+        return _CONVERT, "image"  # iPhone HEIC/HEIF and AVIF photos
+    if head[4:8] == b"ftyp" and head[8:12] in _VIDEO_BRANDS:
         return "video/mp4", "video"
+    if head[4:8] == b"ftyp" and head[8:12] == b"qt  ":
+        return "video/quicktime", "video"  # iPhone .mov
+    if head[:6] in (b"GIF87a", b"GIF89a") or head[:2] == b"BM" or head[:4] in (b"II*\x00", b"MM\x00*"):
+        return _CONVERT, "image"  # GIF, BMP, TIFF
     return None, None
+
+
+def _register_heif():
+    try:
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+    except Exception:  # pragma: no cover - optional; AVIF still works through Pillow itself
+        pass
 
 
 def _clean_image(data, content_type):
     from PIL import Image, ImageOps, UnidentifiedImageError
 
+    _register_heif()
     try:
         img = Image.open(io.BytesIO(data))
         img.verify()  # detects truncated/corrupt files
@@ -57,6 +79,13 @@ def _clean_image(data, content_type):
         raise FileRejected("That image couldn't be read. Try another photo.") from exc
     img.thumbnail((MAX_IMAGE_EDGE, MAX_IMAGE_EDGE))
     out = io.BytesIO()
+    if content_type == _CONVERT:
+        has_alpha = img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info)
+        if has_alpha:
+            img.convert("RGBA").save(out, format="PNG", optimize=True)
+            return out.getvalue(), "image/png"
+        img.convert("RGB").save(out, format="JPEG", quality=85, optimize=True)
+        return out.getvalue(), "image/jpeg"
     if content_type == "image/png":
         img.save(out, format="PNG", optimize=True)
     elif content_type == "image/webp":
@@ -65,7 +94,7 @@ def _clean_image(data, content_type):
         if img.mode not in ("RGB", "L"):
             img = img.convert("RGB")
         img.save(out, format="JPEG", quality=85, optimize=True)
-    return out.getvalue()
+    return out.getvalue(), content_type
 
 
 # ---------------------------------------------------------------- backends
@@ -88,6 +117,14 @@ class SupabaseStorage(Storage):
         resp = requests.post(f"{self.base}/object/{self.bucket}/{name}", data=content.read(), timeout=60,
                              headers=self._headers({"Content-Type": "application/octet-stream", "x-upsert": "false"}))
         if resp.status_code >= 300:
+            import logging
+            logging.getLogger(__name__).error("Supabase upload failed (%s): %s", resp.status_code, resp.text[:300])
+            if resp.status_code in (400, 404) and "bucket" in resp.text.lower():
+                raise FileRejected(f"The file couldn't be saved: the storage bucket “{self.bucket}” doesn't exist "
+                                   "in Supabase. Create it (private) in Supabase → Storage.")
+            if resp.status_code in (401, 403):
+                raise FileRejected("The file couldn't be saved: Supabase refused the storage key. "
+                                   "Check SUPABASE_SERVICE_ROLE_KEY on Render.")
             raise FileRejected("The file couldn't be stored right now. Please try again.")
         return name
 
@@ -129,15 +166,25 @@ def store_upload(uploaded, *, school, owner, purpose, allowed_kinds=("image", "p
     uploaded.seek(0)
     content_type, kind = sniff(head)
     if kind is None or kind not in allowed_kinds:
-        raise FileRejected("Only photos (JPEG, PNG, WebP)" + (", PDFs" if "pdf" in allowed_kinds else "")
-                           + (" and MP4 videos" if "video" in allowed_kinds else "") + " can be uploaded.")
+        name = os.path.basename(getattr(uploaded, "name", "") or "")
+        raise FileRejected((f"“{name}” can't be uploaded. " if name else "")
+                           + "Only photos (JPG, PNG, WebP, HEIC, GIF)" + (", PDFs" if "pdf" in allowed_kinds else "")
+                           + (" and videos (MP4, MOV)" if "video" in allowed_kinds else "") + " are accepted.")
     if uploaded.size > LIMITS[kind]:
         raise FileRejected(f"That file is too large (limit {LIMITS[kind] // (1024 * 1024)} MB).")
     data = uploaded.read()
     if kind == "image":
-        data = _clean_image(data, content_type)
+        data, content_type = _clean_image(data, content_type)
     key = f"{school.pk}/{purpose}/{uuid.uuid4().hex}"
-    storage().save(key, ContentFile(data))
+    try:
+        storage().save(key, ContentFile(data))
+    except FileRejected:
+        raise
+    except Exception as exc:  # misconfigured storage (missing Supabase keys/bucket), network errors
+        import logging
+        logging.getLogger(__name__).exception("File storage failed for %s", key)
+        raise FileRejected("The file couldn't be saved because file storage isn't working. "
+                           "Check Help & Documentation → System status, or try again.") from exc
     original = os.path.basename(getattr(uploaded, "name", "") or "file")[:150]
     return StoredFile.objects.create(school=school, owner=owner, purpose=purpose, original_name=original,
                                      content_type=content_type, kind=kind, size=len(data), storage_key=key,

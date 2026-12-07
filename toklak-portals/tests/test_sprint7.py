@@ -326,6 +326,56 @@ class ActivityTests(T):
         self.client.force_login(self.head)
         self.assertContains(self.client.get(reverse("activities:home") + "?status=submitted"), "Art day")
 
+    def _img(self, fmt, name, mode="RGB"):
+        buf = io.BytesIO()
+        Image.new(mode, (40, 30), (10, 120, 200) if mode == "RGB" else (10, 120, 200, 128)).save(buf, format=fmt)
+        return SimpleUploadedFile(name, buf.getvalue())
+
+    def test_other_photo_formats_converted(self):
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+        cases = [("GIF", "a.gif", "RGB", "image/jpeg"), ("BMP", "b.bmp", "RGB", "image/jpeg"),
+                 ("TIFF", "c.tif", "RGB", "image/jpeg"), ("HEIF", "d.heic", "RGB", "image/jpeg"),
+                 ("PNG", "e.png", "RGBA", "image/png")]
+        for fmt, name, mode, expected in cases:
+            f = store_upload(self._img(fmt, name, mode), school=self.school, owner=self.t1, purpose="activity",
+                             allowed_kinds=("image", "video"))
+            self.assertEqual(f.content_type, expected, fmt)
+            Image.open(io.BytesIO(open_file(f).read())).verify()
+        mov = SimpleUploadedFile("clip.mov", b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00" + b"0" * 64)
+        self.assertEqual(store_upload(mov, school=self.school, owner=self.t1, purpose="activity",
+                                      allowed_kinds=("image", "video")).content_type, "video/quicktime")
+
+    def test_rejected_photo_saves_nothing_and_keeps_typing(self):
+        self.client.force_login(self.t1)
+        bad = SimpleUploadedFile("virus.jpg", b"MZ\x90\x00 nope")
+        resp = self.client.post(reverse("activities:new"), {"school_class": self.c1.pk, "title": "Drawing",
+                                                            "description": "Crayons", "activity_date": TODAY.isoformat(),
+                                                            "files": [bad]})
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(Activity.objects.filter(title="Drawing").exists())
+        self.assertContains(resp, "Nothing was saved")
+        self.assertContains(resp, 'value="Drawing"')
+        self.assertContains(resp, 'name="files" multiple accept="image/*,video/*">')
+
+    def test_storage_failure_is_friendly(self):
+        with override_settings(FILE_STORAGE="supabase"):  # no Supabase keys in tests
+            with self.assertRaisesMessage(FileRejected, "file storage isn't working"):
+                store_upload(jpeg_with_gps(), school=self.school, owner=self.t1, purpose="activity")
+
+    def test_approved_can_be_sent_back_to_add_photos(self):
+        a = act.create(membership=self.t1_m, school_class=self.c1, title="Drawing", description="Crayons",
+                       activity_date=TODAY)
+        act.submit(membership=self.t1_m, activity=a)
+        act.review(membership=self.head_m, activity=a, decision="approve")
+        self.client.force_login(self.head)
+        self.assertContains(self.client.get(reverse("activities:detail", args=[a.pk])), "Send back to draft")
+        act.review(membership=self.head_m, activity=a, decision="changes", note="Please add the photos.")
+        a.refresh_from_db()
+        self.assertEqual(a.status, Activity.CHANGES)
+        act.add_media(membership=self.t1_m, activity=a, files=[jpeg_with_gps()])
+        self.assertEqual(a.media.count(), 1)
+
     def test_cross_school_isolation(self):
         a = self.draft()
         act.submit(membership=self.t1_m, activity=a)

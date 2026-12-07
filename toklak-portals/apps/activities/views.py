@@ -2,6 +2,7 @@ import datetime
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -43,21 +44,28 @@ def new(request):
         return redirect("activities:home")
     if request.method == "POST":
         cls = classes.filter(pk=request.POST.get("school_class") or 0).first()
+        files = request.FILES.getlist("files")
         try:
             if cls is None:
                 raise services.ActivityError("Choose a class.")
-            a = services.create(membership=m, school_class=cls, title=request.POST.get("title", ""),
-                                description=request.POST.get("description", ""),
-                                activity_date=_date(request.POST.get("activity_date")), request=request)
-            files = request.FILES.getlist("files")
-            if files:
-                services.add_media(membership=m, activity=a, files=files, request=request)
+            # All or nothing: if a photo is refused, the draft isn't saved half-done.
+            with transaction.atomic():
+                a = services.create(membership=m, school_class=cls, title=request.POST.get("title", ""),
+                                    description=request.POST.get("description", ""),
+                                    activity_date=_date(request.POST.get("activity_date")), request=request)
+                if files:
+                    services.add_media(membership=m, activity=a, files=files, request=request)
         except services.ActivityError as exc:
-            messages.error(request, str(exc))
+            messages.error(request, str(exc) + (" Nothing was saved. Please choose the photos again."
+                                                if files else ""))
         else:
-            messages.success(request, "Draft saved. Add more photos or submit it for review.")
+            n = len(files)
+            messages.success(request, (f"Draft saved with {n} photo{'s' if n != 1 else ''}/video{'s' if n != 1 else ''}. "
+                                       if n else "Draft saved without photos — add some below. ")
+                             + "Submit it for review when you're ready.")
             return redirect("activities:detail", pk=a.pk)
-    return render(request, "activities/new.html", {"classes": classes, "today": timezone.localdate()})
+    return render(request, "activities/new.html", {"classes": classes, "today": timezone.localdate(),
+                                                   "form": request.POST if request.method == "POST" else {}})
 
 
 def _visible(request, pk):

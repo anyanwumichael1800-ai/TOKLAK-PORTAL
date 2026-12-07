@@ -21,7 +21,7 @@
       <div class="field"><label>Title</label><input type="text" name="title" value="{{ a.title }}" maxlength="160"></div>
       <div class="field"><label>Date</label><input type="date" name="activity_date" value="{{ a.activity_date|date:'Y-m-d' }}"></div>
       <div class="field"><label>Description</label><textarea name="description" rows="4">{{ a.description }}</textarea></div>
-      <div class="field"><label>Add photos or videos</label><input type="file" name="files" multiple accept="image/*,video/mp4" capture="environment"><input type="text" name="caption" placeholder="Caption (optional)" maxlength="200" style="margin-top:.4rem"></div>
+      <div class="field"><label>Add photos or videos</label><input type="file" name="files" multiple accept="image/*,video/*"><input type="text" name="caption" placeholder="Caption (optional)" maxlength="200" style="margin-top:.4rem"></div>
       <div class="toolbar"><button class="btn" name="action" value="save">Save</button><button class="btn btn-primary" name="action" value="submit" onclick="return confirm('Submit for review? You can't edit while it's being reviewed.')">Submit for review</button></div>
     </form>{% endif %}
     {% if is_reviewer and a.status == "submitted" %}
@@ -31,7 +31,8 @@
       <div class="toolbar"><button class="btn btn-primary" name="action" value="approve">Approve</button><button class="btn" name="action" value="changes">Request changes</button><button class="btn btn-danger" name="action" value="reject">Reject</button></div>
     </form>{% endif %}
     {% if is_reviewer and a.status == "approved" %}
-    <form method="post" class="card">{% csrf_token %}<h2>Publish</h2><p class="small muted">Families of {{ a.school_class.name }} will see this and be notified.</p><button class="btn btn-primary" name="action" value="publish">Publish to families</button></form>{% endif %}
+    <form method="post" class="card">{% csrf_token %}<h2>Publish</h2><p class="small muted">Families of {{ a.school_class.name }} will see this and be notified.</p><button class="btn btn-primary" name="action" value="publish">Publish to families</button></form>
+    <form method="post" class="card">{% csrf_token %}<h2>Send back to draft</h2><p class="small muted">{% if not media %}This activity has no photos yet. {% endif %}Send it back so the teacher can add photos or make changes, then submit it again.</p><input type="text" name="note" value="{% if not media %}Please add the photos.{% endif %}" placeholder="What should change?" maxlength="300" required style="margin-bottom:.5rem"><button class="btn" name="action" value="changes">Send back to draft</button></form>{% endif %}
     {% if is_reviewer and a.status == "published" %}
     <form method="post" class="card">{% csrf_token %}<h2>Take down</h2><input type="text" name="note" placeholder="Reason" maxlength="300" required style="margin-bottom:.5rem"><button class="btn btn-danger" name="action" value="unpublish">Unpublish</button></form>{% endif %}
     {% if staff_view %}<div class="card"><h2>History</h2><ul class="activity">{% for e in events %}<li><strong>{{ e.action|capfirst }}</strong> · {{ e.by.full_name|default:"—" }}<br><span class="small muted">{{ e.created_at|date:"j M, H:i" }}</span>{% if e.note %}<br><span class="small">{{ e.note }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}

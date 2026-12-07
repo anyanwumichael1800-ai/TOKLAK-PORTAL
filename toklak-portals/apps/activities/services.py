@@ -167,7 +167,8 @@ def review(*, membership, activity, decision, note="", request=None):
     """decision: approve | changes | reject."""
     activity = Activity.objects.select_for_update().get(pk=activity.pk)
     _require_reviewer(membership, activity)
-    if activity.status != Activity.SUBMITTED:
+    # An approved (not yet published) activity can still be sent back, e.g. to add photos.
+    if not (activity.status == Activity.SUBMITTED or (activity.status == Activity.APPROVED and decision == "changes")):
         raise ActivityError("Only activities waiting for review can be reviewed.")
     status = {"approve": Activity.APPROVED, "changes": Activity.CHANGES, "reject": Activity.REJECTED}.get(decision)
     if status is None:

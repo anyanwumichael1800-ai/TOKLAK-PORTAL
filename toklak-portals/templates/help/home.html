@@ -1,0 +1,50 @@
+{% extends "app_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Help & Documentation" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% translate "Help & Documentation" %}</h1>
+<p class="muted small" style="margin:0">{% translate "Guides for every module, step-by-step tutorials, answers to common questions and a direct line to the TOKLAK team." %}</p></div></div>
+{% with tab="home" %}{% include "help/_tabs.html" %}{% endwith %}
+
+<form method="get" class="help-search" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="{% translate "Search help, e.g. invoices, register, report cards" %}" aria-label="{% translate "Search help" %}" maxlength="200">
+  <button class="btn btn-primary">{% translate "Search" %}</button>
+</form>
+
+{% if q %}
+<div class="card" style="margin-bottom:1rem">
+  <div class="section-title"><h2>{% blocktranslate %}Results for “{{ q }}”{% endblocktranslate %}</h2><a class="small" href="{% url 'help:home' %}">{% translate "Clear" %}</a></div>
+  {% if results %}{% include "help/_article_list.html" with articles=results %}
+  {% else %}<p class="muted small" style="margin:0">{% translate "No articles matched. Try a shorter word, ask Omega, or" %} <a href="{% url 'help:contact' %}">{% translate "contact support" %}</a>.</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="card help-start" style="margin-bottom:1rem">
+  <div class="small muted">{% blocktranslate with role=request.membership.role.name %}Start here · for {{ role }}{% endblocktranslate %}</div>
+  <h2 style="margin:.2rem 0 .3rem"><a href="{% url 'help:article' mine.slug %}">{{ mine.title }}</a></h2>
+  <p class="small muted" style="margin:0 0 .6rem">{{ mine.summary }}</p>
+  <a class="btn btn-sm btn-primary" href="{% url 'help:article' mine.slug %}">{% translate "Read the guide" %}</a>
+</div>
+
+<div class="grid grid-3" style="margin-bottom:1rem">
+  <a class="card door help-door" href="{% url 'help:category' 'getting-started' %}"><strong><span class="ico" aria-hidden="true">➜</span>{% translate "Getting started" %}</strong><span>{% blocktranslate count n=counts.getting_started %}{{ n }} guide, one for each role.{% plural %}{{ n }} guides, one for each role.{% endblocktranslate %}</span></a>
+  <a class="card door help-door" href="{% url 'help:category' 'guides' %}"><strong><span class="ico" aria-hidden="true">▤</span>{% translate "Guides" %}</strong><span>{% blocktranslate count n=counts.guide %}{{ n }} guide: what each module does.{% plural %}{{ n }} guides: what each module does.{% endblocktranslate %}</span></a>
+  <a class="card door help-door" href="{% url 'help:category' 'tutorials' %}"><strong><span class="ico" aria-hidden="true">✎</span>{% translate "Tutorials" %}</strong><span>{% blocktranslate count n=counts.tutorial %}{{ n }} step-by-step task.{% plural %}{{ n }} step-by-step tasks.{% endblocktranslate %}</span></a>
+  <a class="card door help-door" href="{% url 'help:category' 'faqs' %}"><strong><span class="ico" aria-hidden="true">?</span>{% translate "FAQs" %}</strong><span>{% blocktranslate count n=counts.faq %}{{ n }} quick answer.{% plural %}{{ n }} quick answers.{% endblocktranslate %}</span></a>
+  <a class="card door help-door" href="{% url 'help:release_notes' %}"><strong><span class="ico" aria-hidden="true">★</span>{% translate "Release notes" %}</strong><span>{% translate "What's new in TOKLAK." %}</span></a>
+  <a class="card door help-door" href="{% url 'help:status' %}"><strong><span class="ico" aria-hidden="true">●</span>{% translate "System status" %}</strong><span>{% translate "Is everything working right now?" %}</span></a>
+  <a class="card door help-door" href="{% url 'help:contact' %}"><strong><span class="ico" aria-hidden="true">✉</span>{% translate "Contact support" %}</strong><span>{% if open_tickets %}{% blocktranslate count n=open_tickets %}{{ n }} open ticket.{% plural %}{{ n }} open tickets.{% endblocktranslate %}{% else %}{% translate "Ask the TOKLAK team for help." %}{% endif %}</span></a>
+  {% if "ai_workspace.view" in request.membership.permission_codes %}<div class="card door help-door"><strong><span class="ico" aria-hidden="true">✦</span>{% translate "Ask Omega" %}</strong><span>{% translate "Tap ✦ Ask Omega at the bottom of the page and ask “How do I…?” Omega can also do the task for you; you press Confirm." %}</span></div>{% endif %}
+</div>
+
+<div class="grid grid-2" style="margin-bottom:1rem">
+  <div class="card"><div class="section-title"><h2>{% translate "Popular tutorials" %}</h2><a class="small" href="{% url 'help:category' 'tutorials' %}">{% translate "All" %}</a></div>{% include "help/_article_list.html" with articles=tutorials %}</div>
+  <div class="card"><div class="section-title"><h2>{% translate "Frequently asked" %}</h2><a class="small" href="{% url 'help:category' 'faqs' %}">{% translate "All" %}</a></div>{% include "help/_article_list.html" with articles=faqs %}</div>
+</div>
+
+<div class="card">
+  <div class="section-title"><h2>{% translate "Guides for your modules" %}</h2><a class="small" href="{% url 'help:category' 'guides' %}">{% translate "All guides" %}</a></div>
+  <ul class="feature-list">{% for a in my_guides %}<li><a href="{% url 'help:article' a.slug %}">{{ a.title }}</a></li>{% endfor %}</ul>
+  {% if other_started %}<p class="small muted" style="margin:.75rem 0 0">{% translate "Getting started for other roles:" %} {% for a in other_started %}<a href="{% url 'help:article' a.slug %}">{{ a.title }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "app_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "System status" %} · {% translate "Help" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'help:home' %}">{% translate "Help & Documentation" %}</a></div><h1>{% translate "System status" %}</h1>
+<p class="muted small" style="margin:0">{% blocktranslate with t=checked_at|date:"j M Y, H:i" %}Checked just now ({{ t }}). Refresh the page to check again.{% endblocktranslate %}</p></div></div>
+{% with tab="status" %}{% include "help/_tabs.html" %}{% endwith %}
+{% if not db_ok %}<div class="alert alert-error">{% translate "TOKLAK can't reach its database right now. Please try again in a minute; if it continues, contact support." %}</div>
+{% elif all_ok %}<div class="alert alert-success">{% translate "Everything is working and every service is switched on." %}</div>
+{% else %}<div class="alert alert-info">{% translate "TOKLAK is working. Some optional services aren't set up yet; the app works without them." %}</div>{% endif %}
+<div class="card table-wrap"><table class="table">
+  <thead><tr><th>{% translate "Service" %}</th><th>{% translate "Status" %}</th><th>{% translate "What it means" %}</th></tr></thead>
+  <tbody>{% for c in checks %}<tr>
+    <td><strong>{{ c.name }}</strong></td>
+    <td>{% if c.ok %}<span class="badge badge-ok">{% if forloop.first %}{% translate "Working" %}{% else %}{% translate "On" %}{% endif %}</span>{% elif forloop.first %}<span class="badge badge-bad">{% translate "Down" %}</span>{% else %}<span class="badge badge-warn">{% translate "Not set up" %}</span>{% endif %}</td>
+    <td class="small">{{ c.text }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+<p class="small muted" style="margin-top:.75rem">{% translate "“On” means the service is set up on the platform; it doesn't prove every message was delivered. Services are set up by the TOKLAK team. No passwords or keys are ever shown here." %}</p>
+{% endblock %}

@@ -1,0 +1,4 @@
+{% load i18n %}<div class="help-thread">
+  <div class="msg"><div class="small muted"><strong>{{ t.created_by.full_name|default:_("A former member") }}</strong> · {{ t.created_at|date:"j M Y H:i" }}</div><p>{{ t.message }}</p></div>
+  {% for r in replies %}<div class="msg {% if r.from_platform %}platform{% endif %}"><div class="small muted"><strong>{% if r.from_platform %}{% translate "TOKLAK support" %}{% if platform_view %} ({{ r.author.full_name|default:"—" }}){% endif %}{% else %}{{ r.author.full_name|default:_("A former member") }}{% endif %}</strong> · {{ r.created_at|date:"j M Y H:i" }}</div><p>{{ r.body }}</p></div>{% endfor %}
+</div>

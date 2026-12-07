@@ -48,7 +48,16 @@ def home(request):
         "term": term, "terms": Term.objects.filter(school=request.school).select_related("academic_year"),
         "s": services.summary(request.school, term),
         "recent": Payment.objects.filter(school=request.school).select_related("invoice__student")[:10],
+        "trend_chart": _trend_chart(request.membership),
     })
+
+
+def _trend_chart(m):
+    """Small 'fees collected by month' chart from Reports (empty string if not available)."""
+    from apps.reports import charts as rch
+    from apps.reports import services as rep
+    data = rep.get(m, "income_expenses")
+    return rch.from_dataset(data, compact=True) if data and rch.has_data(data) else ""
 
 
 @require_perm("finance.manage")

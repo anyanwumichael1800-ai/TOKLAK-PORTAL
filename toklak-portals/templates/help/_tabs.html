@@ -1,0 +1,12 @@
+{% load i18n %}<nav class="tabs" aria-label="{% translate "Help sections" %}">
+  <a href="{% url 'help:home' %}" class="{% if tab == 'home' %}on{% endif %}">{% translate "Help centre" %}</a>
+  <a href="{% url 'help:category' 'getting-started' %}" class="{% if tab == 'getting-started' %}on{% endif %}">{% translate "Getting started" %}</a>
+  <a href="{% url 'help:category' 'guides' %}" class="{% if tab == 'guides' %}on{% endif %}">{% translate "Guides" %}</a>
+  <a href="{% url 'help:category' 'tutorials' %}" class="{% if tab == 'tutorials' %}on{% endif %}">{% translate "Tutorials" %}</a>
+  <a href="{% url 'help:category' 'faqs' %}" class="{% if tab == 'faqs' %}on{% endif %}">{% translate "FAQs" %}</a>
+  <a href="{% url 'help:release_notes' %}" class="{% if tab == 'release' %}on{% endif %}">{% translate "Release notes" %}</a>
+  <a href="{% url 'help:status' %}" class="{% if tab == 'status' %}on{% endif %}">{% translate "System status" %}</a>
+  <a href="{% url 'help:contact' %}" class="{% if tab == 'contact' %}on{% endif %}">{% translate "Contact support" %}</a>
+  <a href="{% url 'help:tickets' %}" class="{% if tab == 'tickets' %}on{% endif %}">{% translate "Tickets" %}</a>
+</nav>
+{% include "help/_tabs_style.html" %}

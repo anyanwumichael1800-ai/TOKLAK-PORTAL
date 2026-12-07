@@ -140,3 +140,48 @@ def owner(request):
         "live": live_users(), "est": estimate(), "sform": sform, "iform": iform,
         "items": CostItem.objects.all(),
     })
+
+
+# ================================================================ support tickets
+
+@platform_admin_required
+def support_tickets(request):
+    from apps.help.models import SupportTicket
+
+    qs = SupportTicket.objects.select_related("school", "created_by").order_by("-updated_at")
+    status = request.GET.get("status", "open")
+    if status in dict(SupportTicket.STATUS_CHOICES):
+        qs = qs.filter(status=status)
+    else:
+        status = ""
+    q = request.GET.get("q", "").strip()
+    if q:
+        qs = qs.filter(Q(subject__icontains=q) | Q(school__name__icontains=q) | Q(created_by__email__icontains=q))
+    page = Paginator(qs, 25).get_page(request.GET.get("page"))
+    return render(request, "platform_admin/tickets.html", {
+        "page": page, "status": status, "q": q, "statuses": SupportTicket.STATUS_CHOICES,
+    })
+
+
+@platform_admin_required
+def support_ticket(request, pk):
+    from apps.help import services as help_services
+    from apps.help.models import SupportReply, SupportTicket
+
+    t = get_object_or_404(SupportTicket.objects.select_related("school", "created_by"), pk=pk)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "reply":
+                help_services.platform_reply(user=request.user, ticket=t, body=request.POST.get("body", ""),
+                                             request=request)
+                messages.success(request, "Reply sent. The person who opened the ticket has been notified.")
+            elif action == "close":
+                help_services.close_ticket(ticket=t, actor=request.user, request=request, by_platform=True)
+                messages.success(request, "Ticket closed.")
+        except help_services.SupportError as exc:
+            messages.error(request, str(exc))
+        return redirect("platform_admin:support_ticket", pk=t.pk)
+    return render(request, "platform_admin/ticket.html", {
+        "t": t, "replies": SupportReply.objects.filter(ticket=t).select_related("author"), "platform_view": True,
+    })

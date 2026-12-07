@@ -1,0 +1,1 @@
+{% load i18n %}<ul class="help-list">{% for a in articles %}<li><a href="{% url 'help:article' a.slug %}"><strong>{{ a.title }}</strong></a><span class="small muted">{{ a.summary }}</span></li>{% empty %}<li class="muted small">{% translate "Nothing here yet." %}</li>{% endfor %}</ul>

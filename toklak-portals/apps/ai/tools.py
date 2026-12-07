@@ -371,14 +371,20 @@ def recall_conversations(m, query):
             for x in qs.order_by("-created_at")[:15]]
 
 
-@tool("school_report", "Live school analytics the user may see: students (by class), attendance (by class), absence "
-      "(students below 80% this term), results (by class), subjects (performance), fees (by class), debtors, "
-      "collections (by month), store (sales by month), operations (open items).",
-      {"report": {"type": "string", "enum": ["students", "attendance", "absence", "results", "subjects", "fees",
-                                             "debtors", "collections", "store", "operations"]}},
-      perm="reports.view", module="reports", required=("report",))
+@tool("school_report", "Live school analytics and statistics the user may see, as a table (finance growth, "
+      "collections, fees by class, debtors, attendance, results, subjects, students, store, operations and any newer "
+      "reports). report = a report key; call with report='list' to see every report available to this user.",
+      {"report": {"type": "string"}}, perm="reports.view", module="reports", required=("report",))
 def school_report(m, report):
     from apps.reports import services as rep
+    keys = rep.allowed(m)
+    report = str(report or "").strip().lower()
+    if report not in keys:
+        def title(k):
+            fn = rep.DATASETS[k][0]
+            return (fn.__doc__ or fn.__name__).strip().splitlines()[0].replace("_", " ")[:80]
+        return {"reports": [{"report": k, "about": title(k), "group": rep.DATASETS[k][2]} for k in keys],
+                "note": "Call school_report again with one of these report keys."}
     data = rep.get(m, report)
     if data is None:
         raise ToolError("That report isn't available to this user.")
@@ -485,8 +491,10 @@ def my_payslips(m):
             .select_related("run").order_by("-run__month")[:24]]
 
 
-@tool("open_page", "OPEN a page of the app for the user right now (no confirmation needed; opening changes nothing). "
-      "Use whenever the user says open, go to, show me, take me to, or wants to see a page. Pages: dashboard, students, "
+@tool("open_page", "OPEN any page of the app for the user right now (no confirmation needed; opening changes nothing). "
+      "Use whenever the user says open, go to, show me, take me to, or wants to see a page. page can be ANY page "
+      "name or description (it is matched against every page in the app), a URL name like 'academics:setup', or a "
+      "path like '/app/academics/setup/'. Known names include: academic_setup (years & terms), help, analytics, dashboard, students, "
       "student, register_student, admissions, academics, class, subjects, timetable, lesson_notes, new_lesson_note, cbt, "
       "my_cbt, attendance, register, attendance_report, results, results_sheet, class_report_cards, report_card, "
       "report_card_pdf, my_children_results, my_results, messages, new_message, announcements, new_announcement, "
@@ -507,4 +515,6 @@ def open_page(m, page, student="", class_name="", subject=""):
 
 
 from . import actions  # noqa: E402,F401  (registers the action tools)
-RUNNERS = actions.RUNNERS
+from . import actions_more  # noqa: E402,F401
+from . import knowledge  # noqa: E402,F401  (app_guide, school_insights)
+RUNNERS = {**actions.RUNNERS, **actions_more.RUNNERS}

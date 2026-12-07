@@ -144,9 +144,9 @@ MODULES = (
            ("Personal profile", "School profile", "Branding", "User management", "Roles", "Permissions",
             "Audit logs", "Academic settings", "Security", "Privacy", "Data import/export", "Backup"),
            url_name="accounts:settings", icon="☰"),
-    Module("help", _("Help & Documentation"), "Account", "J", PLANNED,
+    Module("help", _("Help & Documentation"), "Account", "", BUILT,
            ("Help centre", "Tutorials", "FAQs", "Getting started", "Support tickets", "Contact support",
-            "System status", "Release notes"), icon="?"),
+            "System status", "Release notes"), url_name="help:home", icon="?"),
 )
 # Module 30, the Super Admin Console, is deliberately not in this list: it lives at
 # /platform/, outside school navigation, and is gated by User.is_platform_admin.

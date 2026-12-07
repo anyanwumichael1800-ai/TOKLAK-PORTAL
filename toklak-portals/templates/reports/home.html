@@ -1,17 +1,46 @@
 {% extends "app_base.html" %}
 {% block page_title %}Reports & Analytics{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Reports & Analytics</h1><p class="muted small" style="margin:0">Live figures from your school's records. You only see reports for areas you're allowed to see.</p></div>
-{% if data %}<a class="btn btn-sm" href="{% url 'reports:export' current %}">Download CSV (Excel)</a>{% endif %}</div>
-<div class="grid side-layout wide" style="grid-template-columns:230px 1fr">
-  <nav class="card">{% for group, items in groups.items %}<div class="small muted" style="margin-top:.4rem">{{ group }}</div>
-    <ul class="activity" style="margin:.2rem 0 .4rem">{% for k, label in items %}<li><a href="?r={{ k }}" {% if k == current %}style="font-weight:700"{% endif %}>{{ label|capfirst }}</a></li>{% endfor %}</ul>{% empty %}<p class="small muted">No reports available for your role.</p>{% endfor %}</nav>
+<div class="page-head"><div><h1>{% if overview %}Analytics overview{% else %}Reports & Analytics{% endif %}</h1><p class="muted small" style="margin:0">Live figures from your school's records. You only see reports for areas you're allowed to see.</p></div>
+<div class="toolbar">
+  {% if overview or has_period %}<nav class="period-pick" aria-label="Period">{% for k, lab in periods.items %}<a href="?{% if current %}r={{ current }}&amp;{% endif %}period={{ k }}" {% if k == period %}class="active" aria-current="true"{% endif %}>{{ lab }}</a>{% endfor %}</nav>{% endif %}
+  {% if data %}<a class="btn btn-sm" href="{% url 'reports:export' current %}{% if has_period %}?period={{ period }}{% endif %}">Download CSV (Excel)</a>{% endif %}
+</div></div>
+<div class="grid report-layout">
+  <nav class="card report-nav"><ul class="activity" style="margin:0 0 .4rem"><li><a href="?" {% if overview %}style="font-weight:700"{% endif %}>Analytics overview</a></li></ul>
+    {% for group, items in groups.items %}<div class="small muted" style="margin-top:.4rem">{{ group }}</div>
+    <ul class="activity" style="margin:.2rem 0 .4rem">{% for k, label in items %}<li><a href="?r={{ k }}" {% if k == current %}style="font-weight:700"{% endif %}>{{ label }}</a></li>{% endfor %}</ul>{% empty %}<p class="small muted">No reports available for your role.</p>{% endfor %}</nav>
+  <div class="analytics-main">
+  {% if overview %}
+    {% if kpis %}<div class="analytics-kpis">
+      {% for t in kpis %}<a class="card kpi door{% if t.tone %} kpi-{{ t.tone }}{% endif %}" href="?r={{ t.key }}">
+        <div class="label">{{ t.label }}</div>
+        <div class="value" {% if t.title %}title="{{ t.title }}"{% endif %}>{{ t.value }}</div>
+        {% if t.sub %}<div class="small muted kpi-sub">{{ t.sub }}</div>{% endif %}
+        {% if t.change %}<div class="small kpi-sub trend-{{ t.trend }}">{{ t.change }}</div>{% endif %}
+        {% if t.spark %}<div class="kpi-spark">{{ t.spark }}</div>{% endif %}
+      </a>{% endfor %}
+    </div>{% endif %}
+    <div class="card insights-card"><h2>What the numbers say</h2>
+      {% if insights %}<ul class="insights">{% for line in insights %}<li>{{ line }}</li>{% endfor %}</ul>
+      {% else %}<p class="muted small" style="margin:0">Findings appear here once your school has recorded fees, registers, results or sales.</p>{% endif %}
+    </div>
+    {% if cards %}<div class="analytics-grid">
+      {% for c in cards %}<section class="card chart-card"><div class="section-title"><h3>{{ c.title }}</h3></div>
+        {{ c.chart }}
+        <p class="small" style="margin:.5rem 0 0"><a href="?r={{ c.key }}{% if period != '12m' %}&amp;period={{ period }}{% endif %}">See the table →</a></p>
+      </section>{% endfor %}
+    </div>{% elif not kpis %}<div class="card"><p class="muted" style="margin:0">No analytics available for your role yet.</p></div>{% endif %}
+  {% else %}
   <div class="card">{% if data %}
     <h2 style="margin-top:0">{{ data.title }}</h2><p class="small muted">{{ data.help }}</p>
+    {% if chart %}<div class="report-chart">{{ chart }}</div>{% endif %}
     <div class="table-wrap"><table class="table"><thead><tr>{% for c in data.columns %}<th>{{ c }}</th>{% endfor %}{% if data.bar is not None %}<th style="width:28%"></th>{% endif %}</tr></thead><tbody>
     {% for row in table %}<tr>{% for c in row.cells %}<td>{{ c }}</td>{% endfor %}
       {% if data.bar is not None %}<td>{% if row.pct is not None %}<div style="background:var(--line);border-radius:4px;height:10px"><div style="width:{{ row.pct }}%;height:10px;border-radius:4px;background:{% if row.pct < 50 %}var(--bad){% elif row.pct < 80 %}var(--gold){% else %}var(--ok){% endif %}"></div></div>{% endif %}</td>{% endif %}</tr>
     {% empty %}<tr><td colspan="{{ data.columns|length }}" class="muted small">No data yet.</td></tr>{% endfor %}</tbody></table></div>
   {% else %}<p class="muted">Choose a report.</p>{% endif %}</div>
+  {% endif %}
+  </div>
 </div>
 {% endblock %}

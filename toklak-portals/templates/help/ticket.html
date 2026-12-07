@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% load i18n %}
+{% block page_title %}#{{ t.pk }} {{ t.subject }} · {% translate "Help" %}{% endblock %}
+{% block content %}
+{% translate "Close this ticket?" as close_q %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'help:home' %}">{% translate "Help & Documentation" %}</a> · <a href="{% url 'help:tickets' %}">{% translate "Support tickets" %}</a></div>
+<h1>#{{ t.pk }} {{ t.subject }}</h1>
+<p class="muted small" style="margin:0">{{ t.get_category_display }} · {% include "help/_status.html" with st=t.status label=t.get_status_display %}</p></div>
+{% if can_close %}<form method="post" action="{% url 'help:ticket_close' t.pk %}" onsubmit="return confirm('{{ close_q|escapejs }}')">{% csrf_token %}<button class="btn btn-sm">{% translate "Close ticket" %}</button></form>{% endif %}</div>
+<div class="card" style="max-width:820px">
+  {% include "help/_thread.html" %}
+  <form method="post" action="{% url 'help:ticket_reply' t.pk %}">{% csrf_token %}
+    <div class="field"><label for="r-body">{% if t.status == "closed" %}{% translate "Reply to reopen this ticket" %}{% else %}{% translate "Your reply" %}{% endif %}</label><textarea id="r-body" name="body" rows="4" maxlength="5000" required></textarea></div>
+    <button class="btn btn-primary">{% translate "Send reply" %}</button>
+  </form>
+</div>
+{% endblock %}

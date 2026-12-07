@@ -1,0 +1,13 @@
+{% extends "app_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Release notes" %} · {% translate "Help" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'help:home' %}">{% translate "Help & Documentation" %}</a></div><h1>{% translate "Release notes" %}</h1>
+<p class="muted small" style="margin:0">{% translate "What has changed in TOKLAK, newest first." %}</p></div></div>
+{% with tab="release" %}{% include "help/_tabs.html" %}{% endwith %}
+{% for d in docs %}
+<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">{{ d.title }}</h2>
+  {% if d.html %}<div class="help-body">{{ d.html }}</div>{% else %}<p class="muted small" style="margin:0">{% translate "This document isn't available on this server right now." %}</p>{% endif %}
+</div>
+{% endfor %}
+{% endblock %}

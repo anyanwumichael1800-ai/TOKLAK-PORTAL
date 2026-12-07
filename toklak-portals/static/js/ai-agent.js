@@ -249,12 +249,18 @@
     $("ai-say").textContent = t;
     cursor.hidden = false;
   }
-  function find(sel) {
+  function find(sel, formIndex) {
     if (!sel) return null;
+    var root = document;
+    if (formIndex !== undefined && formIndex !== null) root = document.querySelectorAll("form")[formIndex] || document;
     var parts = sel.split(",");
     for (var k = 0; k < parts.length; k++) {
       try {
-        var el = document.querySelector(parts[k].trim());
+        var el = root.querySelector(parts[k].trim());
+        if (el) {  // open a folded section (<details>) so the field can be seen and filled
+          var d = el.closest && el.closest("details");
+          if (d && !d.open) d.open = true;
+        }
         if (el && el.offsetParent !== null) return el;
       } catch (e) { /* unsupported selector: skip */ }
     }
@@ -283,11 +289,12 @@
       })();
     });
   }
-  function choose(sel, value) {
-    var el = find(sel);
+  function choose(sel, value, formIndex) {
+    var el = find(sel, formIndex);
     if (el && el.tagName === "SELECT") { el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); return el; }
     var name = (sel.match(/\[name=['"]?([^'"\]]+)/) || [])[1];
-    var radio = name && document.querySelector("input[name='" + name + "'][value='" + value + "']");
+    var scope = (formIndex !== undefined && formIndex !== null && document.querySelectorAll("form")[formIndex]) || document;
+    var radio = name && scope.querySelector("input[name='" + name + "'][value='" + value + "']");
     if (radio) { radio.checked = true; radio.dispatchEvent(new Event("change", { bubbles: true })); return radio; }
     return el;
   }
@@ -310,11 +317,11 @@
         return sleep(300);
       }
       if (s.op === "say") { sayText(s.text); return sleep(s.text ? 700 : 0); }
-      var el = s.op === "select" ? choose(s.sel, s.value) : find(s.sel);
+      var el = s.op === "select" ? choose(s.sel, s.value, s.form) : find(s.sel, s.form);
       if (!el) return sleep(50);
       return moveTo(el).then(function () {
         if (s.op === "type" && "value" in el) return typeInto(el, s.text);
-        if (s.op === "check" && el.type === "checkbox") { el.checked = true; }
+        if (s.op === "check" && el.type === "checkbox") { el.checked = s.on === undefined ? true : !!s.on; }
         return sleep(150);
       });
     }

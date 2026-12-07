@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% load i18n %}
+{% block page_title %}{{ title }} · {% translate "Help" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'help:home' %}">{% translate "Help & Documentation" %}</a></div><h1>{{ title }}</h1></div></div>
+{% with tab=cat %}{% include "help/_tabs.html" %}{% endwith %}
+<div class="card">
+  <ul class="help-list">{% for r in rows %}<li>
+    <a href="{% url 'help:article' r.a.slug %}"><strong>{{ r.a.title }}</strong></a>
+    {% if r.for_you and r.a.roles %} <span class="badge badge-info">{% translate "For your role" %}</span>{% endif %}
+    {% if is_guides and not r.can_open %} <span class="badge">{% translate "Not in your menu" %}</span>{% endif %}
+    <span class="small muted">{{ r.a.summary }}</span>
+  </li>{% empty %}<li class="muted small">{% translate "Nothing here yet." %}</li>{% endfor %}</ul>
+</div>
+{% endblock %}

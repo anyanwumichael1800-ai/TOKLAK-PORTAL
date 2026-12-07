@@ -9,6 +9,7 @@
       <a style="color:#CBD5E1" href="{% url 'platform_admin:schools' %}">Schools</a>
       <a style="color:#CBD5E1" href="{% url 'platform_admin:audit' %}">Audit log</a>
       <a style="color:#CBD5E1" href="{% url 'billing:admin_plans' %}">Plans</a>
+      <a style="color:#CBD5E1" href="{% url 'platform_admin:support_tickets' %}">Support tickets</a>
       {% if request.user.is_platform_owner %}<a style="color:#FDE68A" href="{% url 'platform_admin:owner' %}">Owner: live users & costs</a>{% endif %}
     </nav>
     <div class="spacer"></div>

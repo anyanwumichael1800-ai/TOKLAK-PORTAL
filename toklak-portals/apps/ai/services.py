@@ -19,8 +19,8 @@ from apps.core import audit
 from . import llm, tools
 from .models import AIAction, AIConversation, AIMessage, AIUsage
 
-MAX_ROUNDS = 6
-MAX_TOOL_CHARS = 6000
+MAX_ROUNDS = 10
+MAX_TOOL_CHARS = 12000
 RATE_LIMIT = (30, 3600)  # requests per user per hour
 ACTION_TTL_HOURS = 24
 
@@ -83,7 +83,20 @@ def system_prompt(m):
         "search_history and recall_conversations, any number of years back. Always give the evidence (dates, "
         "receipt numbers, references, who recorded it). If something isn't recorded, say so plainly; never guess "
         "amounts or dates.\n"
-        "10. You must never help change passwords, two-step sign-in, recovery codes or emails; pay for subscriptions; "
+        "10. YOU CAN DO ANYTHING THE APP CAN DO for this user. Never answer 'I can't do that' or 'go and do it "
+        "yourself' for something the app can do: use the dedicated action tool if there is one; otherwise call "
+        "read_page on the right page, then fill_form. The ONLY thing you never do is act without the user's "
+        "Confirm (the app asks them automatically after you propose), plus the exclusions in rule 11.\n"
+        "12. If something needed is missing (no current year or term, no class, no subject), propose setting it up "
+        "first (create_academic_year, create_term, set_current_term, create_class, create_subject), then continue. "
+        "For 'make the term active' use set_current_term.\n"
+        "13. When asked for test, sample, random, demo or made-up data (students, events, fees, anything), invent "
+        "realistic Nigerian names and values yourself and propose them straight away (add_sample_students for "
+        "students). Never refuse because records don't exist yet.\n"
+        "14. You know the whole app: for how-to, where-is, what-is or 'does the app have' questions call app_guide "
+        "and answer from it; for 'how is the school doing', growth or trends call school_insights or "
+        "school_report.\n"
+        "11. You must never help change passwords, two-step sign-in, recovery codes or emails; pay for subscriptions; "
         "remove the Head Admin; or delete the school. Tell the user to do those themselves in Settings."
     )
 
@@ -130,7 +143,16 @@ def in_cbt(m):
                                   deadline__gt=timezone.now()).exists()
 
 
-def ask(*, membership, conversation, text, document=None, spoken=False):
+def ask(*, membership, conversation, text, document=None, spoken=False, request=None):
+    from .pages import current_request
+    token = current_request.set(request)
+    try:
+        return _ask(membership=membership, conversation=conversation, text=text, document=document, spoken=spoken)
+    finally:
+        current_request.reset(token)
+
+
+def _ask(*, membership, conversation, text, document=None, spoken=False):
     m = membership
     text = (text or "").strip()
     if not text and document:
@@ -212,6 +234,15 @@ def ask(*, membership, conversation, text, document=None, spoken=False):
 
 
 def confirm_action(*, membership, action_id, request=None):
+    from .pages import current_request
+    token = current_request.set(request)
+    try:
+        return _confirm_action(membership=membership, action_id=action_id, request=request)
+    finally:
+        current_request.reset(token)
+
+
+def _confirm_action(*, membership, action_id, request=None):
     """Execute a confirmed proposal exactly once. Outcome (incl. failure) is saved
     even when we report an error, so a proposal can never be retried silently."""
     error = None

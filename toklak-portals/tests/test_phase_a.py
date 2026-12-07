@@ -284,8 +284,17 @@ class PermissionTests(Base):
         self.assertEqual(len(MODULES), 29)  # + Super Admin Console = 30
 
     def test_unbuilt_module_has_no_action_buttons(self):
+        # Every registry module is built now (Help was the last), so check the
+        # "not yet built" page with a stand-in planned module.
+        from unittest import mock
+
+        from apps.navigation import views as nav_views
+        from apps.navigation.registry import PLANNED, Module
+        fake = Module("help", "Help & Documentation", "Account", "J", PLANNED, ("Help centre",))
         self.login(self.head)
-        resp = self.client.get(reverse("navigation:module", args=["help"]))
+        self.assertRedirects(self.client.get(reverse("navigation:module", args=["help"])), reverse("help:home"))
+        with mock.patch.dict(nav_views.MODULES_BY_SLUG, {"help": fake}):
+            resp = self.client.get(reverse("navigation:module", args=["help"]))
         self.assertContains(resp, "Not yet built")
         html = resp.content.decode()
         main = html[html.index("<main"):html.index("</main>")]  # the AI dock lives outside the page body

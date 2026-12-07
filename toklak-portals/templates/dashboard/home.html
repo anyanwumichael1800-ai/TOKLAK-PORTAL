@@ -22,6 +22,14 @@
 </div>
 {% endif %}
 
+{% if glance %}
+<section class="card" style="margin-bottom:1rem" aria-labelledby="glance-h">
+  <div class="section-title"><h2 id="glance-h">School at a glance</h2>{% if glance.reports_link %}<a class="small" href="{% url 'reports:home' %}">Open Reports &amp; Analytics →</a>{% endif %}</div>
+  {% if glance.insights %}<ul class="insights" style="margin-bottom:1rem">{% for line in glance.insights %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  {% if glance.cards %}<div class="glance-grid">{% for c in glance.cards %}<div class="glance-card">
+    <h3>{% if glance.reports_link %}<a href="{% url 'reports:home' %}?r={{ c.key }}">{{ c.title }}</a>{% else %}{{ c.title }}{% endif %}</h3>{{ c.chart }}</div>{% endfor %}</div>{% endif %}
+</section>
+{% endif %}
 {% if upcoming_events %}<div class="card" style="margin-bottom:1rem"><div class="section-title"><h2 style="margin:0">Coming up</h2><a class="small" href="{% url 'events:calendar' %}">Calendar</a></div>
 <ul class="activity">{% for e in upcoming_events %}<li><a href="{% url 'events:detail' e.pk %}">{{ e.title }}</a> <span class="small muted">· {{ e.starts_on|date:"D j M" }}</span></li>{% endfor %}</ul></div>{% endif %}
 {% if unread_conversations or latest_announcements %}

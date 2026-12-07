@@ -1,3 +1,5 @@
+import logging
+
 from django.db.models import Count
 from django.shortcuts import render
 from django.utils import timezone
@@ -5,6 +7,35 @@ from django.utils import timezone
 from apps.accounts.decorators import school_required
 from apps.accounts.models import Invitation, Membership
 from apps.core.models import AuditLog
+
+log = logging.getLogger(__name__)
+GLANCE_PERMS = ("finance.manage", "attendance.manage", "results.view_all", "students.view_all")
+
+
+def _glance(m):
+    """'School at a glance': up to 4 small charts and the top insights, only from reports this member
+    may see (school-wide money needs finance.manage, so parents and teachers never get it)."""
+    if not any(m.has_perm(p) for p in GLANCE_PERMS):
+        return None
+    from apps.billing.services import entitled
+    from apps.reports import charts as rch
+    from apps.reports import services as rep
+    try:
+        keys = rep.allowed(m)
+        cards = []
+        for k in rep.GLANCE:
+            if k in keys and len(cards) < 4:
+                d = rep._run(m, k)
+                if rch.has_data(d):
+                    cards.append({"key": k, "title": rep.label(k), "chart": rch.from_dataset(d, compact=True)})
+        lines = rep.top_insights(m, 4)
+    except Exception:  # the dashboard must always load
+        log.exception("dashboard glance failed")
+        return None
+    if not cards and not lines:
+        return None
+    return {"cards": cards, "insights": lines,
+            "reports_link": m.has_perm("reports.view") and entitled(m.school, "reports")}
 
 
 @school_required
@@ -58,6 +89,8 @@ def home(request):
     today = timezone.localdate()
     ctx["upcoming_events"] = visible_events(m, today, today + timezone.timedelta(days=30))[:4] \
         if m.has_perm("events.view") else []
+
+    ctx["glance"] = _glance(m)
 
     if m.has_perm("audit.view"):
         ctx["recent_activity"] = AuditLog.objects.filter(school=school).select_related("actor")[:8]

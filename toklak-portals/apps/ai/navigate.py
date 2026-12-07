@@ -13,6 +13,10 @@ PAGES = {
     "register_student": ("students:create", "Register a new student", None),
     "admissions": ("students:admissions", "Admissions / applications", None),
     "academics": ("academics:home", "Academics: classes and subjects", None),
+    "academic_setup": ("academics:setup", "Academic years and terms (make a term or year current/active)", None),
+    "terms": ("academics:setup", "Academic years and terms", None),
+    "years": ("academics:setup", "Academic years and terms", None),
+    "new_class": ("academics:class_create", "Create a class", None),
     "class": ("academics:class", "One class (students, subjects, teacher)", "class"),
     "subjects": ("academics:subjects", "Subjects", None),
     "timetable": ("planning:timetable", "Timetable (mine, or a class's)", "class?"),
@@ -78,11 +82,21 @@ OPS_MODULES = ("library", "transport", "boarding", "health", "hr", "procurement"
 def resolve(m, page, student="", class_name="", subject=""):
     from .actions import find_class, find_student, find_subject
     from .tools import ToolError
-    page = str(page).strip().lower().replace(" ", "_").replace("-", "_")
+    raw = str(page).strip()
+    page = raw.lower().replace(" ", "_").replace("-", "_")
+    if raw.startswith("/") or (":" in raw and " " not in raw):
+        from . import pages
+        path = pages.to_path(m, raw)
+        return path, "Opening the page"
     if page in OPS_MODULES:
         return reverse(f"ops:{page}"), f"Opening {page.replace('_', ' ').title()}"
     if page not in PAGES:
-        raise ToolError("Unknown page. Pages: " + ", ".join(list(PAGES) + list(OPS_MODULES)))
+        # Any other page of the app, found in the automatic catalogue of every page.
+        from . import pages
+        hits = pages.find_pages(m, raw, 1)
+        if not hits:
+            raise ToolError("I couldn't find that page. Use app_guide to look it up.")
+        return hits[0]["path"], f"Opening {hits[0]['label'].lower()}"
     name, label, needs = PAGES[page]
     if needs == "student":
         s = find_student(m, student)

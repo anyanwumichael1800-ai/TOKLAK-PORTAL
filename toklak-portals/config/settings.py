@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     "apps.cbt",
     "apps.safeguard",
     "apps.staff",
+    "apps.help",
     "apps.navigation",
     "apps.dashboard",
     "apps.platform_admin",
@@ -208,6 +209,8 @@ REQUIRE_EMAIL_VERIFICATION = os.environ.get("REQUIRE_EMAIL_VERIFICATION", "auto"
 
 # Platform owner: the only account that may see the platform cost meter.
 PLATFORM_OWNER_EMAIL = os.environ.get("PLATFORM_OWNER_EMAIL", "").strip().lower()
+# Shown on Help & Documentation → Contact support when set.
+SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "").strip()
 
 LOGGING = {
     "version": 1,

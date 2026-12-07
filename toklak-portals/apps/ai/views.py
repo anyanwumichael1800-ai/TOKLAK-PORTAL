@@ -34,7 +34,8 @@ def home(request, pk=None):
 def send(request, pk=None):
     conv = _own(request, pk) if pk else services.new_conversation(request.membership)
     try:
-        services.ask(membership=request.membership, conversation=conv, text=request.POST.get("text", ""))
+        services.ask(membership=request.membership, conversation=conv, text=request.POST.get("text", ""),
+                     request=request)
     except services.AIError as exc:
         messages.error(request, str(exc))
     if getattr(conv, "navigate", ""):
@@ -158,7 +159,7 @@ def api_ask(request):
         text = heard
     try:
         reply, actions = services.ask(membership=request.membership, conversation=conv, text=text,
-                                      document=document, spoken=audio is not None)
+                                      document=document, spoken=audio is not None, request=request)
     except services.AIError as exc:
         return JsonResponse({"conversation": conv.pk, "error": str(exc), "heard": heard}, status=200)
     return JsonResponse({"conversation": conv.pk, "reply": reply.content, "message": reply.pk, "heard": heard,

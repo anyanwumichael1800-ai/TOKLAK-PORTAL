@@ -1,0 +1,21 @@
+{% extends "app_base.html" %}
+{% load i18n %}
+{% block page_title %}{{ a.title }} · {% translate "Help" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'help:home' %}">{% translate "Help & Documentation" %}</a> · <a href="{% url 'help:category' category_url %}">{{ category_name }}</a></div>
+<h1>{{ a.title }}</h1><p class="muted small" style="margin:0">{{ a.summary }}</p></div>
+{% if module_url %}<a class="btn btn-primary btn-sm" href="{{ module_url }}">{% blocktranslate with name=module.name %}Open {{ name }}{% endblocktranslate %}</a>{% endif %}</div>
+{% with tab="" %}{% include "help/_tabs.html" %}{% endwith %}
+<div class="grid side-layout wide" style="align-items:start">
+  <article class="card"><div class="help-body">{{ body }}</div>
+    {% if module_url %}<p style="margin-top:1.25rem"><a class="btn btn-sm" href="{{ module_url }}">{% translate "Open this module" %} →</a></p>
+    {% elif module and module.url_name %}<p class="small muted" style="margin-top:1.25rem">{% translate "Your role can't open this module. Ask your Head Admin if you need it." %}</p>{% endif %}
+  </article>
+  <aside>
+    {% if omega %}<div class="card help-start" style="margin-bottom:1rem"><h3 style="margin-top:0">✦ {% translate "Ask Omega about this" %}</h3>
+      <p class="small muted" style="margin:0">{% blocktranslate with title=a.title %}Tap ✦ Ask Omega at the bottom of the page and ask about “{{ title }}”. Omega can also do it for you: it fills in the page and waits for you to press Confirm.{% endblocktranslate %}</p></div>{% endif %}
+    <div class="card"><h3 style="margin-top:0">{% translate "Related articles" %}</h3>{% include "help/_article_list.html" with articles=related %}
+      <p class="small muted" style="margin:.75rem 0 0">{% translate "Still stuck?" %} <a href="{% url 'help:contact' %}">{% translate "Contact support" %}</a></p></div>
+  </aside>
+</div>
+{% endblock %}

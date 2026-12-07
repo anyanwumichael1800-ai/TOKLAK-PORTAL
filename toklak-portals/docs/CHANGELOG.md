@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.3 — 2026-12-07 — Omega does anything, charts everywhere, Help & Documentation
+- Omega can use any form in the app: `read_page` + `fill_form` (`apps/ai/pages.py`, `apps/ai/actions_more.py`). On Confirm the form is posted through the page's own view as the user, so permissions, plan checks, validation and audit all apply. Blocklist: passwords, two-step sign-in, recovery codes, email change, login/join, billing/Paystack, platform console, deleting the school, Head Admin hand-over.
+- New Omega actions: academic years and terms (create, make current), subjects, assign subject to class, `add_sample_students` (≤30, labelled sample).
+- `open_page` accepts any page key, URL name or /app/ path, with fuzzy matching against an automatic catalogue of every page (new pages are openable with no code change).
+- Omega app knowledge: `app_guide` (help articles + module map + pages + Omega's own abilities, all built at runtime) and `school_insights`; `school_report` accepts every report key.
+- Reports & Analytics: Analytics overview with KPI tiles, plain-English findings and up to 14 server-drawn SVG charts (`apps/reports/charts.py`); 16 new reports (income vs expenses, growth, collection rate, who has paid by class, payment methods, expenses by category, attendance trend and weekday, score histogram, grades, admissions, status, top products, staff by role, leave, payroll); period filter. "School at a glance" on the dashboard; collections chart on Finance home.
+- Help & Documentation (`apps/help`): help centre with 70 articles (getting started per role, a guide for every module, tutorials, FAQs), search, release notes, system status, support tickets (platform console: /platform/support/). New optional env `SUPPORT_EMAIL`.
+- `reportlab` added to requirements (PDF report cards needed it).
+
 ## 0.9.2 — 2026-12-05 — Omega opens pages, new look, integrations
 - Omega `open_page` tool (`apps/ai/navigate.py`, ~65 pages): opens pages straight away, no confirmation; respects what the user may see.
 - New logo and dark navy/blue/gold circuit theme (`static/brand/`, icons, theme layer in `toklak.css`).

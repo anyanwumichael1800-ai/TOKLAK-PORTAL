@@ -11,4 +11,6 @@ urlpatterns = [
     path("schools/<int:pk>/status/", views.school_set_status, name="school_set_status"),
     path("audit/", views.audit, name="audit"),
     path("owner/", views.owner, name="owner"),
+    path("support/", views.support_tickets, name="support_tickets"),
+    path("support/<int:pk>/", views.support_ticket, name="support_ticket"),
 ]

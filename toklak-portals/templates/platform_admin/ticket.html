@@ -1,0 +1,17 @@
+{% extends "platform_admin/base.html" %}
+{% block page_title %}Ticket #{{ t.pk }}{% endblock %}
+{% block content %}
+{% include "help/_tabs_style.html" %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'platform_admin:support_tickets' %}">Support tickets</a></div>
+<h1>#{{ t.pk }} {{ t.subject }}</h1>
+<p class="muted small" style="margin:0"><a href="{% url 'platform_admin:school_detail' t.school_id %}">{{ t.school.name }}</a> · {{ t.created_by.email|default:"—" }} · {{ t.get_category_display }} · {% include "help/_status.html" with st=t.status label=t.get_status_display %}</p></div>
+{% if t.status != "closed" %}<form method="post" onsubmit="return confirm('Close this ticket?')">{% csrf_token %}<button class="btn btn-sm" name="action" value="close">Close ticket</button></form>{% endif %}</div>
+<div class="card" style="max-width:820px">
+  {% include "help/_thread.html" %}
+  <form method="post">{% csrf_token %}
+    <div class="field"><label for="r-body">Reply as TOKLAK support</label><textarea id="r-body" name="body" rows="5" maxlength="5000" required></textarea>
+      <div class="helptext">The person who opened the ticket gets an in-app notification (and email/SMS by their preferences).</div></div>
+    <button class="btn btn-primary" name="action" value="reply">Send reply</button>
+  </form>
+</div>
+{% endblock %}

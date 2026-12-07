@@ -1,0 +1,25 @@
+{% extends "app_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Contact support" %} · {% translate "Help" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'help:home' %}">{% translate "Help & Documentation" %}</a></div><h1>{% translate "Contact support" %}</h1>
+<p class="muted small" style="margin:0">{% translate "Send a ticket to the TOKLAK team. You'll get a notification when they reply." %}</p></div></div>
+{% with tab="contact" %}{% include "help/_tabs.html" %}{% endwith %}
+<div class="grid side-layout wide" style="align-items:start">
+  <form method="post" class="card">{% csrf_token %}
+    <h2 style="margin-top:0">{% translate "New ticket" %}</h2>
+    <div class="field"><label for="t-cat">{% translate "What is it about?" %}</label>
+      <select id="t-cat" name="category">{% for v, l in categories %}<option value="{{ v }}" {% if v == form.category %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="t-sub">{% translate "Subject" %}</label><input id="t-sub" name="subject" maxlength="160" required value="{{ form.subject }}" placeholder="{% translate "e.g. Invoices show the wrong term" %}"></div>
+    <div class="field"><label for="t-msg">{% translate "Describe what you need" %}</label><textarea id="t-msg" name="message" rows="7" maxlength="5000" required placeholder="{% translate "What were you trying to do, which page were you on, and what happened?" %}">{{ form.message }}</textarea>
+      <div class="helptext">{% translate "Please don't include passwords or two-step codes. The TOKLAK team will never ask for them." %}</div></div>
+    <button class="btn btn-primary">{% translate "Send to support" %}</button>
+  </form>
+  <aside>
+    {% if support_email %}<div class="card" style="margin-bottom:1rem"><h3 style="margin-top:0">{% translate "Email" %}</h3><p class="small" style="margin:0"><a href="mailto:{{ support_email }}">{{ support_email }}</a></p></div>{% endif %}
+    <div class="card" style="margin-bottom:1rem"><div class="section-title"><h3 style="margin:0">{% translate "My recent tickets" %}</h3><a class="small" href="{% url 'help:tickets' %}">{% translate "All" %}</a></div>
+      <ul class="help-list">{% for t in recent %}<li><a href="{% url 'help:ticket' t.pk %}">#{{ t.pk }} {{ t.subject }}</a> {% include "help/_status.html" with st=t.status label=t.get_status_display %}<span class="small muted">{{ t.updated_at|date:"j M Y" }}</span></li>{% empty %}<li class="small muted">{% translate "No tickets yet." %}</li>{% endfor %}</ul></div>
+    <div class="card"><h3 style="margin-top:0">{% translate "Before you write" %}</h3><p class="small muted" style="margin:0">{% translate "Many answers are already in the" %} <a href="{% url 'help:category' 'faqs' %}">{% translate "FAQs" %}</a>. {% translate "Problems with the school itself (fees, a teacher, a child) go to the school through Complaints & Support." %}</p></div>
+  </aside>
+</div>
+{% endblock %}

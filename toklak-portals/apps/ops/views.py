@@ -142,10 +142,13 @@ def section(request, module, key=None):
         cells = [(complaint_from(o, manager) if fn is None else fn(o)) for _, fn in sec.columns]
         rows.append({"obj": o, "cells": cells, "actions": _allowed_actions(m, manager, sec, o),
                      "editable": manager and sec.editable})
-    return render(request, "ops/section.html", {
-        "mod": mod, "module": module, "sections": visible, "sec": sec, "form": form, "rows": rows, "page": page,
-        "headers": [h for h, _ in sec.columns], "manager": manager,
-        "has_actions": any(r["actions"] or r["editable"] for r in rows)})
+    ctx = {"mod": mod, "module": module, "sections": visible, "sec": sec, "form": form, "rows": rows, "page": page,
+           "headers": [h for h, _ in sec.columns], "manager": manager,
+           "has_actions": any(r["actions"] or r["editable"] for r in rows)}
+    if module == "transport":
+        from . import buses
+        ctx.update({"bus_today": buses.today_panel(request.school), "bus_can_run": buses.can_run(m)})
+    return render(request, "ops/section.html", ctx)
 
 
 @school_required

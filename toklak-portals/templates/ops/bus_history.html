@@ -1,0 +1,23 @@
+{% extends "app_base.html" %}
+{% block page_title %}Bus trip history{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ops:transport' %}">Transport</a></div><h1 style="margin:0">Bus trip history</h1>
+<p class="muted small" style="margin:.2rem 0 0">Every trip with who boarded, who was dropped off and who was absent. Red rows were closed with children still marked on board.</p></div></div>
+<form method="get" class="toolbar" style="align-items:flex-end">
+  <label class="small">Route<br><select name="route"><option value="">All routes</option>{% for r in routes %}<option value="{{ r.pk }}" {% if route == r.pk|stringformat:"d" %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select></label>
+  <label class="small">From<br><input type="date" name="from" value="{{ from }}"></label>
+  <label class="small">To<br><input type="date" name="to" value="{{ to }}"></label>
+  <label class="small" style="display:flex;gap:.3rem;align-items:center"><input type="checkbox" name="flagged" value="1" {% if flagged %}checked{% endif %} style="width:auto"> Only problem trips</label>
+  <button class="btn">Filter</button>{% if route or from or to or flagged %}<a class="btn" href="{% url 'ops:trip_history' %}">Clear</a>{% endif %}
+</form>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Date</th><th>Trip</th><th>Rode the bus</th><th>Dropped off</th><th>Absent</th><th>Never boarded</th><th>Status</th><th></th></tr></thead><tbody>
+{% for x in rows %}<tr{% if x.t.on_board_at_close %} style="background:var(--bad-bg)"{% endif %}>
+  <td>{{ x.t.date|date:"D j M Y" }}</td><td>{{ x.t.route.name }} · {{ x.t.kind|capfirst }}<div class="small muted">{% if x.t.route.vehicle %}{{ x.t.route.vehicle.name }} · {% endif %}{{ x.t.started_at|time:"H:i" }}{% if x.t.closed_at %}–{{ x.t.closed_at|time:"H:i" }}{% endif %}{% if x.t.started_by %} · {{ x.t.started_by.full_name|default:x.t.started_by.email }}{% endif %}</div></td>
+  <td>{{ x.c.boarded|add:x.c.dropped }}</td><td>{{ x.c.dropped }}</td><td>{{ x.c.absent }}</td><td>{{ x.c.waiting }}</td>
+  <td>{% if x.t.status == "open" %}<span class="badge badge-info">Running</span>{% elif x.t.on_board_at_close %}<span class="badge badge-bad" title="{{ x.t.close_note }}">{{ x.t.on_board_at_close }} left on board</span>{% else %}<span class="badge badge-ok">Closed</span>{% endif %}</td>
+  <td><a class="btn btn-sm" href="{% url 'ops:trip' x.t.pk %}">Open</a></td></tr>
+{% empty %}<tr><td colspan="8" class="muted small">No trips match.</td></tr>{% endfor %}
+</tbody></table>
+{% if page.has_other_pages %}<div class="toolbar">{% if page.has_previous %}<a class="btn btn-sm" href="?{{ query }}&page={{ page.previous_page_number }}">← Newer</a>{% endif %}{% if page.has_next %}<a class="btn btn-sm" href="?{{ query }}&page={{ page.next_page_number }}">Older →</a>{% endif %}</div>{% endif %}
+</div>
+{% endblock %}

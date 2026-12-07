@@ -1,0 +1,37 @@
+{% extends "app_base.html" %}
+{% block page_title %}My bus pass{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 style="margin:0">My bus pass</h1>
+<p class="muted small" style="margin:.2rem 0 0">Show this QR code to the bus driver or escort when your children get on the bus in the morning and when they are dropped off in the afternoon. You get a message each time.</p></div></div>
+{% if not entitled %}
+  <div class="card"><p style="margin:0">{{ request.school.name }} doesn't use school bus tracking in TOKLAK yet.</p></div>
+{% elif not guardian.is_verified %}
+  <div class="card"><h2 style="margin-top:0">Waiting for verification</h2><p style="margin:0">{{ request.school.name }} needs to confirm who you are before you can get a bus pass. Please contact the school office.</p></div>
+{% elif not riders %}
+  <div class="card"><h2 style="margin-top:0">None of your children use the school bus</h2><p style="margin:0">When the school puts your child on a bus route, your bus pass will appear here.{% if children %} Children on this pass: {% for c in children %}{{ c.s.first_name }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p></div>
+{% else %}
+<div class="grid grid-2" style="align-items:start">
+  <div class="card" style="text-align:center">
+    <div style="background:#fff;border-radius:12px;padding:.75rem;display:inline-block;max-width:100%">{{ qr|safe }}</div>
+    <p class="small muted" style="margin:.75rem 0 .2rem">No camera on the bus phone? Read out this code:</p>
+    <p class="mono" style="font-size:1.9rem;font-weight:700;letter-spacing:.15em;margin:0">{{ p.display_code }}</p>
+    <p class="small muted" style="margin:.75rem 0">Keep it private. It only works on the school's bus phones, and it never lets anyone collect your child at the school gate.{% if p.rotated_at %} Last changed {{ p.rotated_at|date:"j M Y H:i" }}.{% endif %}</p>
+    <form method="post" onsubmit="return confirm('Get a new code? The old QR code and short code will stop working straight away, for everyone in your family.')">{% csrf_token %}<button class="btn">Get a new code</button></form>
+    <p class="small muted" style="margin:.5rem 0 0">Lost your phone or shared the code by mistake? Get a new one. Other parents in your family will see the new code next time they open this page.</p>
+  </div>
+  <div class="card"><div class="section-title"><h2 style="margin:0">Today</h2><span class="small muted">updated {{ now|time:"H:i" }}</span></div>
+    {% for c in children %}
+    <div style="padding:.6rem 0;border-bottom:1px solid var(--line)">
+      <strong>{{ c.s.full_name }}</strong>
+      {% if c.a %}<div class="small muted">{{ c.a.route.name }}{% if c.a.route.vehicle %} · {{ c.a.route.vehicle.name }}{% endif %} · pickup: {{ c.a.pickup_point|default:"not set" }}{% if c.a.route.morning_departure %} · bus leaves {{ c.a.route.morning_departure|time:"g:i a" }}{% endif %}</div>
+        <ul class="activity" style="margin-top:.3rem">{% for tone, line in c.events %}<li class="small" style="padding:.3rem 0">{% if tone == "ok" %}<span class="badge badge-ok">✓</span>{% elif tone == "warn" %}<span class="badge badge-warn">!</span>{% elif tone == "info" %}<span class="badge badge-info">●</span>{% else %}<span class="badge">…</span>{% endif %} {{ line }}</li>{% empty %}<li class="small muted" style="padding:.3rem 0">No bus trip yet today.</li>{% endfor %}</ul>
+      {% else %}<div class="small muted">Not on a bus route.</div>{% endif %}
+    </div>
+    {% endfor %}
+    {% if not_covered %}<p class="small muted" style="margin:.75rem 0 0">{% for s in not_covered %}{{ s.first_name }}{% if not forloop.last %}, {% endif %}{% endfor %} {{ not_covered|length|pluralize:"is,are" }} not covered by this pass. The bus staff will mark {{ not_covered|length|pluralize:"them,them" }} by hand; contact the school office if you have questions.</p>{% endif %}
+    <p class="small muted" style="margin:.75rem 0 0">This page refreshes itself every minute. Choose how you get bus messages (WhatsApp, SMS, email) in <a href="{% url 'notifications:preferences' %}">notification settings</a>.</p>
+  </div>
+</div>
+<script>setTimeout(function tick() { if (document.hidden) { setTimeout(tick, 15000); return; } location.reload(); }, 60000);</script>
+{% endif %}
+{% endblock %}

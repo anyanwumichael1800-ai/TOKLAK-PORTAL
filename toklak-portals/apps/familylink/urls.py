@@ -1,5 +1,7 @@
 from django.urls import path
 
+from apps.ops import bus_views
+
 from . import views
 
 app_name = "familylink"
@@ -8,6 +10,7 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("my-children/", views.portal, name="portal"),
     path("my-children/switch/", views.portal_switch, name="portal_switch"),
+    path("bus-pass/", bus_views.my_pass, name="bus_pass"),
     path("families/", views.families, name="families"),
     path("families/new/", views.family_create, name="family_create"),
     path("families/<int:pk>/", views.family_detail, name="family"),

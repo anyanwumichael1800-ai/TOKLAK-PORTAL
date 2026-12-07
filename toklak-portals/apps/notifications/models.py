@@ -10,6 +10,7 @@ CATEGORIES = [
     ("messages", "Messages"),
     ("activities", "Classroom activities"),
     ("events", "Events"),
+    ("transport", "School bus"),
     ("account", "Account & security"),
 ]
 CHANNELS = [("in_app", "In-app"), ("email", "Email"), ("sms", "SMS"), ("whatsapp", "WhatsApp"), ("push", "Push")]

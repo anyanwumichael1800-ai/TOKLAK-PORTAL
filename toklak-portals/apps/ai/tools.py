@@ -501,7 +501,8 @@ def my_payslips(m):
       "calendar, new_event, activities, families, my_children, safety, pickup_approvals, gate, fees, finance, invoices, "
       "expenses, family_fees, store, store_till, store_sales, reports, staff, payroll, my_payslips, members, "
       "invitations, roles, settings, school_profile, my_profile, two_step, integrations, audit_log, notifications, "
-      "notification_settings, subscription, omega, import_students, my_data, data_requests, and the operations "
+      "notification_settings, subscription, omega, import_students, my_data, data_requests, bus_trips, trip_history, "
+      "my_bus_pass, and the operations "
       "modules library, transport, boarding, health, hr, procurement, facilities, security, clubs, certificates, "
       "complaints. Some pages need a student, class_name or subject.",
       {"page": {"type": "string"}, "student": {"type": "string"}, "class_name": {"type": "string"},
@@ -515,6 +516,7 @@ def open_page(m, page, student="", class_name="", subject=""):
 
 
 from . import actions  # noqa: E402,F401  (registers the action tools)
+from . import actions_bus  # noqa: E402,F401  (bus_status, start_trip, mark_bus_child)
 from . import actions_more  # noqa: E402,F401
 from . import knowledge  # noqa: E402,F401  (app_guide, school_insights)
-RUNNERS = {**actions.RUNNERS, **actions_more.RUNNERS}
+RUNNERS = {**actions.RUNNERS, **actions_more.RUNNERS, **actions_bus.RUNNERS}

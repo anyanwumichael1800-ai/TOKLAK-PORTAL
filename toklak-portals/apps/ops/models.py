@@ -86,6 +86,100 @@ class TransportAssignment(TenantScopedModel):
                                                                        "End that first.")]
 
 
+# ---------------------------------------------------------------- Bus trips
+class Trip(TenantScopedModel):
+    """One run of a route on one day: the morning run (home → school) or the
+    afternoon run (school → home)."""
+    MORNING, AFTERNOON = "morning", "afternoon"
+    KINDS = [(MORNING, "Morning (home to school)"), (AFTERNOON, "Afternoon (school to home)")]
+    OPEN, CLOSED = "open", "closed"
+    route = models.ForeignKey(Route, on_delete=models.PROTECT, related_name="trips")
+    date = models.DateField()
+    kind = models.CharField(max_length=10, choices=KINDS)
+    status = models.CharField(max_length=10, choices=[(OPEN, "Running"), (CLOSED, "Closed")], default=OPEN)
+    started_by = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+    started_at = models.DateTimeField()
+    closed_by = models.ForeignKey(USER, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    closed_at = models.DateTimeField(null=True, blank=True)
+    on_board_at_close = models.PositiveIntegerField(default=0)
+    close_note = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["-date", "-started_at"]
+        constraints = [models.UniqueConstraint(fields=["route", "date", "kind"], name="one_trip_per_route_day_kind",
+                                               violation_error_message="This route already has that trip today.")]
+
+    def __str__(self):
+        return f"{self.route} · {self.get_kind_display().split(' (')[0]} · {self.date:%d %b %Y}"
+
+    @property
+    def is_morning(self):
+        return self.kind == self.MORNING
+
+
+class TripStop(TenantScopedModel):
+    """One child on one trip: waiting → boarded → dropped off (or absent)."""
+    WAITING, BOARDED, DROPPED, ABSENT = "waiting", "boarded", "dropped", "absent"
+    STATUSES = [(WAITING, "Waiting"), (BOARDED, "On the bus"), (DROPPED, "Dropped off"), (ABSENT, "Absent")]
+    METHODS = [("scan", "Scanned parent's pass"), ("code", "Typed parent's code"), ("manual", "Marked by hand")]
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name="stops")
+    student = models.ForeignKey(STUDENT, on_delete=models.CASCADE, related_name="+")
+    location = models.CharField(max_length=120, blank=True, help_text="Pickup / drop-off point")
+    status = models.CharField(max_length=10, choices=STATUSES, default=WAITING)
+    boarded_at = models.DateTimeField(null=True, blank=True)
+    dropped_at = models.DateTimeField(null=True, blank=True)
+    method = models.CharField(max_length=10, choices=METHODS, blank=True)
+    recorded_by = models.ForeignKey(USER, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["location", "student__last_name", "student__first_name"]
+        constraints = [models.UniqueConstraint(fields=["trip", "student"], name="one_stop_per_trip_student")]
+
+
+def _pass_token():
+    return secrets.token_urlsafe(24)
+
+
+PASS_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L: easy to read out and type
+
+
+def _short_code():
+    return "".join(secrets.choice(PASS_ALPHABET) for _ in range(8))
+
+
+class FamilyTransportPass(TenantScopedModel):
+    """A family's bus pass (QR code + short code). One per FamilyLink family; a
+    parent with no family record gets their own. The children it covers are
+    worked out live (apps/ops/buses.py: pass_children), so a new custody
+    restriction or ended link takes effect at once."""
+    family = models.ForeignKey("familylink.Family", null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    guardian = models.ForeignKey("familylink.Guardian", null=True, blank=True, on_delete=models.CASCADE,
+                                 related_name="+")
+    token = models.CharField(max_length=64, unique=True, default=_pass_token, editable=False)
+    short_code = models.CharField(max_length=8, unique=True, default=_short_code, editable=False)
+    active = models.BooleanField(default=True)
+    rotated_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["family"], condition=models.Q(active=True, family__isnull=False),
+                                    name="one_active_pass_per_family"),
+            models.UniqueConstraint(fields=["guardian"], condition=models.Q(active=True, family__isnull=True,
+                                                                            guardian__isnull=False),
+                                    name="one_active_pass_per_lone_guardian"),
+            models.CheckConstraint(condition=models.Q(family__isnull=False) | models.Q(guardian__isnull=False),
+                                   name="pass_has_family_or_guardian"),
+        ]
+
+    def __str__(self):
+        return f"Bus pass {self.display_code}"
+
+    @property
+    def display_code(self):
+        return f"{self.short_code[:4]}-{self.short_code[4:]}"
+
+
 # ---------------------------------------------------------------- Boarding
 class House(TenantScopedModel):
     name = models.CharField(max_length=80)

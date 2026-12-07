@@ -37,6 +37,9 @@ def portal(request):
         raise PermissionDenied
     link, links = access.resolve_active_child(request)
     ctx = {"guardian": guardian, "link": link, "links": links, "child": link.student if link else None}
+    if links:
+        from apps.navigation.context_processors import has_bus_children
+        ctx["bus_pass"] = has_bus_children(request)
     if link is not None and access.can_view(link, "attendance"):
         from apps.academics.access import current_term
         from apps.attendance.services import student_summary

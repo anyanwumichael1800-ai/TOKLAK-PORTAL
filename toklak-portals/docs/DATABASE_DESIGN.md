@@ -73,7 +73,7 @@ Removing a member sets `status=removed` (history preserved); nothing is hard-del
 | `billing_plan` / `billing_schoolsubscription` / `billing_individualsubscription` | Plans, a school's plan and period, personal AI plans | one subscription per school / user |
 | `store_product` / `store_variant` / `store_sale` / `store_saleline` / `store_stockmovement` | Campus Store | stock ≥ 0 (DB check); SKU and sale number unique per school |
 | `ai_aiconversation` / `ai_aimessage` / `ai_aiaction` / `ai_aiusage` / `ai_importjob` | Chats, proposals, usage (tokens), imports | proposals executed once |
-| `ops_*` (book, loan, vehicle, route, transportassignment, house, room, bedassignment, healthprofile, clinicvisit, leaverequest, purchaserequest, maintenanceticket, visitor, club, clubmembership, certificate, complaint) | Operations modules | one active route / bed per student (partial unique indexes); certificate code globally unique |
+| `ops_*` (book, loan, vehicle, route, transportassignment, house, room, bedassignment, healthprofile, clinicvisit, leaverequest, purchaserequest, maintenanceticket, visitor, club, clubmembership, certificate, complaint, trip, tripstop, familytransportpass) | Operations modules | one active route / bed per student (partial unique indexes); certificate code globally unique; one trip per route+date+kind; one stop per trip+student; one active bus pass per family (or per guardian without a family); pass token and short code globally unique |
 
 ## Earlier sprint 4 draft
 `grading_schemes` (bands per school), `assessment_components` (CA1, CA2, exam weights), `scores`, `result_sheets` (draft → submitted → approved → published, with history), `report_cards`, `timetable_slots`.

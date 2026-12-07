@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% block page_title %}End trip · {{ t.route.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ops:trip' t.pk %}">{{ t.route.name }} · {{ t.kind|capfirst }}</a></div><h1 style="margin:0">End this trip?</h1></div></div>
+<form method="post" class="card" style="max-width:560px{% if on_board %};border-color:var(--bad){% endif %}">{% csrf_token %}
+  {% if on_board %}
+  <div class="alert alert-error"><strong>Stop: {{ on_board|length }} child{{ on_board|length|pluralize:"ren" }} still marked on the bus.</strong> Walk through the bus and check every seat before you end the trip.</div>
+  <ul style="color:var(--bad);font-size:1.05rem">{% for s in on_board %}<li><strong>{{ s.student.full_name }}</strong>{% if s.location %} · {{ s.location }}{% endif %} · boarded {{ s.boarded_at|time:"H:i" }}</li>{% endfor %}</ul>
+  <p class="small">If they did get off, go back and press <strong>Dropped off</strong> for each one. If you end the trip now, this will be recorded and the transport manager will be alerted.</p>
+  <button class="btn btn-danger btn-block" style="padding:1rem;font-size:1.05rem">End trip anyway</button>
+  {% else %}
+  <p>Every child on the bus has been dropped off.{% if waiting %} {{ waiting }} child{{ waiting|pluralize:"ren" }} never boarded and will stay marked as waiting.{% endif %}</p>
+  <button class="btn btn-primary btn-block" style="padding:1rem;font-size:1.05rem">End trip</button>
+  {% endif %}
+  <a class="btn btn-block" style="margin-top:.5rem;padding:.8rem" href="{% url 'ops:trip' t.pk %}">Go back</a>
+</form>
+{% endblock %}

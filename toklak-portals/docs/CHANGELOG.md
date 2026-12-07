@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.4 — 2026-12-07 — Bus trips with parents' QR passes
+- Transport: daily bus trips (`Trip`, `TripStop`), run by drivers/escorts on their phones (`/app/ops/transport/trips/`): start the morning or afternoon trip, mark each child Boarded / Dropped off / Absent (Undo for mistakes), scan a parent's QR pass with the phone camera (browser `BarcodeDetector`, Chrome/Android) or type its 8-character code (iPhone fallback), confirm with tick boxes, End trip with a red warning listing children still on board (recorded; transport managers alerted).
+- Family bus pass (`FamilyTransportPass`, `/app/familylink/bus-pass/`): one QR code + short code per FamilyLink family (or per guardian without a family), covering the children of the family's verified guardians through active links; a child is left off if any guardian in the family is custody-restricted from them. Coverage is worked out live on each scan. "Get a new code" rotates it (audited). Shows each child's route, pickup point and today's bus status.
+- Scans on a morning trip mark the family's children on that route as boarded; on an afternoon trip, dropped off. Other routes' children are ignored. Wrong codes limited to 10 per driver per 10 minutes (120 checks in total).
+- Notifications: new category "School bus" (`transport`): in-app, WhatsApp and push on by default; SMS and email off unless the parent turns them on. Only guardians allowed to receive notices (verified, active, not custody-restricted) are told.
+- Transport page: "Today's buses" panel (trips running, waiting / on the bus / dropped off / absent, children still on a bus in red); Trip history with route/date/problem filters.
+- Reports: `bus_trips`, `bus_routes`, `bus_absence` (transport.manage) with charts; transport findings in insights; "children on a bus right now" in Operations.
+- Omega: `bus_status` (read), `start_trip` and `mark_bus_child` (confirm first); pages `bus_trips`, `trip_history`, `my_bus_pass`.
+- New permission `transport.trips`; new role "Bus Driver / Escort" (`driver`); Transport Manager gets `transport.trips` (existing schools get both through `sync_permissions` on deploy).
+- Help: Transport guide updated; tutorial "Run a bus trip with parents' QR passes"; FAQ "How does my bus pass work?".
+- Migrations: `ops.0002_bus_trips`, `notifications.0005_transport_category`.
+
 ## 0.9.3 — 2026-12-07 — Omega does anything, charts everywhere, Help & Documentation
 - Omega can use any form in the app: `read_page` + `fill_form` (`apps/ai/pages.py`, `apps/ai/actions_more.py`). On Confirm the form is posted through the page's own view as the user, so permissions, plan checks, validation and audit all apply. Blocklist: passwords, two-step sign-in, recovery codes, email change, login/join, billing/Paystack, platform console, deleting the school, Head Admin hand-over.
 - New Omega actions: academic years and terms (create, make current), subjects, assign subject to class, `add_sample_students` (≤30, labelled sample).

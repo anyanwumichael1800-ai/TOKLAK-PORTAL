@@ -583,6 +583,8 @@ def operations(m):
             school=m.school, status__in=["open", "in_review"]).count()),
         ("health.manage", "Health: sick-bay visits this month", lambda: O.ClinicVisit.objects.filter(
             school=m.school, visited_at__date__gte=today.replace(day=1)).count()),
+        ("transport.manage", "Transport: children on a bus right now", lambda: O.TripStop.objects.filter(
+            school=m.school, trip__status="open", status="boarded").count()),
     ]
     for perm, label, fn in checks:
         if m.has_perm(perm):
@@ -590,6 +592,92 @@ def operations(m):
     return {"title": "Operations at a glance", "help": "Only the areas you manage.",
             "columns": ["Item", "Count"], "rows": rows, "bar": None,
             "chart": {"type": "hbar", "y": [1], "colors": [GOLD], "title": "Open items by area"}}
+
+
+# ================================================================ transport (bus trips)
+def bus_trips(m, period=None):
+    """Bus trips run each month, children carried, absences and trips closed with children on board."""
+    from apps.ops.models import Trip, TripStop
+    start, end, label = _window(m, period)
+    trips = Trip.objects.filter(school=m.school, date__gte=start, date__lte=end)
+    t_by = {_mkey(r["mo"]): (r["n"], r["bad"]) for r in trips.annotate(mo=TruncMonth("date")).values("mo")
+            .annotate(n=Count("id"), bad=Count("id", filter=Q(on_board_at_close__gt=0))).order_by("mo") if r["mo"]}
+    stops = TripStop.objects.filter(school=m.school, trip__date__gte=start, trip__date__lte=end)
+    s_by = {_mkey(r["mo"]): (r["rode"], r["absent"]) for r in stops.annotate(mo=TruncMonth("trip__date"))
+            .values("mo").annotate(rode=Count("id", filter=Q(boarded_at__isnull=False)),
+                                   absent=Count("id", filter=Q(status="absent"))).order_by("mo") if r["mo"]}
+    rows = []
+    for mo in _months(start, end):
+        n, bad = t_by.get(_mkey(mo), (0, 0))
+        rode, absent = s_by.get(_mkey(mo), (0, 0))
+        rows.append([mo.strftime("%b %Y"), n, rode, absent, bad])
+    return {"title": f"Bus trips by month ({label})",
+            "help": "Morning and afternoon trips run by drivers in TOKLAK. 'Closed with children on board' counts "
+                    "trips ended while a child was still marked as on the bus: each one should be checked.",
+            "columns": ["Month", "Trips", "Children carried", "Absences", "Closed with children on board"],
+            "rows": rows, "bar": None,
+            "chart": {"type": "grouped", "y": [1, 4], "names": ["Trips", "Closed with children on board"],
+                      "colors": [charts.SERIES[0], BAD], "title": "Bus trips and on-board-at-close incidents"}}
+
+
+def bus_routes(m, period=None):
+    """Bus trips per route: trips, children carried, absences and incidents."""
+    from apps.ops.models import Route, Trip, TripStop
+    start, end, label = _window(m, period)
+    trips = {r["route_id"]: r for r in Trip.objects.filter(school=m.school, date__gte=start, date__lte=end)
+             .values("route_id").annotate(n=Count("id"), bad=Count("id", filter=Q(on_board_at_close__gt=0)))
+             .order_by("route_id")}
+    stops = {r["trip__route_id"]: r for r in TripStop.objects.filter(
+        school=m.school, trip__date__gte=start, trip__date__lte=end).values("trip__route_id").annotate(
+        rode=Count("id", filter=Q(boarded_at__isnull=False)), absent=Count("id", filter=Q(status="absent")),
+        total=Count("id")).order_by("trip__route_id")}
+    rows = []
+    for r in Route.objects.filter(school=m.school).order_by("name"):
+        t, st = trips.get(r.pk, {}), stops.get(r.pk, {})
+        rows.append([r.name, t.get("n", 0), st.get("rode", 0), st.get("absent", 0),
+                     _pct(st.get("absent", 0), st.get("total", 0)), t.get("bad", 0)])
+    return {"title": f"Bus trips by route ({label})", "help": "Each route's trips, riders, absences and incidents.",
+            "columns": ["Route", "Trips", "Children carried", "Absences", "Absence %", "Closed with children on board"],
+            "rows": rows, "bar": 4, "chart": {"type": "hbar", "y": [1], "colors": [charts.SERIES[0]],
+                                               "title": "Trips run per route"}}
+
+
+def bus_absence(m, period=None):
+    """Children most often marked absent from the school bus."""
+    from apps.ops.models import TripStop
+    start, end, label = _window(m, period)
+    rows = []
+    for r in TripStop.objects.filter(school=m.school, trip__date__gte=start, trip__date__lte=end) \
+            .values("student__first_name", "student__last_name", "student__admission_number", "trip__route__name") \
+            .annotate(total=Count("id"), absent=Count("id", filter=Q(status="absent"))) \
+            .filter(absent__gt=0).order_by("-absent", "student__last_name")[:50]:
+        rows.append([f"{r['student__first_name']} {r['student__last_name']} ({r['student__admission_number']})",
+                     r["trip__route__name"], r["total"], r["absent"], _pct(r["absent"], r["total"])])
+    return {"title": f"Bus absences by child ({label})",
+            "help": "Children marked absent by the bus driver or escort (they weren't at the pickup point).",
+            "columns": ["Child", "Route", "Trips", "Absent", "Absent %"], "rows": rows, "bar": 4,
+            "chart": {"type": "hbar", "y": [3], "colors": [GOLD], "limit": 15, "title": "Most bus absences"}}
+
+
+def _transport_insights(m):
+    from apps.ops.models import Trip, TripStop
+    out = []
+    today = timezone.localdate()
+    trips = Trip.objects.filter(school=m.school, date=today)
+    n = trips.count()
+    if n:
+        on = TripStop.objects.filter(trip__in=trips.filter(status="open"), status="boarded").count()
+        rode = TripStop.objects.filter(trip__in=trips, boarded_at__isnull=False).count()
+        s = f"{n} bus trip{'s' if n != 1 else ''} today; {rode} child{'ren' if rode != 1 else ''} carried so far"
+        out.append(s + (f", {on} on a bus right now." if on else "."))
+    month_ago = today - datetime.timedelta(days=30)
+    bad = Trip.objects.filter(school=m.school, date__gte=month_ago, on_board_at_close__gt=0).count()
+    if bad:
+        out.append(f"{bad} bus trip{'s were' if bad != 1 else ' was'} closed with children still marked on board "
+                   f"in the last 30 days. Check them in Transport → Trip history.")
+    elif Trip.objects.filter(school=m.school, date__gte=month_ago).exists():
+        out.append("Every bus trip in the last 30 days ended with all children accounted for.")
+    return out
 
 
 # ================================================================ registry
@@ -621,6 +709,9 @@ DATASETS = {
     "leave": (leave_by_status, "hr.manage", "Staff & HR"),
     "payroll": (payroll_by_month, "payroll.manage", "Staff & HR"),
     "operations": (operations, "reports.view", "Operations"),
+    "bus_trips": (bus_trips, "transport.manage", "Transport"),
+    "bus_routes": (bus_routes, "transport.manage", "Transport"),
+    "bus_absence": (bus_absence, "transport.manage", "Transport"),
 }
 
 # Short names for menus (the dataset title carries the detail).
@@ -634,10 +725,11 @@ LABELS = {
     "payment_methods": "Payment methods", "expense_categories": "Expenses by category", "debtors": "Debtors",
     "collections": "Collections by month", "store": "Store sales", "store_products": "Top products",
     "staff_roles": "Staff by role", "leave": "Leave requests", "payroll": "Payroll by month",
-    "operations": "Operations",
+    "operations": "Operations", "bus_trips": "Bus trips", "bus_routes": "Bus trips by route",
+    "bus_absence": "Bus absences",
 }
 
-_MODULE = {"Fees": "finance", "Campus Store": "campus_store"}
+_MODULE = {"Fees": "finance", "Campus Store": "campus_store", "Transport": "transport"}
 
 
 def label(key):
@@ -903,10 +995,10 @@ def _store_insights(m):
 
 
 def insights_by_area(m):
-    """{area: [findings]} for the areas this member may see (fees, attendance, results, students, store)."""
+    """{area: [findings]} for the areas this member may see (fees, attendance, results, students, store, buses)."""
     keys = set(allowed(m))
     sections = [("fees", _finance_insights), ("attendance", _attendance_insights), ("results", _results_insights),
-                ("students", _student_insights), ("store", _store_insights)]
+                ("students", _student_insights), ("store", _store_insights), ("bus_trips", _transport_insights)]
     out = {}
     for key, fn in sections:
         if key not in keys:

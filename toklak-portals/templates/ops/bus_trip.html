@@ -1,0 +1,118 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ t.route.name }} · {{ t.kind|capfirst }} trip{% endblock %}
+{% block content %}
+<style>
+.bus-head { display:flex; justify-content:space-between; gap:.75rem; flex-wrap:wrap; align-items:flex-start; }
+.bus-counts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; margin-top:.75rem; text-align:center; }
+.bus-counts div { background:var(--surface-2); border-radius:var(--radius-sm); padding:.5rem .25rem; }
+.bus-counts strong { display:block; font-size:1.4rem; }
+.bus-big { padding:1rem; font-size:1.1rem; justify-content:center; }
+.kid { border:1px solid var(--line); border-radius:var(--radius); padding:.85rem; margin-bottom:.6rem; background:var(--surface); scroll-margin-top:5rem; }
+.kid.on { border-color:var(--info); }
+.kid.done { opacity:.8; }
+.kid-top { display:flex; justify-content:space-between; gap:.5rem; align-items:flex-start; }
+.kid-name { font-size:1.08rem; font-weight:600; }
+.kid-btns { display:grid; grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr)); gap:.45rem; margin-top:.65rem; }
+.kid-btns form { margin:0; }
+.kid-btns .btn { width:100%; justify-content:center; padding:.8rem .5rem; font-size:1rem; }
+#scanner { position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:50; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:1rem; gap:1rem; }
+#scanner[hidden] { display:none; }
+#scanner video { width:100%; max-width:480px; border-radius:12px; border:3px solid var(--gold, #D6B25E); }
+#scanner p { color:#fff; text-align:center; margin:0; }
+</style>
+<div class="page-head" style="margin-bottom:.75rem"><div style="width:100%"><div class="breadcrumbs"><a href="{% if can_run %}{% url 'ops:bus_trips' %}{% else %}{% url 'ops:transport' %}{% endif %}">{% if can_run %}Today's bus trips{% else %}Transport{% endif %}</a></div>
+<div class="bus-head"><div><h1 style="margin:0">{{ t.route.name }} · {{ t.kind|capfirst }}</h1>
+<p class="muted small" style="margin:.2rem 0 0">{{ t.date|date:"l j F Y" }}{% if t.route.vehicle %} · {{ t.route.vehicle.name }} ({{ t.route.vehicle.plate_number }}){% endif %} · {% if t.is_morning %}home → school{% else %}school → home{% endif %}</p></div>
+{% if is_open %}<span class="badge badge-info" style="font-size:.85rem">Running</span>{% elif t.on_board_at_close %}<span class="badge badge-bad" style="font-size:.85rem">Closed with {{ t.on_board_at_close }} on board</span>{% else %}<span class="badge badge-ok" style="font-size:.85rem">Closed</span>{% endif %}</div>
+<div class="bus-counts"><div><strong>{{ c.waiting }}</strong><span class="small muted">Waiting</span></div><div><strong {% if c.boarded %}style="color:var(--info)"{% endif %}>{{ c.boarded }}</strong><span class="small muted">On the bus</span></div><div><strong>{{ c.dropped }}</strong><span class="small muted">Dropped off</span></div><div><strong>{{ c.absent }}</strong><span class="small muted">Absent</span></div></div>
+</div></div>
+
+{% if not is_open %}
+  <div class="card" style="margin-bottom:1rem{% if t.on_board_at_close %};border-color:var(--bad){% endif %}"><p style="margin:0">Closed {{ t.closed_at|date:"H:i" }}{% if t.closed_by %} by {{ t.closed_by.full_name|default:t.closed_by.email }}{% endif %}.</p>
+  {% if t.close_note %}<p style="margin:.4rem 0 0;color:var(--bad)"><strong>Warning:</strong> {{ t.close_note }}</p>{% endif %}</div>
+{% elif can_run %}
+  <div class="card" style="margin-bottom:1rem">
+    <button type="button" id="scan-btn" class="btn btn-primary btn-block bus-big">&#9635; Scan parent's pass</button>
+    <p class="small muted" style="margin:.5rem 0 .75rem">Scanning a pass marks that family's children on this route as <strong>{{ scan_word }}</strong>. You'll see who before you confirm.</p>
+    <p id="no-scan" class="alert alert-info small" hidden>This phone's browser can't scan QR codes here (iPhones and some browsers can't). Type the 8-character code printed under the parent's QR code instead.</p>
+    <form id="code-form" method="post" action="{% url 'ops:trip_scan' t.pk %}" style="display:flex;gap:.5rem">{% csrf_token %}
+      <input id="code" name="code" placeholder="Or type the code, e.g. K7M2-QX9P" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" required style="flex:1;font-size:1.05rem;padding:.7rem;letter-spacing:.05em">
+      <button class="btn" style="padding:.7rem 1rem">Check</button></form>
+  </div>
+  <div id="scanner" hidden><p><strong>Point the camera at the parent's QR code</strong></p><video id="scan-video" playsinline muted></video><p id="scan-msg" class="small">Looking for a bus pass…</p><button type="button" id="scan-cancel" class="btn" style="background:#fff;color:#111">Cancel</button></div>
+{% endif %}
+
+<h2 style="margin:.5rem 0">Children on this route ({{ c.total }})</h2>
+{% for s in stops %}
+<div class="kid{% if s.status == 'boarded' %} on{% elif s.status == 'dropped' or s.status == 'absent' %} done{% endif %}" id="stop-{{ s.pk }}">
+  <div class="kid-top"><div><div class="kid-name">{{ s.student.full_name }}</div>
+    <div class="small muted">{{ s.location|default:"No pickup point set" }} · <span class="mono">{{ s.student.admission_number }}</span></div>
+    {% if s.boarded_at or s.dropped_at or s.note %}<div class="small muted">{% if s.boarded_at %}Boarded {{ s.boarded_at|time:"H:i" }}{% endif %}{% if s.dropped_at %}{% if s.boarded_at %} · {% endif %}Dropped off {{ s.dropped_at|time:"H:i" }}{% endif %}{% if s.method and s.status != "waiting" %} · {{ s.get_method_display|lower }}{% endif %}{% if s.note %} · {{ s.note }}{% endif %}</div>{% endif %}</div>
+    {% if s.status == "boarded" %}<span class="badge badge-info">On the bus</span>{% elif s.status == "dropped" %}<span class="badge badge-ok">Dropped off</span>{% elif s.status == "absent" %}<span class="badge badge-warn">Absent</span>{% else %}<span class="badge">Waiting</span>{% endif %}</div>
+  {% if is_open and can_run %}<div class="kid-btns">
+    {% if s.status == "waiting" or s.status == "absent" %}<form method="post" action="{% url 'ops:trip_mark' t.pk s.pk %}">{% csrf_token %}<button name="status" value="boarded" class="btn btn-primary">Boarded</button></form>{% endif %}
+    {% if s.status == "boarded" %}<form method="post" action="{% url 'ops:trip_mark' t.pk s.pk %}">{% csrf_token %}<button name="status" value="dropped" class="btn btn-primary">Dropped off</button></form>{% endif %}
+    {% if s.status == "waiting" %}<form method="post" action="{% url 'ops:trip_mark' t.pk s.pk %}">{% csrf_token %}<button name="status" value="absent" class="btn">Absent</button></form>
+      <form method="post" action="{% url 'ops:trip_mark' t.pk s.pk %}" onsubmit="return confirm('{{ s.student.first_name|escapejs }} was never marked as boarded. Mark dropped off anyway?')">{% csrf_token %}<button name="status" value="dropped" class="btn">Dropped off</button></form>{% endif %}
+    {% if s.status != "waiting" %}<form method="post" action="{% url 'ops:trip_mark' t.pk s.pk %}">{% csrf_token %}<button name="status" value="waiting" class="btn">Undo</button></form>{% endif %}
+  </div>{% endif %}
+</div>
+{% empty %}<div class="card"><p class="muted" style="margin:0">No children are assigned to this route.</p></div>{% endfor %}
+
+{% if is_open and can_run %}
+<div class="card" style="margin-top:1rem">
+  {% if on_board %}<p style="color:var(--bad);margin-top:0"><strong>{{ on_board|length }} still on the bus:</strong> {% for s in on_board %}{{ s.student.first_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  <a class="btn btn-danger btn-block bus-big" href="{% url 'ops:trip_close' t.pk %}">End trip</a>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById("scan-btn"); if (!btn) return;
+  var box = document.getElementById("scanner"), video = document.getElementById("scan-video");
+  var msg = document.getElementById("scan-msg"), form = document.getElementById("code-form");
+  var input = document.getElementById("code"), note = document.getElementById("no-scan");
+  var stream = null, timer = null;
+  function stop() {
+    if (timer) clearTimeout(timer); timer = null;
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    box.hidden = true;
+  }
+  function fallback(text) { if (text) note.textContent = text; note.hidden = false; input.focus(); }
+  async function supported() {
+    if (!("BarcodeDetector" in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+    try { return (await BarcodeDetector.getSupportedFormats()).indexOf("qr_code") >= 0; } catch (e) { return false; }
+  }
+  btn.addEventListener("click", async function () {
+    if (!(await supported())) return fallback();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false});
+    } catch (e) {
+      return fallback("The camera didn't open (permission refused?). Type the code under the parent's QR code instead.");
+    }
+    box.hidden = false; msg.textContent = "Looking for a bus pass…";
+    video.srcObject = stream;
+    try { await video.play(); } catch (e) {}
+    var detector = new BarcodeDetector({formats: ["qr_code"]});
+    async function tick() {
+      if (!stream) return;
+      try {
+        var codes = await detector.detect(video);
+        for (var i = 0; i < codes.length; i++) {
+          var v = codes[i].rawValue || "";
+          if (v.toUpperCase().indexOf("TOKLAK-BUS:") === 0) {
+            msg.textContent = "Pass found. Checking…";
+            if (navigator.vibrate) navigator.vibrate(120);
+            input.value = v; stop(); form.submit(); return;
+          }
+        }
+        if (codes.length) msg.textContent = "That QR code isn't a TOKLAK bus pass.";
+      } catch (e) {}
+      timer = setTimeout(tick, 250);
+    }
+    tick();
+  });
+  document.getElementById("scan-cancel").addEventListener("click", stop);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); });
+})();
+</script>
+{% endif %}
+{% endblock %}

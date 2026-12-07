@@ -41,7 +41,7 @@
 {% endif %}
 {% if is_guardian %}
 <div class="card" style="margin-bottom:1rem">
-  <div class="section-title"><h2>My children</h2><a class="btn btn-sm" href="{% url 'familylink:portal' %}">Open FamilyLink</a></div>
+  <div class="section-title"><h2>My children</h2><div class="toolbar" style="margin:0">{% if bus_pass %}<a class="btn btn-sm" href="{% url 'familylink:bus_pass' %}">⛟ My bus pass</a>{% endif %}<a class="btn btn-sm" href="{% url 'familylink:portal' %}">Open FamilyLink</a></div></div>
   {% for c in my_children %}<span class="badge" style="margin-right:.3rem">{{ c.full_name }} · {{ c.current_class|default:"—" }}</span>{% empty %}<p class="small muted" style="margin:0">No children visible yet. The school verifies parents before sharing children's information.</p>{% endfor %}
 </div>
 {% endif %}

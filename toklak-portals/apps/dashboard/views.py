@@ -80,6 +80,8 @@ def home(request):
     if guardian_record(request.user, school) is not None:
         ctx["my_children"] = visible_children(request.user, school)
         ctx["is_guardian"] = True
+        from apps.navigation.context_processors import has_bus_children
+        ctx["bus_pass"] = has_bus_children(request)
     ctx["my_student"] = own_student_record(request.user, school)
 
     from apps.connect.services import unread_conversations, visible_announcements
@@ -111,6 +113,8 @@ def home(request):
         actions.insert(0, ("Take a register", "attendance:home"))
     if m.has_perm("results.enter") or m.has_perm("results.approve"):
         actions.insert(1, ("Results", "results:home"))
+    if m.has_perm("transport.trips"):
+        actions.insert(0, ("Today's bus trips", "ops:bus_trips"))
     if m.has_perm("school.settings"):
         actions.append(("Edit school profile", "accounts:school_profile"))
     actions.append(("My profile", "accounts:profile"))

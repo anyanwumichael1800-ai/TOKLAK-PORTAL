@@ -26,7 +26,7 @@
     <div class="card"><h3>{% translate "Fees" %}</h3>{% if link.can_view_fees %}<a class="btn btn-sm btn-primary" href="{% url 'finance:family' %}">{% translate "See invoices and receipts" %}</a>{% else %}<div class="locked">{% translate "The school hasn't shared fees with you." %}</div>{% endif %}</div>
   </div>
   <div class="card" style="margin-top:1rem"><div class="section-title"><h3 style="margin:0">{% translate "Class activities & events" %}</h3></div>
-    <div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'activities:home' %}">{% translate "Photos from class" %}</a><a class="btn btn-sm" href="{% url 'events:calendar' %}">{% translate "School calendar" %}</a><a class="btn btn-sm" href="{% url 'connect:home' %}">{% translate "Messages & class group" %}</a></div></div>
+    <div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'activities:home' %}">{% translate "Photos from class" %}</a><a class="btn btn-sm" href="{% url 'events:calendar' %}">{% translate "School calendar" %}</a><a class="btn btn-sm" href="{% url 'connect:home' %}">{% translate "Messages & class group" %}</a>{% if bus_pass %}<a class="btn btn-sm" href="{% url 'familylink:bus_pass' %}">{% translate "My bus pass" %}</a>{% endif %}</div></div>
   <p class="small muted" style="margin-top:1rem">You're listed as {{ child.first_name }}'s {{ link.get_relationship_display|lower }}{% if link.is_emergency_contact %} and an emergency contact{% endif %}. To change your details, contact the school.</p>
 {% endif %}
 {% endblock %}

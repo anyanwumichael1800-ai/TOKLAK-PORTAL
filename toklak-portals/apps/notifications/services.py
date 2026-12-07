@@ -22,14 +22,16 @@ from .models import CATEGORIES, Delivery, Notification, Preference
 
 log = logging.getLogger(__name__)
 EMAIL_DEFAULTS = {"attendance": True, "results": True, "announcements": True, "messages": True, "account": True,
-                  "activities": False, "events": True}
+                  "activities": False, "events": True, "transport": False}
 
 
 # SMS costs money per message, so by default only time-sensitive notices go by SMS.
+# School-bus notices are frequent (up to four a day per child): in-app, WhatsApp and push by
+# default; email and paid SMS only if the parent turns them on.
 SMS_DEFAULTS = {"attendance": True, "results": False, "announcements": False, "messages": False, "account": True,
-                "activities": False, "events": False}
+                "activities": False, "events": False, "transport": False}
 WHATSAPP_DEFAULTS = {"attendance": True, "results": True, "announcements": True, "messages": True, "account": True,
-                     "activities": False, "events": True}
+                     "activities": False, "events": True, "transport": True}
 
 
 def wants_email(user, category):

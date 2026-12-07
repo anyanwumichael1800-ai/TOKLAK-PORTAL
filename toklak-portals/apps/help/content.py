@@ -27,7 +27,7 @@ CATEGORIES = {
 }
 
 STAFF_ROLES = ("principal", "librarian", "store_manager", "hr_manager", "transport_manager", "nurse",
-               "housemaster", "security_officer", "facilities_manager")
+               "housemaster", "security_officer", "facilities_manager", "driver")
 ADMINS = ("head_admin", "admin")
 
 OMEGA_TIP = ("Tip: tap ✦ Ask Omega (bottom corner of every page) and tell it what you want in your own words. "
@@ -161,7 +161,7 @@ _add("getting-started-accountant", "Getting started as an Accountant", "getting-
      """ + OMEGA_TIP)
 
 _add("getting-started-staff", "Getting started for other staff", "getting-started", "", STAFF_ROLES,
-     "For principals, librarians, nurses, store, HR, transport, boarding, security and facilities staff.",
+     "For principals, librarians, nurses, store, HR, transport, bus drivers, boarding, security and facilities staff.",
      """
      Your school gave you a role (for example Librarian, School Nurse or Security Officer). Your sidebar shows only the modules that role can open; most of your work happens in one or two of them.
 
@@ -169,6 +169,8 @@ _add("getting-started-staff", "Getting started for other staff", "getting-starte
      2. Use the tabs at the top to move between sections, and the form on the right to add a record. Press Save.
      3. Use the buttons beside each row (for example Mark returned, Check out or Mark fixed) to move work along.
      4. Request leave in Human Resources, and see your payslips in My staff record & payslips.
+
+     Bus drivers and escorts: open Bus trips in the sidebar (or Today's bus trips on your home page) on your phone. See the tutorial "Run a bus trip with parents' QR passes".
 
      If you need a module you cannot see, ask your Head Admin; roles can be changed in Settings, then Roles & permissions.
 
@@ -401,13 +403,30 @@ _add("guide-procurement", "Procurement", "guide", "procurement", (),
      """)
 
 _add("guide-transport", "Transport", "guide", "transport", (),
-     "Routes, vehicles and drivers, and which students ride which bus.",
+     "Routes, vehicles and drivers, which students ride which bus, daily bus trips and parents' QR bus passes.",
      """
-     Open Transport from the sidebar (Operations). Tabs: Routes, Vehicles & drivers and Student assignments.
+     Open Transport from the sidebar (Operations). At the top is Today's buses; below it are the tabs Routes, Vehicles & drivers and Student assignments.
+
+     Set up (transport managers and admins):
 
      1. Vehicles & drivers: Add vehicle with plate number, number of seats, driver's name and phone.
      2. Routes: Add route with its vehicle, stops (one per line, in order) and morning departure time. If maps are set up on the platform, each route has a map.
-     3. Student assignments: Assign student to a route with a pickup point. A bus cannot be given more students than it has seats. Press End when a student stops using the bus.
+     3. Student assignments: Assign student to a route with a pickup point. A bus cannot be given more students than it has seats. Press End when a student stops using the bus. The pickup point is what parents see in their bus messages (for example "dropped off at Ogui Road").
+     4. Give each driver or escort a TOKLAK login with the role Bus Driver / Escort (Settings, then Invitations). That role can open Transport and run bus trips, nothing else.
+
+     Every day (drivers and escorts, on their phone):
+
+     - Bus trips (sidebar) or Run a bus trip (on the Transport page): choose the route and Morning or Afternoon, then press Start trip.
+     - The trip page lists every child on the route with big Boarded, Dropped off and Absent buttons, and Undo for mistakes.
+     - Scan parent's pass opens the phone camera and reads the parent's QR code (Chrome on Android). On a morning trip it marks that family's children on this route as boarded; on an afternoon trip, as dropped off. On iPhones, or if the camera can't scan, type the 8-character code under the parent's QR code instead.
+     - A confirmation screen shows which children will be marked. Untick any child who isn't travelling, then press Confirm. Children of the family who are not on this route are listed and left alone.
+     - Press End trip at the end. If any child is still marked on the bus, a red warning lists them first; ending anyway is recorded and the transport managers are alerted.
+
+     What parents get: each guardian allowed to receive notices gets a message as it happens, for example "Chinedu boarded Bus 2 (Route A) at 7:05am", "Chinedu was dropped off at Ogui Road at 3:42pm" or "Chinedu was marked absent from the morning bus". They arrive in TOKLAK and by WhatsApp and push notification by default; parents can also turn on SMS or email under Notifications, then Settings (School bus).
+
+     Watching the day (school): Today's buses on the Transport page shows every trip running, how many children are waiting, on the bus, dropped off and absent, and lists children still on a bus in red. Trip history lists every trip, filtered by route and dates, with problem trips in red. Reports & Analytics has Bus trips, Bus trips by route and Bus absences.
+
+     Wrong codes are limited: after 10 wrong codes in 10 minutes the driver must wait or mark children by hand. Every change is in the audit log.
      """)
 
 _add("guide-boarding", "Boarding & Accommodation", "guide", "boarding", (),
@@ -805,6 +824,22 @@ _add("tutorial-support-ticket", "Contact TOKLAK support", "tutorial", "help", ()
      For complaints about the school itself (not the app), use Complaints & Support instead.
      """)
 
+_add("tutorial-bus-trip", "Run a bus trip with parents' QR passes", "tutorial", "transport",
+     ADMINS + ("transport_manager", "driver"),
+     "Start the morning or afternoon trip, scan each family's bus pass, and end the trip with every child accounted for.",
+     """
+     You need the role Bus Driver / Escort or Transport Manager (or be an Admin). Use your phone; the pages are made for it.
+
+     1. Open Bus trips in the sidebar (or Today's bus trips on your home page).
+     2. Choose your route, choose Morning (home to school) or Afternoon (school to home), and press Start trip. Every child assigned to the route appears, marked Waiting.
+     3. When a parent brings children to the bus (morning) or meets the bus at home (afternoon), press Scan parent's pass and point the camera at the QR code on the parent's phone. If your phone can't scan (for example an iPhone), type the 8-character code under their QR code into the box and press Check.
+     4. Check the list on the confirmation screen. Untick any child who isn't travelling today, then press Confirm. In the morning they become On the bus; in the afternoon, Dropped off. Children of that family on another route are listed but not changed.
+     5. No pass? Use the buttons beside each child: Boarded, Dropped off or Absent. Press Undo if you tap the wrong one.
+     6. At the end, press End trip. If any child is still marked on the bus, the page shows their names in red: walk through the bus and check every seat. Go back and press Dropped off for anyone who got off. Ending with children still marked on the bus is recorded and the transport manager is alerted.
+
+     Parents get a message each time their child is marked. If a pass says it isn't valid, the parent may have just got a new code: ask them to open My bus pass again.
+     """ + OMEGA_TIP)
+
 # =====================================================================
 # FAQs
 # =====================================================================
@@ -829,6 +864,22 @@ _add("faq-parent-join", "How does a parent join? Can parents sign up by themselv
      "Parents join only from the school's invitation.",
      """
      Parents cannot sign themselves up; this protects children's data. The school sends an invitation by email, WhatsApp or SMS (from FamilyLink, the student page, or Settings, then Invitations). The parent opens the link, creates an account and presses Accept invitation. Invitations work once and expire after 7 days; the school can send a new one.
+     """)
+
+_add("faq-bus-pass", "How does my bus pass work?", "faq", "transport", ("parent",),
+     "One QR code for your family: show it to the bus staff and get a message when your children board and get off.",
+     """
+     If your children use the school bus, open My bus pass (in the sidebar, or the My bus pass button on your home page). You will see a QR code, an 8-character code under it, and each child the pass covers with their route and pickup point.
+
+     - One pass covers all your children at the school who use the bus. Other verified parents or guardians in your family see the same pass.
+     - In the morning, show the QR code to the driver or escort when your children get on. In the afternoon, show it when they are dropped off. If their phone can't scan, read out the 8-character code.
+     - The driver sees which of your children will be marked and can untick a child who isn't travelling.
+     - You get a message each time, for example "Chinedu boarded Bus 2 (Route A) at 7:05am" or "Chinedu was dropped off at Ogui Road at 3:42pm", and if a child is marked absent from the bus. The page also shows today's status for each child.
+     - Messages come in TOKLAK and by WhatsApp and push notification. To also get SMS or email, open Notifications, then Settings, and tick them for School bus.
+     - Keep the code private. If you shared it by mistake or lost your phone, press Get a new code: the old QR code and short code stop working at once.
+     - The bus pass only records bus trips. It never lets anyone collect your child at the school gate; that is done in Safety & pickup.
+
+     If a child is missing from your pass, contact the school office: they manage which children are on which route and who is linked to them.
      """)
 
 _add("faq-forgot-password", "I forgot my password", "faq", "", (),

@@ -6,6 +6,17 @@ from apps.accounts.models import Membership
 from .registry import BUILT, GROUPS, MODULES
 
 
+def has_bus_children(request):
+    """A verified guardian with at least one visible child on an active bus route (and the plan has Transport)."""
+    from apps.billing.services import entitled
+    from apps.familylink.access import visible_children
+    from apps.ops.models import TransportAssignment
+    if not entitled(request.school, "transport"):
+        return False
+    return TransportAssignment.objects.filter(school=request.school, active=True,
+                                              student__in=visible_children(request.user, request.school)).exists()
+
+
 def _personal_items(request, group, current):
     """Entries that come from who you ARE in this school (a linked guardian or
     student record), not from your role, e.g. a teacher whose child attends."""
@@ -22,6 +33,14 @@ def _personal_items(request, group, current):
     if group == "Community" and guardian_record(request.user, request.school):
         url = reverse("safeguard:parent")
         out.append({"module": SimpleNamespace(icon="⛨", name=_("Safety & pickup"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+    if group == "Community" and has_bus_children(request):
+        url = reverse("familylink:bus_pass")
+        out.append({"module": SimpleNamespace(icon="⛟", name=_("My bus pass"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+    if group == "Operations" and m.has_perm("transport.trips"):
+        url = reverse("ops:bus_trips")
+        out.append({"module": SimpleNamespace(icon="⛟", name=_("Bus trips"), phase=""), "url": url,
                     "ready": True, "active": current.startswith(url)})
     if group == "Operations" and (m.has_perm("security.manage") or m.has_perm("familylink.manage")):
         url = reverse("safeguard:gate")

@@ -74,6 +74,10 @@ PAGES = {
     "import_students": ("ai:import_home", "Import students from a spreadsheet", None),
     "my_data": ("safeguard:my_data", "My data & privacy", None),
     "data_requests": ("safeguard:requests", "Data protection requests", None),
+    "bus_trips": ("ops:bus_trips", "Today's bus trips: start a trip, scan parents' bus passes, mark children", None),
+    "trip_history": ("ops:trip_history", "Bus trip history (who boarded, dropped off, absent)", None),
+    "my_bus_pass": ("familylink:bus_pass", "A parent's bus pass QR code and today's bus status for their children",
+                    None),
 }
 OPS_MODULES = ("library", "transport", "boarding", "health", "hr", "procurement", "facilities", "security", "clubs",
                "certificates", "complaints")

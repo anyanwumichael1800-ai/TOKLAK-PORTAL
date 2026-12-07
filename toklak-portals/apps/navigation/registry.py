@@ -186,6 +186,7 @@ ACTION_PERMISSIONS = {
     "payroll.manage": "Prepare and approve payroll records; see bank details for payment",
     "library.manage": "Catalogue books, lend and return, fines",
     "transport.manage": "Vehicles, routes and student transport assignments",
+    "transport.trips": "Run bus trips: scan parents' passes and mark children boarded or dropped off",
     "boarding.manage": "Houses, rooms and bed assignments",
     "health.manage": "See and record student health information (restricted)",
     "hr.manage": "See all staff leave requests and decide them",
@@ -270,7 +271,11 @@ ROLE_TEMPLATES = {
     },
     "transport_manager": {
         "name": "Transport Manager",
-        "permissions": _BASE + _views("transport", "reports", "hr") + ("transport.manage",),
+        "permissions": _BASE + _views("transport", "reports", "hr") + ("transport.manage", "transport.trips"),
+    },
+    "driver": {
+        "name": "Bus Driver / Escort",
+        "permissions": _BASE + _views("transport") + ("transport.trips",),
     },
     "nurse": {"name": "School Nurse", "permissions": _BASE + _views("health", "hr") + ("health.manage",)},
     "housemaster": {"name": "Housemaster / Matron",

@@ -139,6 +139,18 @@ Assistant tools: `search_students`, `student_attendance`, `fees_overview`, `upco
 
 Modules and sections: library (books, loans), transport (routes, vehicles, riders), boarding (rooms, houses, beds), health (visits, profiles), hr (leave), procurement (requests), facilities (tickets), security (visitors), clubs (clubs, members), certificates (certificates), complaints (complaints).
 
+### Bus trips (0.9.4)
+
+| Method | Path | Perm | Purpose |
+|---|---|---|---|
+| GET/POST | `/app/ops/transport/trips/` | `transport.trips` | Today's trips; POST starts (or reopens a running) trip |
+| GET | `/app/ops/transport/trips/<id>/` | `transport.view` or `transport.trips` | Trip page (buttons only with `transport.trips`) |
+| POST | `/app/ops/transport/trips/<id>/mark/<stop>/` | `transport.trips` | Mark a child boarded / dropped / absent / waiting (undo) |
+| POST | `/app/ops/transport/trips/<id>/scan/` | `transport.trips`, rate-limited | `code` = QR payload or short code: preview; with `confirm=1` + `student`[]: mark the ticked children |
+| GET/POST | `/app/ops/transport/trips/<id>/close/` | `transport.trips` | Warning page listing children still on board; POST ends the trip |
+| GET | `/app/ops/transport/trips/history/` | `transport.view` | Trip history (filters: `route`, `from`, `to`, `flagged`) |
+| GET/POST | `/app/familylink/bus-pass/` | verified guardian | The family's bus pass (QR + short code) and today's status; POST gets a new code |
+
 A JSON API (for mobile apps and AI tools) will be added under `/api/` when a module needs it, documented here.
 
 ### 0.9 endpoints

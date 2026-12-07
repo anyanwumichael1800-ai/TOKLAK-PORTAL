@@ -1,0 +1,17 @@
+<div class="card" style="margin-bottom:1rem">
+  <div class="section-title"><h2>Today's buses <span class="muted small">· {% now "l j F" %}</span></h2>
+    <div class="toolbar" style="margin:0">{% if bus_can_run %}<a class="btn btn-sm btn-primary" href="{% url 'ops:bus_trips' %}">Run a bus trip</a>{% endif %}<a class="btn btn-sm" href="{% url 'ops:trip_history' %}">Trip history</a></div></div>
+  {% if bus_today %}
+  <div class="table-wrap"><table class="table"><thead><tr><th>Trip</th><th>Status</th><th>Waiting</th><th>On the bus</th><th>Dropped off</th><th>Absent</th><th></th></tr></thead><tbody>
+  {% for x in bus_today %}<tr{% if x.trip.on_board_at_close %} style="background:var(--bad-bg)"{% endif %}>
+    <td><strong>{{ x.trip.route.name }}</strong> · {{ x.trip.kind|capfirst }}<div class="small muted">{% if x.trip.route.vehicle %}{{ x.trip.route.vehicle.name }} · {% endif %}started {{ x.trip.started_at|time:"H:i" }}{% if x.trip.started_by %} by {{ x.trip.started_by.full_name|default:x.trip.started_by.email }}{% endif %}</div></td>
+    <td>{% if x.trip.status == "open" %}<span class="badge badge-info">Running</span>{% elif x.trip.on_board_at_close %}<span class="badge badge-bad">Closed · {{ x.trip.on_board_at_close }} not dropped off</span>{% else %}<span class="badge badge-ok">Closed · all accounted for</span>{% endif %}</td>
+    <td>{{ x.c.waiting }}</td>
+    <td>{% if x.c.boarded %}<strong style="color:var(--bad)">{{ x.c.boarded }}</strong>{% else %}0{% endif %}</td>
+    <td>{{ x.c.dropped }}</td><td>{{ x.c.absent }}</td>
+    <td><a class="btn btn-sm" href="{% url 'ops:trip' x.trip.pk %}">Open</a></td></tr>
+  {% if x.on_board %}<tr style="background:var(--bad-bg)"><td colspan="7" class="small" style="color:var(--bad)"><strong>Still on the bus:</strong> {% for s in x.on_board %}{{ s.student.full_name }}{% if s.location %} ({{ s.location }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endif %}
+  {% if x.left_on %}<tr style="background:var(--bad-bg)"><td colspan="7" class="small" style="color:var(--bad)"><strong>Warning:</strong> {{ x.left_on }}</td></tr>{% endif %}
+  {% endfor %}</tbody></table></div>
+  {% else %}<p class="small muted" style="margin:0">No bus trips today yet. {% if bus_can_run %}Press <strong>Run a bus trip</strong> to start one.{% else %}Drivers start trips from their phones; they will show here as they run.{% endif %}</p>{% endif %}
+</div>

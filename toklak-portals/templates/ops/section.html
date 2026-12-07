@@ -2,6 +2,7 @@
 {% block page_title %}{{ mod.name }}{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>{{ mod.icon }} {{ mod.name }}</h1>{% if sec.help %}<p class="muted small" style="margin:0;max-width:760px">{{ sec.help }}</p>{% endif %}</div></div>
+{% if module == "transport" %}{% include "ops/_bus_today.html" %}{% endif %}
 {% if sections|length > 1 %}<div class="tabs">{% for s in sections %}<a href="{% url 'ops:section' module s.key %}" {% if s.key == sec.key %}class="active"{% endif %}>{{ s.title }}</a>{% endfor %}</div>{% endif %}
 <div class="grid {% if form %}side-layout wide{% endif %}">
   <div class="card table-wrap"><table class="table"><thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}{% if has_actions %}<th></th>{% endif %}</tr></thead><tbody>

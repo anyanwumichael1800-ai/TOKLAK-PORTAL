@@ -1,0 +1,19 @@
+{% extends "app_base.html" %}
+{% block page_title %}Confirm · {{ t.route.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ops:trip' t.pk %}">{{ t.route.name }} · {{ t.kind|capfirst }}</a></div>
+<h1 style="margin:0">Mark as {{ word }}?</h1>
+<p class="muted small" style="margin:.2rem 0 0">Bus pass {{ p.pass.display_code }}{% if p.family %} · {{ p.family }}{% endif %}. Untick any child who isn't travelling, then press Confirm.</p></div></div>
+<form method="post" action="{% url 'ops:trip_scan' t.pk %}" class="card" style="max-width:560px">{% csrf_token %}
+  <input type="hidden" name="code" value="{{ code }}"><input type="hidden" name="confirm" value="1">
+  {% for r in p.rows %}
+  <label style="display:flex;gap:.75rem;align-items:center;padding:.9rem;border:1px solid var(--line);border-radius:var(--radius-sm);margin-bottom:.5rem;font-size:1.08rem{% if not r.ok %};opacity:.6{% endif %}">
+    <input type="checkbox" name="student" value="{{ r.stop.student_id }}" {% if r.ok %}checked{% else %}disabled{% endif %} style="width:1.5rem;height:1.5rem">
+    <span><strong>{{ r.stop.student.full_name }}</strong><br><span class="small muted">{{ r.stop.location|default:"No pickup point set" }} · now: {{ r.stop.get_status_display|lower }}{% if not r.ok %} — {{ r.why }}, no change{% endif %}</span>
+    {% if r.warn %}<br><span class="small" style="color:var(--warn)">Not marked as boarded on this trip; it will be noted.</span>{% endif %}</span></label>
+  {% empty %}<p class="alert alert-warning">None of this family's children are on {{ t.route.name }}.</p>{% endfor %}
+  {% if p.others %}<p class="small muted">Not on this route, so not changed: {{ p.others|join:", " }}.</p>{% endif %}
+  {% if p.any_ok %}<button class="btn btn-primary btn-block" style="padding:1rem;font-size:1.1rem">Confirm</button>{% elif p.rows %}<p class="alert alert-info">Nothing to change for this family on this trip.</p>{% endif %}
+  <a class="btn btn-block" style="margin-top:.5rem;padding:.8rem" href="{% url 'ops:trip' t.pk %}">Cancel</a>
+</form>
+{% endblock %}

@@ -119,6 +119,48 @@ class MapsTests(Base):
         other = self.client.get("/app/")
         self.assertNotIn("frame-src", other["Content-Security-Policy"])
 
+    def test_openstreetmap_when_no_google_key(self):
+        from django.core.cache import cache
+        cache.clear()
+        route = Route.objects.create(school=self.school, name="Enugu run", stops="Ogui Road\nNowhere Place\nSchool gate")
+        self.client.force_login(self.head)
+
+        class Resp:
+            def __init__(self, rows):
+                self.rows = rows
+
+            def raise_for_status(self):
+                pass
+
+            def json(self):
+                return self.rows
+
+        def fake_get(url, params=None, **kw):
+            q = params["q"]
+            if q.startswith("Nowhere"):
+                return Resp([])
+            return Resp([{"lat": "6.44" if q.startswith("Ogui") else "6.45", "lon": "7.49"}])
+
+        with mock.patch.dict(os.environ, {"GOOGLE_MAPS_API_KEY": ""}), \
+                mock.patch("apps.ops.geocode.requests.get", side_effect=fake_get) as get, \
+                mock.patch("apps.ops.geocode.time.sleep"):
+            r = self.client.get(reverse("ops:route_map", args=[route.pk]))
+            if r.status_code == 403:
+                self.skipTest("transport not in this plan")
+            self.assertEqual(get.call_count, 3)
+            self.assertContains(r, "leaflet.js")
+            self.assertContains(r, "Not found on the map: Nowhere Place")
+            self.assertContains(r, "google.com/maps/dir/?api=1")
+            self.assertNotContains(r, "maps/embed")
+            self.assertIn("img-src 'self' data: https://tile.openstreetmap.org", r["Content-Security-Policy"])
+            self.client.get(reverse("ops:route_map", args=[route.pk]))
+            self.assertEqual(get.call_count, 3)  # every answer is cached, found or not
+        with mock.patch.dict(os.environ, {"GOOGLE_MAPS_API_KEY": ""}), \
+                mock.patch("apps.ops.geocode.requests.get", side_effect=OSError("offline")):
+            cache.clear()
+            r = self.client.get(reverse("ops:route_map", args=[route.pk]))
+            self.assertContains(r, "could be found on the map yet")
+
     def test_other_schools_route_is_hidden(self):
         from apps.accounts import services as acc
         from apps.accounts.models import User as U

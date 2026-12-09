@@ -410,7 +410,7 @@ _add("guide-transport", "Transport", "guide", "transport", (),
      Set up (transport managers and admins):
 
      1. Vehicles & drivers: Add vehicle with plate number, number of seats, driver's name and phone.
-     2. Routes: Add route with its vehicle, stops (one per line, in order) and morning departure time. If maps are set up on the platform, each route has a map.
+     2. Routes: Add route with its vehicle, stops (one per line, in order) and morning departure time. Each route has a Map: Google Maps when the platform has a Google key, otherwise a free OpenStreetMap map with the stops as numbered pins and a Directions link for each stop.
      3. Student assignments: Assign student to a route with a pickup point. A bus cannot be given more students than it has seats. Press End when a student stops using the bus. The pickup point is what parents see in their bus messages (for example "dropped off at Ogui Road").
      4. Give each driver or escort a TOKLAK login with the role Bus Driver / Escort (Settings, then Invitations). That role can open Transport and run bus trips, nothing else.
 

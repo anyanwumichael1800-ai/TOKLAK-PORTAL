@@ -156,7 +156,9 @@ def _service_checks():
          _("Switched on. Paystack is only for TOKLAK subscriptions, never school fees."),
          _("Not set up yet: contact support to pay for your plan by transfer.")),
         (_("Video calls"), safe(lambda: is_configured("daily")), _("Switched on."), _("Not set up yet.")),
-        (_("Bus route maps"), safe(lambda: is_configured("google_maps")), _("Switched on."), _("Not set up yet.")),
+        (_("Bus route maps"), True,
+         _("Switched on: Google Maps.") if safe(lambda: is_configured("google_maps"))
+         else _("Switched on: free OpenStreetMap maps (add a Google Maps key to use Google Maps instead)."), ""),
     ]
 
 

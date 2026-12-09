@@ -1,10 +1,50 @@
 {% extends "app_base.html" %}
+{% load static %}
 {% block page_title %}{{ route.name }} · map{% endblock %}
 {% block content %}
 <div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ops:section' 'transport' 'routes' %}">Transport · Routes</a></div><h1>{{ route.name }}</h1>
 <p class="muted small" style="margin:0">{{ stops|join:" → " }}{% if route.vehicle %} · {{ route.vehicle }}{% endif %}</p></div></div>
 {% if src %}<div class="card" style="padding:0;overflow:hidden"><iframe title="Map of {{ route.name }}" src="{{ src }}" width="100%" height="520" style="border:0;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
 <p class="small muted">Directions follow the stops in order. Make stop names specific (e.g. "Ikeja Along bus stop") for a better route.</p>
-{% elif not configured %}<div class="alert alert-info">Maps aren't set up yet: the platform owner needs to add a Google Maps API key.</div>
+{% elif osm_points %}
+<link rel="stylesheet" href="{% static 'vendor/leaflet-1.9.4/leaflet.css' %}">
+<div class="card" style="padding:0;overflow:hidden"><div id="route-map" role="img" aria-label="Map of {{ route.name }} with {{ osm_points|length }} stop{{ osm_points|length|pluralize }}" style="height:520px"></div></div>
+<div class="card">
+  <h2>Stops in order</h2>
+  <ol class="osm-stops">{% for p in osm_points %}<li><strong>{{ p.name }}</strong> · <a href="{{ p.directions }}" target="_blank" rel="noopener">Directions</a></li>{% endfor %}</ol>
+  {% if osm_missing %}<p class="small muted">Not found on the map: {{ osm_missing|join:", " }}. Make the stop name more specific (e.g. "Ogui Road junction, Enugu") and it will appear.</p>{% endif %}
+  <p class="small muted">Free map from OpenStreetMap. The dashed line joins the stops in order; it isn't the exact road the bus takes. "Directions" opens turn-by-turn directions on the phone.</p>
+</div>
+{{ osm_points|json_script:"route-stops" }}
+<script src="{% static 'vendor/leaflet-1.9.4/leaflet.js' %}"></script>
+<script>
+(function () {
+  var pts = JSON.parse(document.getElementById("route-stops").textContent);
+  if (!window.L || !pts.length) return;
+  L.Icon.Default.imagePath = "{% static 'vendor/leaflet-1.9.4/images/' %}";
+  var map = L.map("route-map", { scrollWheelZoom: false });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+  var latlngs = pts.map(function (p) { return [p.lat, p.lng]; });
+  pts.forEach(function (p) {
+    var link = document.createElement("a");
+    link.href = p.directions; link.target = "_blank"; link.rel = "noopener"; link.textContent = "Directions";
+    var box = document.createElement("div");
+    var title = document.createElement("strong"); title.textContent = p.n + ". " + p.name;
+    box.appendChild(title); box.appendChild(document.createElement("br")); box.appendChild(link);
+    L.marker([p.lat, p.lng], { title: p.n + ". " + p.name }).addTo(map).bindPopup(box)
+      .bindTooltip(String(p.n), { permanent: true, direction: "top", offset: [0, -30] });
+  });
+  if (latlngs.length > 1) {
+    L.polyline(latlngs, { color: "#3B8BFF", weight: 4, opacity: 0.8, dashArray: "8 8" }).addTo(map);
+    map.fitBounds(latlngs, { padding: [40, 40] });
+  } else {
+    map.setView(latlngs[0], 15);
+  }
+})();
+</script>
+{% elif stops %}<div class="alert alert-info">None of these stops could be found on the map yet. Make the stop names more specific (e.g. "Ogui Road junction, Enugu"), or try again in a minute.</div>
 {% else %}<div class="alert alert-info">Add stops to this route (one per line) to see it on a map.</div>{% endif %}
 {% endblock %}

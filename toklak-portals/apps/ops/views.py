@@ -239,10 +239,27 @@ def route_map(request, pk):
             if len(places) > 2:
                 q["waypoints"] = "|".join(places[1:-1][:20])
             src = "https://www.google.com/maps/embed/v1/directions?" + urlencode(q)
+    # No Google key: free OpenStreetMap instead (stops as numbered pins, no key or card needed).
+    osm_points, osm_missing = [], []
+    if not src and places:
+        from . import geocode
+        country = "ng" if (request.school.country or "Nigeria").strip().lower() in ("nigeria", "ng") else ""
+        found = geocode.lookup_many(places, country=country)
+        for i, (stop, point) in enumerate(zip(stops, found), start=1):
+            if point:
+                osm_points.append({"n": i, "name": stop, "lat": point[0], "lng": point[1],
+                                   "directions": "https://www.google.com/maps/dir/?api=1&"
+                                                 + urlencode({"destination": f"{point[0]},{point[1]}"})})
+            else:
+                osm_missing.append(stop)
     resp = render(request, "ops/route_map.html", {"mod": MODULES_BY_SLUG["transport"], "route": route, "stops": stops,
-                                                   "src": src, "configured": is_configured("google_maps")})
+                                                   "src": src, "configured": is_configured("google_maps"),
+                                                   "osm_points": osm_points, "osm_missing": osm_missing})
+    from apps.core.middleware import CSP
     if src:
-        from apps.core.middleware import CSP
         resp["Content-Security-Policy"] = CSP.replace("default-src 'self'",
                                                       "default-src 'self'; frame-src https://www.google.com")
+    elif osm_points:
+        resp["Content-Security-Policy"] = CSP.replace("img-src 'self' data:",
+                                                      "img-src 'self' data: https://tile.openstreetmap.org")
     return resp

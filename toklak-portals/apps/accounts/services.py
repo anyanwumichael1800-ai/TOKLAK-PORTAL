@@ -112,31 +112,88 @@ def set_school_status(school, status, *, request):
 
 # ---------------------------------------------------------------- joining
 
-def _add_membership(user, school, role_key):
+def _add_membership(user, school, role_key, *, status=None, joined_with=None):
     role = Role.objects.get(school=school, key=role_key)
     existing = Membership.objects.filter(user=user, school=school).first()
     if existing is not None:
         if existing.status == Membership.ACTIVE:
             raise MembershipError("You are already a member of this school.")
+        if existing.status == Membership.PENDING:
+            raise MembershipError("You have already asked to join this school. Your request is waiting for approval.")
         raise MembershipError("Your access to this school was removed. Contact the school to be re-added.")
     try:
-        return Membership.objects.create(user=user, school=school, role=role)
+        with transaction.atomic():
+            return Membership.objects.create(user=user, school=school, role=role,
+                                             status=status or Membership.ACTIVE, joined_with=joined_with)
     except IntegrityError as exc:  # race: two joins at once
         raise MembershipError("You are already a member of this school.") from exc
 
 
-@transaction.atomic
-def join_with_teacher_code(user, code, *, request=None):
-    code = (code or "").strip().upper()
-    school = School.objects.filter(teacher_join_code=code).first() if code else None
-    if school is None:
-        raise MembershipError("That teacher code is not valid.")
+class InvalidJoinCode(MembershipError):
+    """The code itself is wrong, turned off or replaced. Counts towards the wrong-code limit."""
+
+
+def check_join_code(code, *, teacher_only=False):
+    """(school, role, StaffJoinCode or None, needs_approval) for a usable code, else raises.
+    Used to show "You're joining X as Y" before the person commits, and again at join."""
+    from . import joincodes
+    found = joincodes.find(code)
+    if found is None or (teacher_only and found[1].key != joincodes.TEACHER):
+        raise InvalidJoinCode("That teacher code is not valid." if teacher_only else
+                              "That code isn't right. Check it with your school office and try again.")
+    school, role, jc = found
+    if not joincodes.is_on(role, jc):
+        raise InvalidJoinCode("That code has been turned off by the school. Ask your school office for help.")
     if not school.is_active:
         raise MembershipError("This school is not currently active.")
-    m = _add_membership(user, school, "teacher")
-    audit.record("member.joined", request=request, actor=user, school=school, target=m,
-                 summary=f"{user.email} joined as Teacher (teacher code)")
+    if not joincodes.is_joinable(role):
+        # Belt and braces: the role gained admin-level powers after the code was made.
+        raise InvalidJoinCode("That code can't be used to join. Ask your school to send you an invitation.")
+    return school, role, jc, joincodes.needs_approval(role, jc)
+
+
+@transaction.atomic
+def join_with_code(user, code, *, request=None, teacher_only=False):
+    """Join with the teacher code or any staff join code. When the code needs
+    approval the membership is created as PENDING (no access until approved)."""
+    from . import joincodes
+    school, role, jc, approval = check_join_code(code, teacher_only=teacher_only)
+    if jc is None:
+        jc = joincodes.code_for(role)  # first teacher to join: record the row so joins are counted
+    m = _add_membership(user, school, role.key, status=Membership.PENDING if approval else Membership.ACTIVE,
+                        joined_with=jc)
+    label = "teacher code" if role.key == joincodes.TEACHER else "staff join code"
+    if approval:
+        audit.record("member.join_requested", request=request, actor=user, school=school, target=m,
+                     summary=f"{user.email} asked to join as {role.name} ({label})", metadata={"role": role.key})
+    else:
+        audit.record("member.joined", request=request, actor=user, school=school, target=m,
+                     summary=f"{user.email} joined as {role.name} ({label})", metadata={"role": role.key})
+    _tell_managers_about_join(m)
     return m
+
+
+def join_with_teacher_code(user, code, *, request=None):
+    """The original Teacher door rule: only the school's teacher code."""
+    return join_with_code(user, code, request=request, teacher_only=True)
+
+
+def _tell_managers_about_join(m):
+    from django.urls import reverse
+
+    from apps.notifications.services import members_with_perm, notify
+    who = m.user.full_name or m.user.email
+    managers = [u for u in members_with_perm(m.school, "users.manage") if u.pk != m.user_id]
+    if m.status == Membership.PENDING:
+        title = f"{who} wants to join as {m.role.name}"
+        body = "They used your join code. Approve or decline them on the Members page."
+        url = reverse("accounts:members") + "#waiting"
+    else:
+        title = f"{who} joined as {m.role.name}"
+        body = "They used your join code. You can change their role or remove them on the Members page."
+        url = reverse("accounts:members")
+    notify(managers, school=m.school, category="account", title=title, body=body, url=url,
+           dedupe_key=f"join:{m.pk}")
 
 
 @transaction.atomic
@@ -162,9 +219,17 @@ def accept_invitation(user, invitation, *, request=None):
     if not inv.school.is_active:
         raise MembershipError("This school is not currently active.")
     existing = Membership.objects.filter(user=user, school=inv.school, status=Membership.ACTIVE).first()
+    waiting = Membership.objects.select_for_update().filter(user=user, school=inv.school,
+                                                            status=Membership.PENDING).first()
     if existing is not None and (inv.guardian_id or inv.student_id):
         # e.g. a teacher who is also a parent here: keep their role, just link the record.
         m = existing
+    elif waiting is not None:
+        # They asked to join with a code and the school then invited them: the
+        # invitation is the school's approval, with the invitation's role.
+        waiting.role, waiting.status = inv.role, Membership.ACTIVE
+        waiting.save(update_fields=["role", "status", "updated_at"])
+        m = waiting
     else:
         m = _add_membership(user, inv.school, inv.role.key)
     _link_invited_record(user, inv)
@@ -313,6 +378,53 @@ def restore_member(*, actor_membership, target_membership, request=None):
     target.save(update_fields=["status", "updated_at"])
     audit.record("member.restored", request=request, school=actor_membership.school, target=target,
                  summary=f"Restored {target.user.email} ({target.role.name})")
+
+
+# ---------------------------------------------------------------- people waiting for approval
+
+def _pending_target(actor_membership, target_membership):
+    target = Membership.objects.select_for_update().select_related("role", "user", "school").filter(
+        pk=target_membership.pk).first()
+    if target is None or target.school_id != actor_membership.school_id or target.status != Membership.PENDING:
+        raise MembershipError("That request isn't waiting any more.")
+    _require(actor_membership, "users.manage")
+    if target.user_id == actor_membership.user_id:
+        raise MembershipError("Someone else must decide your own request.")
+    return target
+
+
+@transaction.atomic
+def approve_member(*, actor_membership, target_membership, request=None):
+    """Let in a person who joined with a code that needs approval. The role is
+    re-checked, so a role that gained admin-level powers can't be given this way."""
+    from django.urls import reverse
+
+    from apps.notifications.services import notify
+
+    from . import joincodes
+    target = _pending_target(actor_membership, target_membership)
+    if joincodes.why_not_joinable(target.role):
+        raise MembershipError(f"{target.role.name} can't be given this way any more. "
+                              "Decline the request, then send an invitation.")
+    target.status = Membership.ACTIVE
+    target.save(update_fields=["status", "updated_at"])
+    audit.record("member.approved", request=request, school=actor_membership.school, target=target,
+                 summary=f"Approved {target.user.email} as {target.role.name}", metadata={"role": target.role.key})
+    notify([target.user], school=target.school, category="account", title=f"Welcome to {target.school.name}",
+           body=f"Your request to join as {target.role.name} was approved.", url=reverse("dashboard:home"),
+           dedupe_key=f"join-approved:{target.pk}")
+    return target
+
+
+@transaction.atomic
+def decline_member(*, actor_membership, target_membership, request=None):
+    """Turn down a request to join. The request is deleted, so the person keeps
+    their TOKLAK login but has nothing at this school (and could join again with
+    the right code). The audit log keeps the record."""
+    target = _pending_target(actor_membership, target_membership)
+    audit.record("member.declined", request=request, school=actor_membership.school, target=target,
+                 summary=f"Declined {target.user.email} as {target.role.name}", metadata={"role": target.role.key})
+    target.delete()
 
 
 # ================================================================ role editor

@@ -55,6 +55,7 @@ def home(request):
             school=school, accepted_at__isnull=True, revoked_at__isnull=True, expires_at__gt=timezone.now()
         ).count()
         ctx["show_people"] = True
+        ctx["waiting_members"] = Membership.objects.filter(school=school, status=Membership.PENDING).count()
 
     if m.has_perm("subscription.manage"):
         from apps.billing.services import state as billing_state
@@ -118,8 +119,8 @@ def home(request):
     if m.has_perm("users.manage"):
         actions.append(("Invite a member", "accounts:invitations"))
         actions.append(("Manage members", "accounts:members"))
-    if m.has_perm("join.teacher_code") or m.has_perm("join.admin_link"):
-        actions.append(("Teacher code & admin link", "accounts:join_codes"))
+    if m.has_perm("join.teacher_code") or m.has_perm("join.staff_codes") or m.has_perm("join.admin_link"):
+        actions.append(("Join codes", "accounts:join_codes"))
     if m.has_perm("students.manage"):
         actions.insert(0, ("Register a student", "students:create"))
         actions.insert(1, ("Admissions", "students:admissions"))

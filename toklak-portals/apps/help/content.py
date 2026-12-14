@@ -59,7 +59,7 @@ _add("getting-started-head-admin", "Getting started as Head Admin", "getting-sta
      2. Open Settings, then School profile & branding. Check the name, motto, email, phone, address, colour and timezone, upload your logo, and press Save changes.
      3. Open Academics, then the Years & terms tab. Create the academic year (for example 2026/2027), add your terms, and press Make current on the current term.
      4. Still in Academics, press New class for each class and choose a class teacher. Add subjects in the Subjects tab, then open each class and use Assign a subject to give each subject a teacher.
-     5. Bring your staff in: open Settings, then Teacher code & admin link. Give teachers the teacher code. Share the Admin invite link privately with your Admins only. Invite other staff (accountant, librarian, nurse and so on) from Settings, then Invitations.
+     5. Bring your staff in: open Settings, then Join codes. Give teachers the teacher code. For other staff (drivers, nurses, accountants, security, gate officers and so on) turn on the code for their role and give it to them; you approve each new person on the Members page. Share the Admin invite link privately with your Admins only. You can also invite anyone by email or phone from Settings, then Invitations.
      6. Register students: Students, then Register student, or import a whole spreadsheet with Omega (Omega, then Import students from a spreadsheet).
      7. Invite parents from FamilyLink: open a guardian and press Invite to portal, then Mark as verified once you have checked who they are.
      8. Set fees: Finance, then Fees. Add each fee and press Generate invoices.
@@ -86,7 +86,7 @@ _add("getting-started-admin", "Getting started as Admin", "getting-started", "",
 
      1. Open Settings, then Two-step sign-in, and turn it on. Administrators should always use it.
      2. Open Academics and check the setup checklist at the top (year, terms, classes, subjects).
-     3. Open Settings, then Members, to see who has joined and their roles.
+     3. Open Settings, then Members, to see who has joined and their roles. People who joined with a staff join code that needs approval are listed under Waiting for approval: press Approve or Decline.
      4. Open Students to check the student list, and FamilyLink, then Awaiting verification, to verify parents.
 
      """ + OMEGA_TIP)
@@ -165,6 +165,8 @@ _add("getting-started-staff", "Getting started for other staff", "getting-starte
      "For principals, librarians, nurses, store, HR, transport, bus drivers, boarding, security and facilities staff.",
      """
      Your school gave you a role (for example Librarian, School Nurse or Security Officer). Your sidebar shows only the modules that role can open; most of your work happens in one or two of them.
+
+     Joining: ask your school office for the join code for your role (it looks like DRV-7K2P). On the TOKLAK home page press Get started, choose Staff, enter the code and press Continue. Check the school and role it shows, create your account (or sign in) and press Join (or Ask to join). If your school checks new staff first, you'll see Waiting for approval until a Head Admin or Admin approves you; then press Check again. You can also join from an invitation the school sends you.
 
      1. Open your module from the sidebar (for example Library, Health & Welfare or Security & Visitors).
      2. Use the tabs at the top to move between sections, and the form on the right to add a record. Press Save.
@@ -255,7 +257,7 @@ _add("guide-teachers-staff", "Teachers & Staff", "guide", "teachers_staff", (),
      2. Payroll (top right, for people allowed to manage payroll): set pension, NHF and PAYE rates, press Prepare payroll for a month, check each line, then Approve. You can download a Bank schedule (CSV).
      3. Staff see their own record and payslips under My staff record & payslips in the Account section of the menu.
 
-     Leave requests are handled in Human Resources. Inviting staff is done in Settings (Invitations, or the teacher code).
+     Leave requests are handled in Human Resources. Bringing in new staff is done in Settings: Join codes (a code for each staff role) or Invitations.
      """)
 
 _add("guide-classroom-activity", "Classroom Activity Centre", "guide", "classroom_activity", (),
@@ -607,7 +609,8 @@ _add("guide-settings", "Settings", "guide", "settings", (),
      - School profile & branding: name, motto, contacts, colour, timezone, logo, admission number prefix and how many days teachers may edit a register.
      - User management (Members): see members, Change a role, Remove or Restore someone.
      - Invitations: invite parents and staff by email or phone, and Revoke unused invitations.
-     - Teacher code & admin link: how staff join your school.
+     - Join codes: the teacher code, a code for each other staff role (driver, nurse, accountant, security and any custom role) with an on/off switch, Make new code and a "New staff need approval" switch, and (Head Admin only) the Admin invite link.
+     - Members also shows anyone Waiting for approval after joining with a code: Approve or Decline them.
      - Roles & permissions: see what each role can open, Create a custom role and Save permissions.
      - Audit log: every important action, with who did it and when.
 
@@ -668,23 +671,47 @@ _add("tutorial-register-student", "Register a student", "tutorial", "students", 
      """)
 
 _add("tutorial-invite-teacher", "Invite a teacher or staff member", "tutorial", "settings", ADMINS,
-     "Use the teacher code, or send an invitation for any other staff role.",
+     "Use a join code (teachers and every staff role), or send an invitation.",
      """
      Teachers: share the teacher code.
 
-     1. Open Settings, then Teacher code & admin link.
-     2. Give the teacher the code shown under Teacher code.
+     1. Open Settings, then Join codes.
+     2. Give the teacher the code shown on the Teacher card (press Copy).
      3. The teacher goes to the TOKLAK home page, presses Get started, chooses Teacher, enters the code and presses Join school.
 
-     Other staff roles (accountant, librarian, nurse and so on):
+     Other staff roles (driver, nurse, accountant, librarian, security and so on): turn on the code for their role on the same page. See the tutorial "Let drivers, nurses and other staff join with a code".
+
+     Or send a personal invitation:
 
      1. Open Settings, then Invitations.
      2. Type their email, or a phone number for people without email (sent by WhatsApp or SMS), and choose the role.
      3. Press Create invitation. It works once, for 7 days.
 
-     Admins join only with the Head Admin's private Admin invite link. If a code or link leaks, press Generate new code or Generate new link; the old one stops working.
+     Admins join only with the Head Admin's private Admin invite link. If a code or link leaks, press Make new code (or Generate new link for the admin link); the old one stops working.
 
      Omega can send invitations: "Invite ada@example.com as Librarian".
+     """)
+
+_add("tutorial-staff-join-codes", "Let drivers, nurses and other staff join with a code", "tutorial", "settings",
+     ADMINS,
+     "Add a nurse, driver, accountant or any other staff member: turn on the join code for their role and give it to them.",
+     """
+     Every staff role has its own join code, for example DRV-7K2P for Bus Driver / Escort or NRS-4HQM for School Nurse. The code tells TOKLAK which school and which role, so new staff join in the right place without you typing their details. Head Admins and Admins can do this (anyone whose role has "Turn staff join codes on or off").
+
+     1. Open Settings, then Join codes.
+     2. Find the role (for example School Nurse) and turn on the Code is off switch. A code appears.
+     3. Leave New staff need approval on (recommended). Each new person then waits until you approve them.
+     4. Press Copy and send the code to the new staff member, with the sign-up page shown at the top (Get started, then Staff, on the TOKLAK home page).
+     5. They enter the code, check "You're joining (your school) as School Nurse", create their account and press Ask to join.
+     6. You get a notification. Open Settings, then Members. Under Waiting for approval press Approve (or Decline). Approved staff can sign in straight away.
+
+     - Make new code: if a code is shared with the wrong people. The old code stops working at once; people who already joined are not affected.
+     - Turn the code off when you are not hiring. Nobody can join with it until you turn it back on.
+     - Each card shows how many people joined with the code and how many are waiting.
+     - Custom roles you create in Roles & permissions get a card too. Head Admin, Admin, Parent and Student can never have a code, nor can any role that can manage people, roles, settings or billing; use Invitations for those.
+     - The teacher code works as before: it is on and needs no approval unless you change it.
+
+     Omega can do this with you: "Turn on the nurse code", "Make a new driver code" or "Approve Ngozi". You press Confirm first. Omega never reads codes out; copy them from the Join codes page.
      """)
 
 _add("tutorial-invite-parent", "Invite and verify a parent", "tutorial", "familylink", ADMINS + ("principal",),
@@ -956,6 +983,20 @@ _add("faq-parent-join", "How does a parent join? Can parents sign up by themselv
      "Parents join only from the school's invitation.",
      """
      Parents cannot sign themselves up; this protects children's data. The school sends an invitation by email, WhatsApp or SMS (from FamilyLink, the student page, or Settings, then Invitations). The parent opens the link, creates an account and presses Accept invitation. Invitations work once and expire after 7 days; the school can send a new one.
+     """)
+
+_add("faq-add-staff", "How do I add a nurse, driver, accountant or other staff member?", "faq", "settings", ADMINS,
+     "Turn on the join code for their role in Settings, then Join codes, or send an invitation.",
+     """
+     Open Settings, then Join codes. Turn on the code for the role (for example School Nurse), press Copy and give it to the person. They press Get started, then Staff, on the TOKLAK home page and enter the code. If New staff need approval is on, approve them in Settings, then Members, under Waiting for approval. You can also send an invitation from Settings, then Invitations. See the tutorial "Let drivers, nurses and other staff join with a code".
+     """)
+
+_add("faq-waiting-approval", "I joined with a code and it says Waiting for approval", "faq", "settings", (),
+     "Your school checks new staff first. A Head Admin or Admin must approve you.",
+     """
+     Your school has asked to check new staff before they get in. The Head Admin and Admins were told when you joined. Once one of them presses Approve on the Members page, press Check again (or sign in) and you are in.
+
+     If it takes long, contact your school office. If they declined, ask them for the right code or an invitation. "That code has been turned off" means the school switched the code off or made a new one; ask for the current code.
      """)
 
 _add("faq-bus-pass", "How does my bus pass work?", "faq", "transport", ("parent",),

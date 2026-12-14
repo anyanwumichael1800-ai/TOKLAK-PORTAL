@@ -2,7 +2,7 @@
 {% block title %}Join as Teacher · TOKLAK PORTALS{% endblock %}
 {% block card %}
 <h1>Join as a Teacher</h1>
-<p class="muted small">Enter the teacher code your school gave you.</p>
+<p class="muted small">Enter the teacher code your school gave you. Other staff (drivers, nurses, accountants and so on) can use the <a href="{% url 'accounts:join_staff' %}">Staff page</a>.</p>
 <form method="post" novalidate>
   {% csrf_token %}
   {% with form=code_form %}{% include "partials/form.html" %}{% endwith %}

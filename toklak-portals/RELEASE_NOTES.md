@@ -6,7 +6,7 @@ One combined release of everything built so far. Deploy with `DEPLOY_ONCE.md`.
 
 **Foundation (A)**
 - Many schools on one platform, each completely separate; one person can belong to several schools.
-- Sign-up popup with four doors: Head Admin (registers the school), Admin (Head Admin's private link), Teacher (school's teacher code), Parent (email invitation only).
+- Sign-up popup with five doors: Head Admin (registers the school), Admin (Head Admin's private link), Teacher (school's teacher code), Staff (a join code for each staff role — drivers, nurses, accountants, security and more — with optional approval), Parent (email invitation only).
 - Head Admin can't be removed; only the Head Admin manages Admins. Roles and permissions are stored per school and editable (with anti-escalation rules).
 - 30-module navigation that shows each role only what it may open; unbuilt modules are labelled, with no fake buttons.
 - Audit log of every important action; Super Admin Console for the platform.

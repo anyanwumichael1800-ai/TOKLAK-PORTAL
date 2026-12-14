@@ -11,7 +11,9 @@ Server-rendered HTML endpoints. All POSTs need a CSRF token. "Perm" is the permi
 | GET/POST | `/accounts/password-reset/…` | public | Django reset flow via Resend |
 | GET/POST | `/accounts/register-school/` | public | New school; caller becomes Head Admin |
 | GET/POST | `/accounts/join/admin/<token>/` | public | Join as Admin via Head Admin's link |
-| GET/POST | `/accounts/join/teacher/` | public | Join as Teacher with teacher code |
+| GET/POST | `/accounts/join/teacher/` | public, wrong codes rate-limited | Join with the teacher code (any staff join code also works) |
+| GET/POST | `/accounts/join/staff/` (`?code=` prefills; `/join/staff/` redirects here) | public, wrong codes rate-limited (10 per IP per 15 min, shared with the Teacher door) | `step=check` + `code`: shows "You're joining <school> as <role>"; `step=join` + `code` (+ account fields): joins, re-checking the code |
+| GET | `/accounts/waiting/` | signed in | "Waiting for approval" page for people whose join needs approval |
 | GET | `/accounts/join/parent/` | public | Explains parent invitation |
 | GET/POST | `/accounts/invite/<token>/` | public | Accept single-use invitation |
 | GET | `/accounts/no-school/` | signed in | No membership / school suspended |
@@ -26,7 +28,8 @@ Server-rendered HTML endpoints. All POSTs need a CSRF token. "Perm" is the permi
 | POST | `/accounts/settings/members/<id>/role/` | `users.manage` + rules | Change role |
 | GET/POST | `/accounts/settings/invitations/` | `users.manage` | Create/list invitations |
 | POST | `/accounts/settings/invitations/<id>/revoke/` | `users.manage` | Revoke |
-| GET/POST | `/accounts/settings/join-codes/` | `join.teacher_code` / `join.admin_link` | View/rotate codes |
+| GET/POST | `/accounts/settings/join-codes/` | `join.teacher_code` (Teacher card) / `join.staff_codes` (other staff cards) / `join.admin_link` (admin link) | Join codes. POST `role` + `change` = `on` / `off` / `new_code` / `approval_on` / `approval_off`; legacy `rotate=teacher` / `rotate=admin` |
+| POST | `/accounts/settings/members/<id>/decide/` | `users.manage`, not your own | `decision` = `approve` / `decline` for someone waiting for approval |
 | GET | `/accounts/settings/roles/` | `roles.view` | Roles & permissions |
 | GET | `/accounts/settings/audit-log/` | `audit.view` | School audit log |
 | GET | `/accounts/integrations/` | `integrations.view` | Provider status |

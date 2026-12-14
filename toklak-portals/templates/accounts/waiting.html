@@ -1,0 +1,18 @@
+{% extends "auth_base.html" %}
+{% block title %}Waiting for approval · TOKLAK PORTALS{% endblock %}
+{% block card %}
+{% if pending %}
+<h1>Waiting for approval</h1>
+<p>Your school checks new staff before letting them in. We've told the Head Admin and Admins.</p>
+<ul class="waiting-list">
+  {% for m in pending %}<li><strong>{{ m.school.name }}</strong><br><span class="small">as {{ m.role.name }} · asked {{ m.created_at|date:"j M Y, g:i a" }}</span></li>{% endfor %}
+</ul>
+<p class="small muted">Once you're approved, press Check again (or just sign in) to go in. Taking long? Ask your school office to approve you on their Members page.</p>
+<a class="btn btn-primary btn-block" href="{% url 'dashboard:home' %}">Check again</a>
+{% else %}
+<h1>Nothing waiting</h1>
+<p>You have no requests waiting. If you were approved, you can go in now. If your school declined, ask them for the right code or an invitation.</p>
+<a class="btn btn-primary btn-block" href="{% url 'dashboard:home' %}">Go to my school</a>
+{% endif %}
+<form method="post" action="{% url 'accounts:logout' %}" style="margin-top:.75rem">{% csrf_token %}<button class="btn btn-block">Log out</button></form>
+{% endblock %}

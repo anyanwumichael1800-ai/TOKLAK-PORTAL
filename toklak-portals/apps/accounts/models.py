@@ -112,7 +112,10 @@ class Membership(TimeStampedModel):
 
     ACTIVE = "active"
     REMOVED = "removed"
-    STATUS_CHOICES = [(ACTIVE, "Active"), (REMOVED, "Removed")]
+    # Joined with a staff join code that needs approval. A pending member has NO
+    # access: TenantMiddleware and every other check only accept ACTIVE.
+    PENDING = "pending"
+    STATUS_CHOICES = [(ACTIVE, "Active"), (REMOVED, "Removed"), (PENDING, "Waiting for approval")]
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memberships")
     school = models.ForeignKey("tenants.School", on_delete=models.CASCADE, related_name="memberships")
@@ -120,6 +123,9 @@ class Membership(TimeStampedModel):
     # The single protected owner of the school. Cannot be removed or demoted.
     is_head = models.BooleanField(default=False)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=ACTIVE, db_index=True)
+    # The staff join code this person used (for "how many joined with it").
+    joined_with = models.ForeignKey("accounts.StaffJoinCode", null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="memberships")
 
     class Meta:
         constraints = [
@@ -182,3 +188,37 @@ class Invitation(TimeStampedModel):
     @property
     def is_usable(self):
         return self.accepted_at is None and self.revoked_at is None and self.expires_at > timezone.now()
+
+
+class StaffJoinCode(TimeStampedModel):
+    """A school's sign-up code for one staff role, e.g. DRV-7K2P for Bus Driver.
+
+    Codes are unique across the platform, so the code alone identifies the school
+    and the role. One per role, created the first time it is needed (off by
+    default). The Teacher role's code value stays in School.teacher_join_code
+    (so existing teachers' instructions keep working); its row here only holds the
+    switches, and `code` is left empty. Never written to logs."""
+
+    school = models.ForeignKey("tenants.School", on_delete=models.CASCADE, related_name="staff_join_codes")
+    role = models.OneToOneField(Role, on_delete=models.CASCADE, related_name="join_code")
+    code = models.CharField(max_length=12, unique=True, null=True, blank=True)
+    active = models.BooleanField(default=False)
+    requires_approval = models.BooleanField(default=True)
+    rotated_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+
+    class Meta:
+        ordering = ["role__name"]
+
+    def __str__(self):
+        return f"Join code for {self.role.name} ({self.school})"
+
+    @property
+    def is_teacher(self):
+        return self.role.key == "teacher"
+
+    @property
+    def value(self):
+        """The code people type."""
+        return self.school.teacher_join_code if self.is_teacher else (self.code or "")

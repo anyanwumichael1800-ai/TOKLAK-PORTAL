@@ -1,0 +1,39 @@
+{% extends "auth_base.html" %}
+{% block title %}Join as staff · TOKLAK PORTALS{% endblock %}
+{% block card %}
+{% if found %}
+<h1>Check before you join</h1>
+<div class="join-confirm">
+  <p class="small muted" style="margin:0">You're joining</p>
+  <p class="join-school">{{ found.school.name }}</p>
+  <p style="margin:0">as <strong>{{ found.role.name }}</strong></p>
+</div>
+{% if found.approval %}
+<div class="alert alert-info">The school checks new staff first. After you join, a Head Admin or Admin approves you, then you can sign in and start.</div>
+{% endif %}
+{% if join_error %}<div class="alert alert-error">{{ join_error }}</div>{% endif %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="code" value="{{ found.code }}">
+  <input type="hidden" name="step" value="join">
+  {% if account_form %}
+  <p class="small muted">Create your TOKLAK account.</p>
+  {% with form=account_form %}{% include "partials/form.html" %}{% endwith %}
+  <p class="small muted">Already have an account? <a href="{% url 'accounts:login' %}?next={% url 'accounts:join_staff' %}%3Fcode%3D{{ found.code|urlencode }}">Sign in first</a>.</p>
+  {% else %}<p class="small">Signed in as {{ request.user.email }}.</p>{% endif %}
+  <button class="btn btn-primary btn-block">{% if found.approval %}Ask to join{% else %}Join {{ found.school.name }}{% endif %}</button>
+</form>
+<p class="small" style="margin-top:1rem"><a href="{% url 'accounts:join_staff' %}">Not right? Enter a different code</a></p>
+{% else %}
+<h1>Join as staff</h1>
+<p class="muted small">Drivers, nurses, accountants, security, gate officers and other staff: enter the join code for your role. Your school office gives it to you.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="step" value="check">
+  {% with form=code_form %}{% include "partials/form.html" %}{% endwith %}
+  <button class="btn btn-primary btn-block">Continue</button>
+</form>
+<p class="small muted" style="margin-top:1rem">Teacher? You can enter your teacher code here, or use the <a href="{% url 'accounts:join_teacher' %}">Teacher page</a>.
+{% if not request.user.is_authenticated %}Already have an account? <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Sign in first</a>.{% else %}Signed in as {{ request.user.email }}.{% endif %}</p>
+{% endif %}
+{% endblock %}

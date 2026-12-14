@@ -60,6 +60,11 @@ PAGES = {
     "my_payslips": ("staff:me", "My staff record and payslips", None),
     "members": ("accounts:members", "People and roles", None),
     "invitations": ("accounts:invitations", "Invitations", None),
+    "join_codes": ("accounts:join_codes", "Join codes: the code for each staff role (teacher, driver, nurse, "
+                   "accountant, security, gate officer, custom roles), turn codes on/off, make a new code, approval "
+                   "setting; the admin invite link", None),
+    "staff_waiting": ("accounts:members", "Staff waiting for approval after joining with a code (Members page)",
+                      None),
     "roles": ("accounts:roles", "Roles and permissions", None),
     "settings": ("accounts:settings", "Settings", None),
     "school_profile": ("accounts:school_profile", "School profile settings and school logo upload", None),

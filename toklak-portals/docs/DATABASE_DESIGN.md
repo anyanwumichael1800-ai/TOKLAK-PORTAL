@@ -11,7 +11,8 @@ Postgres (Supabase). All tables in `public`, RLS enabled deny-all (see ARCHITECT
 | `accounts_permission` | Permission codes seeded from registry | `code` unique |
 | `accounts_role` | Per-school role | unique (`school`, `key`) |
 | `accounts_role_permissions` | Role ↔ permission | |
-| `accounts_membership` | User ↔ school with one role; `is_head`; `status` active/removed | unique (`user`, `school`); **at most one `is_head=true` per school** (partial unique) |
+| `accounts_membership` | User ↔ school with one role; `is_head`; `status` active/removed/pending (pending = joined with a code that needs approval: no access); `joined_with` → staff join code | unique (`user`, `school`); **at most one `is_head=true` per school** (partial unique) |
+| `accounts_staffjoincode` | Sign-up code per staff role (0.9.6): `code` like `DRV-7K2P`, `active`, `requires_approval`, `rotated_at`, `created_by` | one per role (`role` one-to-one); `code` unique across the platform; Teacher row keeps `code` empty (value stays in `tenants_school.teacher_join_code`) |
 | `accounts_invitation` | Single-use, email-bound, 7-day invitation | `token` unique |
 | `core_auditlog` | Append-only action log | index (`school`, `-created_at`); ORM blocks update/delete |
 | `toklak_cache` | Shared cache (login throttling) | created by `createcachetable` |

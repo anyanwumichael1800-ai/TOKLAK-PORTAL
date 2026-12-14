@@ -27,6 +27,7 @@
   {% if open_applications is not None %}<a class="card kpi door" href="{% url 'students:admissions' %}"><div class="label">Open applications</div><div class="value">{{ open_applications }}</div></a>{% endif %}
   {% if results_waiting %}<a class="card kpi door" href="{% url 'results:home' %}"><div class="label">Results awaiting approval</div><div class="value">{{ results_waiting }}</div></a>{% endif %}
   {% if unverified_guardians is not None %}<a class="card kpi door" href="{% url 'familylink:guardians' %}?v=unverified"><div class="label">Guardians awaiting verification</div><div class="value">{{ unverified_guardians }}</div></a>{% endif %}
+  {% if waiting_members %}<a class="card kpi door" href="{% url 'accounts:members' %}#waiting"><div class="label">Staff waiting for approval</div><div class="value">{{ waiting_members }}</div></a>{% endif %}
   {% if show_people %}<div class="card kpi"><div class="label">Active members</div><div class="value">{{ member_total }}</div></div>{% endif %}
 </div>
 {% endif %}

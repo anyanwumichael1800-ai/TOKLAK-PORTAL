@@ -82,6 +82,9 @@ Every operations section opens for the Head Admin; role limits; new roles added 
 
 Browser walkthrough (0.8.0): head adds a fee, bank details, generates 4 invoices, records a transfer payment; adds a shirt with sizes, sells 2 (live total), receipt; billing page; AI page "not configured"; imports a 3-row CSV (1 ok, 1 duplicate, 1 error → 1 imported); library loan; certificate issued and verified in a private window; teacher on a phone raises a hidden-name complaint and requests leave; parent on a phone sees one invoice. No console errors.
 
+### 0.9.6 staff join codes (`tests/test_staff_join.py`, 41 tests)
+`CodeTests` (code → school + role, format, typed variants, lazy/off by default, rotated/off codes refused, clash retry, suspended school), `WhoCanJoinTests` (Head Admin/Admin/Parent/Student never, even by tampered POST or a forced DB row; role that gains `users.manage` stops working; custom roles), `StaffDoorTests` (landing door, check → confirm → join, approval, straight-in, signed-in users, wrong/tampered codes, rate limit on both doors), `TeacherCodeTests` (existing code unchanged, switches, legacy rotate button), `ApprovalTests` (no access while waiting, approve, decline, permissions, invitation lets them in, counts), `JoinCodesPageTests` (permissions, switches, audit without codes, `sync_permissions` for existing schools), `OmegaAndHelpTests`.
+
 ### 0.9 suites
 `test_ai_agent.py` (actions, memory, API, dock), `test_channels.py` (Termii/WhatsApp request shapes, preferences, phone invitations, meter), `test_pwa.py`, `test_reports.py` (analytics, CSV safety, PDFs, notices), `test_planning.py`, `test_cbt.py`, `test_safeguard.py`, `test_staff.py`, `test_languages.py`, plus edit-screen tests in `test_phase_h.py`.
 

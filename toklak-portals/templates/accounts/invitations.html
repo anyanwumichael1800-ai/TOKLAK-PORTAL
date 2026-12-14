@@ -5,7 +5,7 @@
 <div class="grid grid-2">
   <div class="card">
     <h2>Invite by email</h2>
-    <p class="small muted">Single-use, valid for 7 days, and only works for the email you enter. Admins join through the Head Admin's invite link instead; teachers can also join with the teacher code.</p>
+    <p class="small muted">Single-use, valid for 7 days, and only works for the email you enter. Admins join through the Head Admin's invite link instead; teachers and other staff can also join with a join code (Settings → Join codes).</p>
     <form method="post" novalidate>{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Create invitation</button></form>
   </div>
   <div class="card table-wrap">

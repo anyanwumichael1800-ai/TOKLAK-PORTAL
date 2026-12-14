@@ -24,7 +24,7 @@ from apps.tenants.models import School
 from . import services, twofactor, verification
 from .decorators import require_perm, school_required
 from .forms import (AccountFieldsForm, ChangeRoleForm, InvitationForm, LoginForm, ProfileForm,
-                    SchoolProfileForm, SchoolRegistrationForm, TeacherCodeForm)
+                    SchoolProfileForm, SchoolRegistrationForm, StaffCodeForm, TeacherCodeForm)
 from .models import Invitation, Membership, Role, User
 
 # ------------------------------------------------------------------ auth
@@ -239,20 +239,108 @@ def join_admin(request, token):
     return render(request, "accounts/join_admin.html", {"school": school, "account_form": account_form})
 
 
+JOIN_CODE_FAIL_LIMIT = 10  # wrong codes per IP address per LOGIN_RATE_LIMIT_WINDOW_SECONDS (15 min)
+TOO_MANY_CODES = "Too many wrong codes. Please wait 15 minutes and try again."
+
+
+def _code_fail_key(request):
+    return f"join-code-fail:{_client_ip(request)}"
+
+
+def _code_throttled(request):
+    if cache.get(_code_fail_key(request), 0) >= JOIN_CODE_FAIL_LIMIT:
+        audit.record("join.code_throttled", request=request)
+        return True
+    return False
+
+
+def _code_failed(request):
+    key = _code_fail_key(request)
+    cache.set(key, cache.get(key, 0) + 1, settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS)
+
+
+def _after_code_join(request, user, m):
+    """Active member → into the school. Waiting for approval → the waiting page."""
+    if m.status == Membership.PENDING:
+        if not request.user.is_authenticated:
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        messages.success(request, f"Request sent to {m.school.name}.")
+        return redirect("accounts:waiting")
+    return _finish_join(request, user, m.school, f"Welcome to {m.school.name}. You joined as {m.role.name}.")
+
+
 def join_teacher(request):
-    """'Teacher' door: needs the school's teacher code."""
+    """'Teacher' door: the school's teacher code (any staff join code works here too)."""
     account_form = None if request.user.is_authenticated else AccountFieldsForm(request.POST or None)
     code_form = TeacherCodeForm(request.POST or None)
     if request.method == "POST" and code_form.is_valid() and (account_form is None or account_form.is_valid()):
+        if _code_throttled(request):
+            code_form.add_error("teacher_code", TOO_MANY_CODES)
+        else:
+            try:
+                with transaction.atomic():
+                    user = _signup_or_current_user(request, account_form)
+                    m = services.join_with_code(user, code_form.cleaned_data["teacher_code"], request=request)
+            except services.MembershipError as exc:
+                if isinstance(exc, services.InvalidJoinCode):
+                    _code_failed(request)
+                code_form.add_error("teacher_code", str(exc))
+            else:
+                return _after_code_join(request, user, m)
+    return render(request, "accounts/join_teacher.html", {"account_form": account_form, "code_form": code_form})
+
+
+def join_staff(request):
+    """'Staff' door: enter the code for your role → "You're joining X as Y" → join.
+
+    Step 1 checks the code (rate-limited) and shows the school and role. Step 2
+    creates the account (or uses the signed-in one) and joins; the code is checked
+    again, so a changed hidden field gets nowhere. A code that needs approval
+    creates a waiting membership with no access."""
+    step = request.POST.get("step", "") if request.method == "POST" else ""
+    code_form = StaffCodeForm(request.POST or None, initial={"code": request.GET.get("code", "")[:20]})
+    ctx = {"code_form": code_form, "account_form": None, "found": None}
+    if step not in ("check", "join") or not code_form.is_valid():
+        return render(request, "accounts/join_staff.html", ctx)
+    if _code_throttled(request):
+        code_form.add_error("code", TOO_MANY_CODES)
+        return render(request, "accounts/join_staff.html", ctx)
+    code = code_form.cleaned_data["code"]
+    try:
+        school, role, _jc, approval = services.check_join_code(code)
+    except services.MembershipError as exc:
+        if isinstance(exc, services.InvalidJoinCode):
+            _code_failed(request)
+        code_form.add_error("code", str(exc))
+        return render(request, "accounts/join_staff.html", ctx)
+    from .joincodes import normalize
+    ctx["found"] = {"school": school, "role": role, "approval": approval, "code": normalize(code)}
+    if not request.user.is_authenticated:
+        ctx["account_form"] = AccountFieldsForm(request.POST if step == "join" else None)
+    if step == "join" and (ctx["account_form"] is None or ctx["account_form"].is_valid()):
         try:
             with transaction.atomic():
-                user = _signup_or_current_user(request, account_form)
-                m = services.join_with_teacher_code(user, code_form.cleaned_data["teacher_code"], request=request)
+                user = _signup_or_current_user(request, ctx["account_form"])
+                m = services.join_with_code(user, code, request=request)
         except services.MembershipError as exc:
-            code_form.add_error("teacher_code", str(exc))
+            if isinstance(exc, services.InvalidJoinCode):
+                _code_failed(request)
+                ctx["found"] = None
+                code_form.add_error("code", str(exc))
+            else:
+                ctx["join_error"] = str(exc)
         else:
-            return _finish_join(request, user, m.school, f"Welcome to {m.school.name}. You joined as Teacher.")
-    return render(request, "accounts/join_teacher.html", {"account_form": account_form, "code_form": code_form})
+            return _after_code_join(request, user, m)
+    return render(request, "accounts/join_staff.html", ctx)
+
+
+@login_required
+def waiting(request):
+    """Someone who joined with a code that needs approval. They can't open
+    anything at that school until a Head Admin or Admin lets them in."""
+    pending = (Membership.objects.filter(user=request.user, status=Membership.PENDING)
+               .select_related("school", "role").order_by("-created_at"))
+    return render(request, "accounts/waiting.html", {"pending": pending})
 
 
 def parent_info(request):
@@ -293,6 +381,9 @@ def no_school(request):
         return redirect("dashboard:home")
     if request.user.is_platform_admin and not request.school_suspended:
         return redirect("platform_admin:overview")
+    if not request.school_suspended and Membership.objects.filter(user=request.user,
+                                                                  status=Membership.PENDING).exists():
+        return redirect("accounts:waiting")
     return render(request, "accounts/no_school.html", {"suspended": request.school_suspended})
 
 
@@ -410,11 +501,34 @@ def members(request):
         except services.MembershipError:
             manageable = False
         rows.append((m, manageable))
+    waiting = (Membership.objects.filter(school=request.school, status=Membership.PENDING)
+               .select_related("user", "role").order_by("created_at"))
     return render(request, "accounts/members.html", {
         "page": page, "rows": rows, "roles": Role.objects.filter(school=request.school),
         "role_filter": role_filter, "q": q, "show_removed": show_removed,
-        "role_form": ChangeRoleForm(school=request.school),
+        "role_form": ChangeRoleForm(school=request.school), "waiting": waiting,
     })
+
+
+@require_perm("users.manage")
+@require_POST
+def member_decide(request, pk):
+    """Approve or decline someone who joined with a code that needs approval."""
+    target = get_object_or_404(Membership.objects.select_related("user", "role"), pk=pk, school=request.school,
+                               status=Membership.PENDING)
+    decision = request.POST.get("decision")
+    try:
+        if decision == "approve":
+            services.approve_member(actor_membership=request.membership, target_membership=target, request=request)
+            messages.success(request, f"{target.user} is in. They joined as {target.role.name}.")
+        elif decision == "decline":
+            services.decline_member(actor_membership=request.membership, target_membership=target, request=request)
+            messages.success(request, f"You declined {target.user}'s request to join.")
+        else:
+            raise services.MembershipError("Choose Approve or Decline.")
+    except services.MembershipError as exc:
+        messages.error(request, str(exc))
+    return redirect("accounts:members")
 
 
 @require_perm("users.manage")
@@ -497,26 +611,53 @@ def invitation_revoke(request, pk):
 
 @school_required
 def join_codes(request):
+    """Join codes: the teacher code, a code for every other staff role, and the
+    Head Admin's admin link. Each part is shown only to those allowed to manage it."""
+    from . import joincodes
     m = request.membership
-    can_teacher, can_admin = m.has_perm("join.teacher_code"), m.has_perm("join.admin_link")
-    if not (can_teacher or can_admin):
+    can_teacher, can_staff = m.has_perm("join.teacher_code"), m.has_perm("join.staff_codes")
+    can_admin = m.has_perm("join.admin_link")
+    if not (can_teacher or can_staff or can_admin):
         raise PermissionDenied
     if request.method == "POST":
         which = request.POST.get("rotate")
-        if which == "teacher" and can_teacher:
-            request.school.rotate_teacher_code()
-            audit.record("join.teacher_code_rotated", request=request, target=request.school)
-            messages.success(request, "New teacher code created. The old code no longer works.")
-        elif which == "admin" and can_admin:
+        if which == "admin":
+            if not can_admin:
+                raise PermissionDenied
             request.school.rotate_admin_invite()
             audit.record("join.admin_link_rotated", request=request, target=request.school)
             messages.success(request, "New admin invite link created. The old link no longer works.")
+            return redirect("accounts:join_codes")
+        if which == "teacher":  # the original button, kept working
+            role, what = Role.objects.filter(school=request.school, key=joincodes.TEACHER).first(), "new_code"
         else:
+            role = Role.objects.filter(school=request.school, pk=request.POST.get("role") or 0).first()
+            what = request.POST.get("change", "")
+        if role is None or not joincodes.can_manage(m, role):
             raise PermissionDenied
-        return redirect("accounts:join_codes")
+        try:
+            joincodes.change(m, role, what, request=request)
+        except joincodes.JoinCodeError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, {
+                "on": f"The {role.name} code is on. Give it to new {role.name} staff.",
+                "off": f"The {role.name} code is off. Nobody can join with it until you turn it back on.",
+                "new_code": f"New {role.name} code made. The old code stopped working.",
+                "approval_on": f"New {role.name} staff will wait until a Head Admin or Admin approves them.",
+                "approval_off": f"New {role.name} staff will get in straight away.",
+            }[what])
+        return redirect(f"{reverse('accounts:join_codes')}#code-{role.pk}")
+    rows, blocked = joincodes.rows_for(m) if (can_teacher or can_staff) else ([], [])
     admin_link = (request.build_absolute_uri(reverse("accounts:join_admin", args=[request.school.admin_invite_token]))
                   if can_admin else None)
-    return render(request, "accounts/join_codes.html", {"can_teacher": can_teacher, "admin_link": admin_link})
+    return render(request, "accounts/join_codes.html", {
+        "can_teacher": can_teacher, "can_staff": can_staff, "admin_link": admin_link, "rows": rows,
+        "blocked": blocked, "staff_link": request.build_absolute_uri(reverse("accounts:join_staff")),
+        "teacher_link": request.build_absolute_uri(reverse("accounts:join_teacher")),
+        "waiting": Membership.objects.filter(school=request.school, status=Membership.PENDING).count()
+        if m.has_perm("users.manage") else 0,
+    })
 
 
 @require_perm("roles.view")

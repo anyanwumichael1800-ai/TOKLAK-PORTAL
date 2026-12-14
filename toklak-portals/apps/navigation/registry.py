@@ -168,6 +168,7 @@ ACTION_PERMISSIONS = {
     "audit.view": "View the school audit log",
     "join.teacher_code": "View and rotate the teacher join code",
     "join.admin_link": "View and rotate the admin invite link",
+    "join.staff_codes": "Turn staff join codes on or off, make new codes and choose whether new staff need approval",
     "integrations.view": "View integration status for the school",
     "students.manage": "Register and edit students; run admissions",
     "familylink.manage": "Manage families, guardians and guardian links",

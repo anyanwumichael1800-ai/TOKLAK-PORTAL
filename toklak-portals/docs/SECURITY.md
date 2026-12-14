@@ -91,7 +91,14 @@
 3. Confirm the Integrations page shows "Configured" and the feature works.
 4. Revoke the old key at the provider.
 Paystack: after rotating the secret key, webhooks signed with the old key are rejected; nothing else changes. OpenAI: rotate any time.
-Teacher code / admin link: rotate from Settings → Teacher code & admin link (old one stops working instantly).
+Teacher code / staff join codes / admin link: Settings → Join codes. "Make new code" (or "Generate new link") stops the old one instantly; a staff code can also be switched off.
+
+## Staff join codes (0.9.6)
+- One code per staff role, unique across the platform (`ABC-XXXX`, 4 characters from a 32-letter alphabet). Off until a Head Admin/Admin turns it on; "New staff need approval" is on by default, so a guessed or leaked code only produces a request that someone must approve.
+- Wrong codes are limited to 10 per IP address per 15 minutes across the Teacher and Staff doors (`join.code_throttled` is audited). A wrong code never creates an account.
+- Codes can never grant Head Admin, Admin, Parent, Student, or any role that holds `users.manage`, `roles.manage`, `school.settings`, `join.admin_link`, `join.teacher_code`, `join.staff_codes`, `subscription.manage` or `integrations.view`. Checked when the code is made, when it is used and when the person is approved.
+- Waiting members (`status = pending`) have no access: the tenant middleware and every query use `status = active` only.
+- Code values are never written to the audit log, and Omega never reads them (the page is on Omega's blocklist; its tools return on/off state only).
 
 ## Open items
 See KNOWN_ISSUES.md (email verification, 2FA, per-IP global rate limits, Content-Security-Policy header).

@@ -1,27 +1,83 @@
 {% extends "app_base.html" %}
 {% block page_title %}Join codes{% endblock %}
 {% block content %}
-<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>Teacher code & admin link</h1></div></div>
-<div class="grid grid-2">
-  {% if can_teacher %}
-  <div class="card">
-    <h2>Teacher code</h2>
-    <p class="small muted">Teachers enter this code on the "Teacher" sign-up page to join {{ request.school.name }}.</p>
-    <div class="codebox">{{ request.school.teacher_join_code }}</div>
-    <form method="post" style="margin-top:1rem" onsubmit="return confirm('Create a new code? The current code will stop working immediately.')">{% csrf_token %}
-      <button class="btn" name="rotate" value="teacher">Generate new code</button>
-    </form>
-  </div>
-  {% endif %}
-  {% if admin_link %}
-  <div class="card">
-    <h2>Admin invite link <span class="badge badge-warn">Head Admin only</span></h2>
-    <p class="small muted">Anyone who opens this link can join as Admin. Share it privately.</p>
-    <div class="linkbox">{{ admin_link }}</div>
-    <form method="post" style="margin-top:1rem" onsubmit="return confirm('Create a new link? The current link will stop working immediately.')">{% csrf_token %}
-      <button class="btn" name="rotate" value="admin">Generate new link</button>
-    </form>
-  </div>
-  {% endif %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>Join codes</h1></div>
+  {% if "users.manage" in request.membership.permission_codes %}<a class="btn" href="{% url 'accounts:members' %}">Members</a>{% endif %}</div>
+
+{% if rows %}
+<div class="card" style="margin-bottom:1rem">
+  <p style="margin-top:0">Give each new staff member the code for their role. They open TOKLAK, press <strong>Get started</strong>, choose <strong>Staff</strong> (teachers can choose <strong>Teacher</strong>), and enter the code. The code tells TOKLAK which school and which role, so they join in the right place.</p>
+  <p class="small muted" style="margin-bottom:0">Staff sign-up page: <span class="linkbox" style="display:inline-block;padding:.15rem .5rem">{{ staff_link }}</span>
+    <button type="button" class="btn btn-sm" data-copy="{{ staff_link }}" onclick="toklakCopy(this)">Copy link</button></p>
 </div>
+{% if waiting %}<div class="alert alert-info"><strong>{{ waiting }} {% if waiting == 1 %}person is{% else %}people are{% endif %} waiting for approval.</strong> <a href="{% url 'accounts:members' %}#waiting">Approve or decline them</a>.</div>{% endif %}
+
+<div class="join-grid">
+  {% for r in rows %}
+  <section class="card join-card{% if not r.on %} is-off{% endif %}" id="code-{{ r.role.pk }}" aria-labelledby="code-h-{{ r.role.pk }}">
+    <div class="section-title">
+      <h2 id="code-h-{{ r.role.pk }}">{{ r.role.name }}</h2>
+      {% if r.on %}<span class="badge badge-ok">On</span>{% else %}<span class="badge">Off</span>{% endif %}
+    </div>
+    {% if r.value %}
+    <div class="code-row">
+      <span class="codebox{% if not r.on %} codebox-off{% endif %}">{{ r.value }}</span>
+      {% if r.on %}<button type="button" class="btn btn-sm" data-copy="{{ r.value }}" onclick="toklakCopy(this)" aria-label="Copy the {{ r.role.name }} code">Copy</button>{% endif %}
+    </div>
+    {% if not r.on %}<p class="small muted">Off: nobody can join with this code until you turn it on.</p>{% endif %}
+    {% else %}
+    <p class="small muted">No code yet. Turn it on to make one.</p>
+    {% endif %}
+    {% if r.value or r.joined or r.waiting %}<p class="small muted">{{ r.joined }} joined with this code{% if r.waiting %} · <a href="{% url 'accounts:members' %}#waiting">{{ r.waiting }} waiting for approval</a>{% endif %}</p>{% endif %}
+
+    <form method="post" class="switch-row">{% csrf_token %}<input type="hidden" name="role" value="{{ r.role.pk }}">
+      <button class="switch{% if r.on %} is-on{% endif %}" name="change" value="{% if r.on %}off{% else %}on{% endif %}"
+              role="switch" aria-checked="{% if r.on %}true{% else %}false{% endif %}" aria-label="{{ r.role.name }} code on"
+              {% if r.on %}onclick="return confirm('Turn off the {{ r.role.name|escapejs }} code? Nobody can join with it until you turn it back on.')"{% endif %}><span class="knob"></span></button>
+      <span>Code is {% if r.on %}on{% else %}off{% endif %}</span>
+    </form>
+    <form method="post" class="switch-row">{% csrf_token %}<input type="hidden" name="role" value="{{ r.role.pk }}">
+      <button class="switch{% if r.approval %} is-on{% endif %}" name="change" value="{% if r.approval %}approval_off{% else %}approval_on{% endif %}"
+              role="switch" aria-checked="{% if r.approval %}true{% else %}false{% endif %}" aria-label="New {{ r.role.name }} staff need approval"><span class="knob"></span></button>
+      <span>New staff need approval<br><span class="small muted">{% if r.approval %}On: a Head Admin or Admin lets each one in.{% else %}Off: they get in straight away.{% endif %}</span></span>
+    </form>
+    {% if r.value %}
+    <form method="post" style="margin-top:.75rem" onsubmit="return confirm('Make a new {{ r.role.name|escapejs }} code? The current code will stop working immediately. People who already joined are not affected.')">{% csrf_token %}
+      <input type="hidden" name="role" value="{{ r.role.pk }}">
+      <button class="btn btn-sm" name="change" value="new_code">Make new code</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+<p class="small muted" style="margin-top:.75rem">If a code gets shared with the wrong people, press <strong>Make new code</strong> or turn it off. Keep <strong>New staff need approval</strong> on unless you trust everyone who has the code.</p>
+{% if blocked %}
+<details class="card" style="margin-top:1rem">
+  <summary><strong>Roles that can't have a code ({{ blocked|length }})</strong></summary>
+  <ul class="small" style="margin-bottom:0">
+    {% for role, reason in blocked %}<li><strong>{{ role.name }}</strong>: {{ reason }}</li>{% endfor %}
+  </ul>
+  <p class="small muted" style="margin-bottom:0">New custom roles you create in <a href="{% url 'accounts:roles' %}">Roles &amp; permissions</a> appear above automatically.</p>
+</details>
+{% endif %}
+{% endif %}
+
+{% if admin_link %}
+<div class="card" style="margin-top:1rem">
+  <h2>Admin invite link <span class="badge badge-warn">Head Admin only</span></h2>
+  <p class="small muted">Anyone who opens this link can join as Admin. Share it privately.</p>
+  <div class="linkbox">{{ admin_link }}</div>
+  <form method="post" style="margin-top:1rem" onsubmit="return confirm('Create a new link? The current link will stop working immediately.')">{% csrf_token %}
+    <button class="btn" name="rotate" value="admin">Generate new link</button>
+  </form>
+</div>
+{% endif %}
+<script>
+function toklakCopy(btn) {
+  var text = btn.getAttribute("data-copy"), label = btn.textContent;
+  function done() { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = label; }, 1500); }
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, function () { window.prompt("Copy this:", text); }); }
+  else { window.prompt("Copy this:", text); }
+}
+</script>
 {% endblock %}

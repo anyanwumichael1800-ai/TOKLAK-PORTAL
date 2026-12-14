@@ -220,6 +220,18 @@ Statuses: NOT STARTED · PLANNED · IN PROGRESS · IMPLEMENTED · TESTED · VERI
 | Audited edit screens for operations records | TESTED | `EditTests` |
 | Yorùbá / Igbo / Hausa (navigation + parent pages) | VERIFIED | test_languages.py + screenshot. **Native-speaker review pending** |
 
+## 0.9.6 — Staff self sign-up with join codes
+
+| Feature | Status | Evidence |
+|---|---|---|
+| A join code per staff role (`DRV-7K2P`), unique across the platform; off by default; teacher code unchanged | TESTED | `CodeTests`, `TeacherCodeTests` |
+| Head Admin / Admin / Parent / Student and admin-level roles can never have or use a code | TESTED | `WhoCanJoinTests` |
+| "Staff" door on the landing popup; check → "You're joining X as Y" → join; rate-limited wrong codes | TESTED | `StaffDoorTests` |
+| "New staff need approval": waiting members have no access; approve / decline on Members; notices; audit | TESTED | `ApprovalTests` |
+| Join codes page (switches, Make new code, copy, counts), `join.staff_codes`, `sync_permissions` | TESTED | `JoinCodesPageTests` |
+| Omega: `join_codes_status`, `join_requests`, `set_join_code`, `decide_join_request`; help tutorial + FAQs | TESTED | `OmegaAndHelpTests` |
+| Pages on a phone (Join codes cards, Staff door) | **Rendered with the test client only** | Needs a look on a real phone |
+
 ## 0.9.5 — Gate clocking (staff and students)
 
 | Feature | Status | Evidence |

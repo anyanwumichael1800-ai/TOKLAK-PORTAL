@@ -59,7 +59,7 @@ Django connects as the database owner and enforces tenant isolation in the appli
 |---|---|---|
 | D1 | Django + server-rendered templates (HTMX/Alpine) instead of the spec's Next.js | Product owner's choice; one codebase, simpler hosting. |
 | D2 | Supabase used as managed Postgres via `DATABASE_URL`; Supabase Auth not used | Django auth already provides sessions, hashing, password reset; avoids two user stores. |
-| D3 | Four sign-up doors: Head Admin (registers school), Admin (Head Admin's invite link), Teacher (teacher code), Parent (email invitation) | Product owner's rules. Parents can't self-join, to protect children's data. |
+| D3 | Five sign-up doors: Head Admin (registers school), Admin (Head Admin's invite link), Teacher (teacher code), Staff (a join code per staff role, 0.9.6), Parent (email invitation) | Product owner's rules. Parents can't self-join, to protect children's data. |
 | D4 | Head Admin cannot be removed or changed; only Head Admin removes/changes Admins; nobody manages themselves | Product owner's rules, enforced in `services.check_can_manage` and by a DB constraint (one head per school). |
 | D5 | Admin invite link visible only to Head Admin (`join.admin_link`); teacher code visible to Head Admin and Admins | Otherwise any Admin could mint more Admins. It's a DB permission, so it can be changed per school. |
 | D6 | Super Admin Console at `/platform/`, outside school navigation | Spec §5.30. |
@@ -70,3 +70,4 @@ Django connects as the database owner and enforces tenant isolation in the appli
 | D11 | OpenAI called over plain HTTPS (`requests`), no SDK | Fewer dependencies; easy to mock; model chosen by `OPENAI_MODEL`. |
 | D12 | AI may only *propose* changes; people confirm | Spec rule: consequential actions need explicit confirmation; permissions re-checked at execution. |
 | D13 | Operations modules (Phase H) built on one declarative section framework (`apps/ops/sections.py`) | Consistent permissions, scoping, auditing and tenant-safe forms across 11 modules with little code. |
+| D14 | Staff join codes (`apps/accounts/joincodes.py`): one platform-unique code per role (`DRV-7K2P`), off until turned on, approval on by default; never for Head Admin, Admin, Parent, Student or any role holding `users.manage`, `roles.manage`, `school.settings`, `join.*`, `subscription.manage` or `integrations.view` (re-checked at join and at approval). Teacher code value stays in `School.teacher_join_code`. Waiting members use `Membership.status = pending`, which every access check already treats as "no access" (all checks require `active`). | Lets any staff role self-join without opening a path to admin powers; 4 random characters are guessable only with the rate limit and approval in place, so approval is the default. |

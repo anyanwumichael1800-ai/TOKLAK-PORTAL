@@ -12,6 +12,37 @@
   <button class="btn">Filter</button>
   {% if show_removed %}<a class="btn" href="{% url 'accounts:members' %}">Show active members</a>{% else %}<a class="btn" href="?show=removed">Show removed members</a>{% endif %}
 </form>
+{% if waiting and not show_removed %}
+<section class="card" id="waiting" style="margin-bottom:1rem" aria-labelledby="waiting-h">
+  <div class="section-title"><h2 id="waiting-h">Waiting for approval <span class="badge badge-warn">{{ waiting|length }}</span></h2></div>
+  <p class="small muted">These people joined with a join code that needs approval. They can't open anything until you approve them. Check you know who they are first.</p>
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>Name</th><th>Email</th><th>Wants to join as</th><th>Asked</th><th></th></tr></thead>
+    <tbody>
+    {% for w in waiting %}
+      <tr id="waiting-{{ w.pk }}">
+        <td><span class="name-cell">{% avatar w.user 32 %}<span>{{ w.user.full_name }}</span></span></td>
+        <td class="small">{{ w.user.email }}</td>
+        <td>{{ w.role.name }}</td>
+        <td class="small muted">{{ w.created_at|date:"j M Y, g:i a" }}</td>
+        <td style="white-space:nowrap">
+          {% if w.user_id != request.user.pk %}
+          <form method="post" action="{% url 'accounts:member_decide' w.pk %}" class="inline-form">{% csrf_token %}
+            <button class="btn btn-sm btn-primary" name="decision" value="approve">Approve</button>
+          </form>
+          <form method="post" action="{% url 'accounts:member_decide' w.pk %}" class="inline-form" onsubmit="return confirm('Decline {{ w.user.full_name|escapejs }}? They won\'t join the school.')">{% csrf_token %}
+            <button class="btn btn-sm btn-danger" name="decision" value="decline">Decline</button>
+          </form>
+          {% else %}<span class="small muted">—</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
 {% if show_removed %}<div class="alert alert-info">Removed members. Restoring gives them back their previous role.</div>{% endif %}
 <div class="card table-wrap">
   <table class="table">

@@ -500,7 +500,8 @@ def my_payslips(m):
       "report_card_pdf, my_children_results, my_results, messages, new_message, announcements, new_announcement, "
       "calendar, new_event, activities, families, my_children, safety, pickup_approvals, gate, fees, finance, invoices, "
       "expenses, family_fees, store, store_till, store_sales, reports, staff, payroll, my_payslips, members, "
-      "invitations, roles, settings, school_profile, my_profile, two_step, integrations, audit_log, notifications, "
+      "invitations, join_codes, staff_waiting, roles, settings, school_profile, my_profile, two_step, "
+      "integrations, audit_log, notifications, "
       "notification_settings, subscription, omega, import_students, my_data, data_requests, bus_trips, trip_history, "
       "my_bus_pass, clock_in, gate_kiosk, clocking_today, clocking_history, clocking_summary, clock_corrections, "
       "clocking_settings, id_cards, and the operations "
@@ -519,6 +520,8 @@ def open_page(m, page, student="", class_name="", subject=""):
 from . import actions  # noqa: E402,F401  (registers the action tools)
 from . import actions_bus  # noqa: E402,F401  (bus_status, start_trip, mark_bus_child)
 from . import actions_clocking  # noqa: E402,F401  (clocking_status, my_clocking, corrections, duty)
+from . import actions_joining  # noqa: E402,F401  (join codes and staff waiting for approval)
 from . import actions_more  # noqa: E402,F401
 from . import knowledge  # noqa: E402,F401  (app_guide, school_insights)
-RUNNERS = {**actions.RUNNERS, **actions_more.RUNNERS, **actions_bus.RUNNERS, **actions_clocking.RUNNERS}
+RUNNERS = {**actions.RUNNERS, **actions_more.RUNNERS, **actions_bus.RUNNERS, **actions_clocking.RUNNERS,
+           **actions_joining.RUNNERS}

@@ -52,7 +52,14 @@ class SchoolRegistrationForm(forms.Form):
 
 
 class TeacherCodeForm(forms.Form):
-    teacher_code = forms.CharField(max_length=12)
+    teacher_code = forms.CharField(max_length=20)
+
+
+class StaffCodeForm(forms.Form):
+    code = forms.CharField(max_length=20, label="Your join code",
+                           help_text="It looks like DRV-7K2P.",
+                           widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "characters",
+                                                         "spellcheck": "false", "placeholder": "DRV-7K2P"}))
 
 
 class SchoolProfileForm(forms.ModelForm):

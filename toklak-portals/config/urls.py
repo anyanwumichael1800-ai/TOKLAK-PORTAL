@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from apps.core import views as core_views
 from apps.finance import views as finance_views
@@ -14,6 +15,8 @@ urlpatterns = [
     path("sw.js", core_views.service_worker, name="service_worker"),
     path("offline/", core_views.offline, name="offline"),
     path("privacy/", safeguard_views.privacy, name="privacy"),
+    # Short address to give staff: /join/staff/ → the Staff sign-up page.
+    path("join/staff/", RedirectView.as_view(pattern_name="accounts:join_staff", query_string=True)),
     path("app/files/<uuid:file_id>/", core_views.file_view, name="file"),
     path("app/photos/user/<int:pk>/<str:ver>.img", core_views.user_photo, name="user_photo"),
     path("app/photos/student/<int:pk>/<str:ver>.img", core_views.student_photo, name="student_photo"),

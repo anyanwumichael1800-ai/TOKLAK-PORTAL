@@ -1,0 +1,21 @@
+{% extends "app_base.html" %}
+{% load clocking %}
+{% block page_title %}Confirm clock {{ p.action }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'clocking:me' %}">Clock in / out</a></div>
+<h1 style="margin:0">Clock {{ p.action|upper }} now?</h1>
+<p class="muted small" style="margin:.2rem 0 0">{{ p.gate.name }} · {{ p.at|date:"l j F" }}</p></div></div>
+<form method="post" action="{% url 'clocking:me_scan' %}" class="card" style="max-width:520px;text-align:center">{% csrf_token %}
+  <input type="hidden" name="confirm" value="1">
+  <p class="small muted" style="margin:0">{% if p.action == "in" %}You are arriving{% else %}You are leaving{% endif %}</p>
+  <p style="font-size:3rem;font-weight:700;margin:.2rem 0">{{ p.at|ampm }}</p>
+  {% if p.late %}<p class="alert alert-warning" style="text-align:left">This is after {{ p.start|ampm }} plus the grace time, so it will be recorded as <strong>late</strong>.</p>{% endif %}
+  {% if p.left_early %}<p class="alert alert-warning" style="text-align:left">Closing time is {{ p.end|ampm }}, so this will be recorded as <strong>left early</strong>.</p>{% endif %}
+  {% if p.action == "out" and p.clk.in_at %}<p class="small muted">You clocked in at {{ p.clk.in_at|ampm }}.</p>{% endif %}
+  <button class="btn btn-primary btn-block" name="action" value="{{ p.action }}" style="padding:1rem;font-size:1.15rem;justify-content:center">Yes, clock me {{ p.action }}</button>
+  {% if p.can_out_only %}<button class="btn btn-block" name="action" value="out_only" style="margin-top:.5rem;padding:.8rem;justify-content:center">No — I forgot to clock in this morning; I'm leaving now</button>
+  <p class="small muted" style="margin:.3rem 0 0">Then ask for a correction for this morning's clock-in.</p>{% endif %}
+  <a class="btn btn-block" style="margin-top:.5rem;padding:.8rem;justify-content:center" href="{% url 'clocking:me' %}">Cancel</a>
+  <p class="small muted" style="margin:.75rem 0 0">Confirm within 2 minutes. Your phone's details are recorded with the time.</p>
+</form>
+{% endblock %}

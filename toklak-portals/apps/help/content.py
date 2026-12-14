@@ -27,7 +27,7 @@ CATEGORIES = {
 }
 
 STAFF_ROLES = ("principal", "librarian", "store_manager", "hr_manager", "transport_manager", "nurse",
-               "housemaster", "security_officer", "facilities_manager", "driver")
+               "housemaster", "security_officer", "facilities_manager", "driver", "gate")
 ADMINS = ("head_admin", "admin")
 
 OMEGA_TIP = ("Tip: tap ✦ Ask Omega (bottom corner of every page) and tell it what you want in your own words. "
@@ -106,6 +106,7 @@ _add("getting-started-teacher", "Getting started as a Teacher", "getting-started
      4. Share class moments: Classroom Activity Centre, then New activity. Submit it for review; families see it once it is published.
      5. Messages: School Connect, then New message, or use your class group.
      6. Request leave: Human Resources, then Request leave.
+     7. Clock in and out (if your school uses Gate Clocking): open Clock in / out on your phone at the gate and scan the QR code on the gate screen. See the tutorial "Clock in and out at the gate".
 
      Omega can do these with you: tap ✦ Ask Omega and say "Mark Emeka absent in JSS 1A" or "Write my lesson note on fractions". You can also tap the microphone and talk. Nothing is saved until you press Confirm.
      """)
@@ -171,6 +172,8 @@ _add("getting-started-staff", "Getting started for other staff", "getting-starte
      4. Request leave in Human Resources, and see your payslips in My staff record & payslips.
 
      Bus drivers and escorts: open Bus trips in the sidebar (or Today's bus trips on your home page) on your phone. See the tutorial "Run a bus trip with parents' QR passes".
+
+     Gate Officers: open Gate kiosk in the sidebar on the gate tablet and leave it on. See the tutorial "Set up the gate kiosk". Every staff member clocks in and out with Clock in / out (see "Clock in and out at the gate").
 
      If you need a module you cannot see, ask your Head Admin; roles can be changed in Settings, then Roles & permissions.
 
@@ -400,6 +403,39 @@ _add("guide-procurement", "Procurement", "guide", "procurement", (),
      1. Press New request: title, items, supplier and estimated cost, then Save. You see your own requests.
      2. An approver (procurement management permission) presses Approve or Decline. Nobody can approve their own request.
      3. When ordered, press Mark ordered; when the goods arrive, press Mark received.
+     """)
+
+_add("guide-clocking", "Gate Clocking", "guide", "clocking", (),
+     "Staff clock in and out by scanning a QR code that changes every 30 seconds; the gate scans students' ID cards and parents get arrival messages.",
+     """
+     Gate Clocking records when staff arrive and leave, and when students come in and go home, at the school gate. Open Gate Clocking from the sidebar (Operations). The tabs are Today, History, Monthly summary, Corrections, Student ID cards, Settings and My clocking.
+
+     How it works at the gate:
+
+     - A school tablet or phone at the gate opens Gate kiosk. It shows a big QR code, a 6-character code under it, the school's name and a large clock. The code changes every 30 seconds and only the current and previous codes work, so a screenshot or a WhatsApp photo of it stops working within about a minute.
+     - Staff clock in by opening Clock in / out on their own phone and scanning the code (or typing the 6 characters). The first scan of the day clocks them in; the next clocks them out. A confirm screen says which, and warns if it will count as late or left early.
+     - Students don't need phones. The gate officer presses Scan student cards on the kiosk and holds each student's ID card up to the camera. The first scan of the day records Arrived; a later scan records Left. No card? Type the admission number and confirm the student's photo.
+     - Parents and guardians allowed to receive notices get a message straight away, for example "Chinedu arrived at school at 7:42am" and "Chinedu left school at 3:31pm".
+
+     Rules (Settings tab, for people who manage clocking):
+
+     - Staff resumption time, closing time and grace minutes. Late = clocked in after resumption time plus grace. Left early = clocked out before closing time. You can set different hours for part-time, contract, NYSC or volunteer staff (taken from each person's staff record).
+     - Working days (Monday to Friday by default). Holidays on the school calendar (Events, category Holiday / break) and days between terms are never working days.
+     - Absent = a working day with no clock-in, no approved leave (Human Resources, Leave) and no "duty elsewhere" mark. Today only counts as absent after closing time. Absences are counted from the "Count absences from" date and from the day the person joined.
+     - Roles that don't clock in: people with these roles are never counted late or absent.
+     - Students are late after (for reports) and Register check time (see below).
+     - Gates: add a gate for each entrance with its own tablet; switch one off when it isn't used.
+     - Duty elsewhere: mark a staff member who is away on school business so they aren't counted absent.
+
+     The Today board (Today tab) shows staff clocked in, late, not in yet, on leave or duty elsewhere and who left early, and students arrived, late, left and still in school. It refreshes itself every minute.
+
+     Register check: if a student came through the gate but is marked absent in today's class register, or isn't marked present by the register check time, they appear in red under "Check these students" on the Today board and the class teacher gets a message. The class register itself is never changed by Gate Clocking.
+
+     History lists every clock-in and gate scan by date, staff member or class, and downloads as CSV. Monthly summary shows each staff member's working days, days present, lates, left early, absences, leave, average arrival time and hours worked, also as CSV. On the payroll screens, each payslip shows that month's days absent and late arrivals for information only: nothing is deducted automatically.
+
+     Reports & Analytics has Staff punctuality, Lates by staff, Staff arrival by weekday, Student gate arrivals and Late students by class.
+
+     Who can do what: Head Admins and Admins can do everything. Principals and HR Managers see the Today board, history and reports and manage clocking. The Gate Officer role (and Security Officers) can open the gate kiosk but cannot see payroll or change settings. Every staff member can clock in and out and see their own record. Every clock-in, correction, card replacement and settings change is in the activity log.
      """)
 
 _add("guide-transport", "Transport", "guide", "transport", (),
@@ -824,6 +860,62 @@ _add("tutorial-support-ticket", "Contact TOKLAK support", "tutorial", "help", ()
      For complaints about the school itself (not the app), use Complaints & Support instead.
      """)
 
+_add("tutorial-gate-kiosk", "Set up the gate kiosk", "tutorial", "clocking", ADMINS + ("gate", "security_officer", "principal", "hr_manager"),
+     "Put a tablet at the gate that shows the staff clock-in code and scans students' ID cards.",
+     """
+     You need a cheap Android tablet or phone with Chrome, a charger near the gate, and internet (Wi-Fi or data).
+
+     1. An Admin invites the gate person with the role Gate Officer (Settings, then Invitations). That role opens the gate kiosk and nothing else: no payroll, no settings, no student records.
+     2. An Admin checks the rules once: Gate Clocking, then Settings. Set resumption time, closing time, grace minutes, working days and "Count absences from", and press Save rules. Add a gate for each entrance if you have more than one.
+     3. On the gate tablet, sign in as the Gate Officer and open Gate kiosk in the sidebar. If you have more than one gate, choose this tablet's gate.
+     4. Press Full screen. The kiosk keeps the screen on while it is open. If the screen still goes dark, set the tablet's screen timeout to Never in its Android settings, and keep it charging.
+     5. Leave it on the Staff tab in the morning and afternoon: staff scan the big QR code with their phones. The code changes every 30 seconds; a gold bar shows the time left.
+     6. For students, press Scan student cards, then Start camera, and hold each ID card up to the camera. A green screen means arrived, blue means left, amber means already scanned. Switch camera swaps between the front and back camera. If a card is missing, type the admission number, check the photo and press Confirm.
+
+     If the internet drops, the kiosk says "No internet" and hides the code until it is back. If it says "Signed out", sign in again. Sign the tablet in with the Gate Officer account, never an Admin's.
+     """)
+
+_add("tutorial-clock-in", "Clock in and out at the gate", "tutorial", "clocking", (),
+     "Scan the QR code on the gate screen with your phone when you arrive and when you leave.",
+     """
+     1. When you arrive, open TOKLAK on your phone and press Clock in / out (in the sidebar or on your home page).
+     2. Press Scan gate code and point your camera at the QR code on the gate screen. On an iPhone, you can instead point the iPhone's own Camera app at the QR code and tap the link it shows.
+     3. No camera? Type the 6-character code shown under the QR code and press Check. Type the code showing now: it changes every 30 seconds.
+     4. Check the confirm screen. It shows the time and whether you are clocking in or out, and warns you if it will count as late or left early. Press Yes, clock me in.
+     5. When you leave, do the same again: this time it clocks you out.
+
+     Forgot to clock in this morning and now leaving? On the confirm screen press "I forgot to clock in this morning; I'm leaving now", then ask for a correction for the morning. Your Clock in / out page shows your last two weeks and this month's days present, lates and absences.
+     """ + OMEGA_TIP)
+
+_add("tutorial-id-cards", "Print student ID cards", "tutorial", "clocking", ADMINS + ("principal", "hr_manager"),
+     "Print a class's ID cards with each student's personal QR code, and replace a lost card.",
+     """
+     1. Add student photos first if you can: open a student's page and upload a photo (the card shows initials when there is no photo).
+     2. Open Gate Clocking, then the Student ID cards tab.
+     3. Choose a class. Every active student in the class gets a card with the school name and logo, photo, name, class, admission number and a personal QR code.
+     4. Press Print (A4). In the print window choose A4, scale 100% (Actual size) and turn on Background graphics. Ten cards fit on a page, each the standard ID-card size (85.6 × 54 mm).
+     5. Cut them out and laminate them, or print them on PVC card stock.
+
+     A student lost their card? Find the student (by name or admission number) and press Replace card, then print the new one. The old card stops working straight away, so a found or stolen card can't be used. Cards of students who leave the school stop working automatically.
+     """)
+
+_add("tutorial-fix-clock-out", "Fix a forgotten clock-out", "tutorial", "clocking", (),
+     "Ask for a correction when you forgot to clock in or out; managers approve it.",
+     """
+     For staff:
+
+     1. Open Clock in / out. Days with a problem show Fix next to them (for example "No clock-out").
+     2. Press Fix, or Forgot to clock in or out?. Choose what happened, the day, the real time and a short reason (for example "My phone battery died"), then press Send request.
+     3. You get a message when it is approved or declined. Requests can cover the last month.
+
+     For people who manage clocking (Admins, Principal, HR Manager):
+
+     1. Open Gate Clocking, then Corrections (the Today board also says when some are waiting).
+     2. Read the reason, add a note if you like, and press Approve or Decline. Approving records the time given, marked as an approved correction. Nobody can approve their own request.
+
+     Every request and decision is in the activity log.
+     """ + OMEGA_TIP)
+
 _add("tutorial-bus-trip", "Run a bus trip with parents' QR passes", "tutorial", "transport",
      ADMINS + ("transport_manager", "driver"),
      "Start the morning or afternoon trip, scan each family's bus pass, and end the trip with every child accounted for.",
@@ -880,6 +972,29 @@ _add("faq-bus-pass", "How does my bus pass work?", "faq", "transport", ("parent"
      - The bus pass only records bus trips. It never lets anyone collect your child at the school gate; that is done in Safety & pickup.
 
      If a child is missing from your pass, contact the school office: they manage which children are on which route and who is linked to them.
+     """)
+
+_add("faq-gate-arrivals", "How do I get a message when my child arrives at school?", "faq", "clocking", ("parent",),
+     "If the school uses gate ID cards, you get a message when your child's card is scanned in and out.",
+     """
+     If your school uses Gate Clocking, each student has an ID card with a personal QR code. The gate officer scans it when your child comes in and when they go home, and you get a message at once, for example "Chinedu arrived at school at 7:42am" and "Chinedu left school at 3:31pm".
+
+     - Messages come in TOKLAK and by WhatsApp and push notification. To also get SMS or email, open Notifications, then Settings, and tick them for Gate arrivals.
+     - Only parents and guardians the school has verified, and who may see attendance, get these messages. A guardian with a custody restriction never does.
+     - My children shows whether your child has been scanned today; Gate history lists every arrival and departure this month.
+     - No message? Your child may not have scanned their card (for example they came in with a group), or the card was replaced. The class register is still the official attendance record. Contact the school office if you are worried.
+     - Lost card: tell the school. They replace it and the old card stops working.
+     """)
+
+_add("faq-why-late", "Why does my clocking say Late or Absent?", "faq", "clocking", (),
+     "Late and absent follow your school's resumption time, grace minutes and working days.",
+     """
+     - Late: you clocked in after the school's resumption time plus its grace minutes (for example 7:30am + 10 minutes).
+     - Left early: you clocked out before closing time.
+     - Absent: a working day with no clock-in, no approved leave and no "duty elsewhere" mark. Holidays on the school calendar, days between terms and non-working days never count.
+     - No clock-out: you clocked in but not out. Ask for a correction (Clock in / out, then Fix).
+
+     If you were away on school business, ask whoever manages clocking to mark you on "duty elsewhere" for that day. Approved leave in Human Resources is taken into account automatically. Payroll shows absences and lates for information only; nothing is deducted automatically.
      """)
 
 _add("faq-forgot-password", "I forgot my password", "faq", "", (),

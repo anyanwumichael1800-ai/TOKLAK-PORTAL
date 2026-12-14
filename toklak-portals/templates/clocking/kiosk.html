@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% load photos static %}
+{% block title %}Gate kiosk · {{ gate.name }} · {{ request.school.name }}{% endblock %}
+{% block body_attrs %}class="kiosk-body" style="--brand: {{ request.school.primary_color }}"{% endblock %}
+{% block body %}
+<style>
+.kiosk-body { margin:0; min-height:100vh; background:#050A14; color:#fff; overflow-x:hidden; }
+.kz { min-height:100vh; display:flex; flex-direction:column; padding:1rem 1.25rem 2.6rem; box-sizing:border-box; gap:.75rem; }
+.kz-top { display:flex; align-items:center; gap:.75rem; }
+.kz-top .school { font-size:clamp(1.1rem,2.6vw,1.6rem); font-weight:700; line-height:1.15; }
+.kz-top .gate { color:#9FB3D1; font-size:.95rem; }
+.kz-top .sp { flex:1; }
+.kz-clock { text-align:right; }
+.kz-clock .time { font-size:clamp(2rem,6vw,3.6rem); font-weight:700; letter-spacing:-.02em; line-height:1; font-variant-numeric:tabular-nums; }
+.kz-clock .date { color:#9FB3D1; font-size:.95rem; }
+.kz-tabs { display:flex; gap:.5rem; }
+.kz-tabs a { flex:1; text-align:center; padding:.7rem; border-radius:10px; background:#101B30; color:#C9D6EA; font-weight:600; text-decoration:none; border:1px solid #22324F; }
+.kz-tabs a.on { background:var(--gold,#D6B25E); color:#111; border-color:transparent; }
+.kz-main { flex:1; display:flex; align-items:center; justify-content:center; }
+.kz-qr { text-align:center; }
+.kz-qr { --q: min(44vh, 72vw, 420px); }
+.kz-qr .box { background:#fff; border-radius:18px; padding:12px; display:inline-block; line-height:0; }
+.kz-qr .box.stale { min-width:var(--q); min-height:var(--q); }
+.kz-qr .box svg { width:var(--q); height:var(--q); display:block; }
+.kz-qr .box.stale { opacity:.15; }
+.kz-qr h1 { font-size:clamp(1.3rem,3.6vw,2.2rem); margin:.6rem 0 .1rem; }
+.kz-code { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:clamp(1.8rem,6vw,3.2rem); font-weight:700; letter-spacing:.18em; margin:0; line-height:1.2; }
+.kz-bar { height:6px; background:#1A2740; border-radius:3px; overflow:hidden; width:var(--q); margin:.4rem auto 0; }
+.kz-bar span { display:block; height:100%; background:var(--gold,#D6B25E); width:100%; transition:width 1s linear; }
+.kz-note { color:#9FB3D1; font-size:.95rem; margin:.4rem 0 0; }
+.kz-status { position:fixed; left:1rem; bottom:.75rem; font-size:.8rem; color:#7C8FB0; }
+.kz-status .bad { color:#F87171; font-weight:600; }
+.kz-tools { position:fixed; right:1rem; bottom:.6rem; display:flex; gap:.4rem; }
+@media (max-height: 760px) and (orientation: landscape) { .kz-qr { --q: min(40vh, 60vw, 420px); } .kz-qr .kz-note.last { display:none; } .kz-tabs a { padding:.5rem; } }
+.kz-tools button, .kz-tools a { background:#101B30; color:#C9D6EA; border:1px solid #22324F; border-radius:8px; padding:.4rem .7rem; font:inherit; font-size:.8rem; text-decoration:none; cursor:pointer; }
+.kz-stu { width:100%; max-width:980px; display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:1rem; align-items:start; }
+@media (max-width: 760px) { .kz-stu { grid-template-columns:1fr; } }
+.kz-cam { background:#000; border-radius:14px; overflow:hidden; position:relative; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; border:3px solid #22324F; }
+.kz-cam video { width:100%; height:100%; object-fit:cover; }
+.kz-cam .hint { position:absolute; inset:auto 0 0 0; padding:.5rem; text-align:center; background:rgba(0,0,0,.55); font-size:.95rem; }
+.kz-result { border-radius:14px; padding:1.1rem; background:#101B30; border:3px solid #22324F; min-height:14rem; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:.4rem; }
+.kz-result.arrive { border-color:#34D399; background:rgba(16,185,129,.15); }
+.kz-result.leave { border-color:#7CB4FF; background:rgba(59,139,255,.15); }
+.kz-result.repeat { border-color:#F6C453; background:rgba(214,178,94,.14); }
+.kz-result.error { border-color:#F87171; background:rgba(239,68,68,.15); }
+.kz-result .big { font-size:clamp(1.4rem,3.5vw,2rem); font-weight:700; }
+.kz-result .avatar { width:96px !important; height:96px !important; font-size:32px !important; }
+.kz-form { display:flex; gap:.5rem; margin-top:.75rem; }
+.kz-form input { flex:1; font-size:1.1rem; padding:.7rem; border-radius:8px; border:1px solid #22324F; background:#0B1426; color:#fff; }
+.kz-btn { background:var(--gold,#D6B25E); color:#111; border:0; border-radius:8px; padding:.7rem 1.1rem; font:inherit; font-weight:700; cursor:pointer; }
+.kz-btn.ghost { background:#101B30; color:#C9D6EA; border:1px solid #22324F; }
+.kz-alert { padding:.6rem .8rem; border-radius:8px; margin:0; }
+.kz-alert.success { background:rgba(16,185,129,.18); } .kz-alert.error { background:rgba(239,68,68,.2); } .kz-alert.info, .kz-alert.warning { background:rgba(59,139,255,.18); }
+</style>
+<div class="kz">
+  <div class="kz-top">
+    {% if request.school.logo_id %}{% school_logo request.school 52 %}{% else %}<img src="{% static 'brand/logo-mark.webp' %}" alt="" width="52" height="52">{% endif %}
+    <div><div class="school">{{ request.school.name }}</div><div class="gate">{{ gate.name }} · Gate kiosk</div></div>
+    <div class="sp"></div>
+    <div class="kz-clock"><div class="time" id="kz-time">{{ now|time:"g:i" }}</div><div class="date" id="kz-date">{{ now|date:"l j F" }}</div></div>
+  </div>
+  <div class="kz-tabs"><a href="?mode=staff" class="{% if mode == 'staff' %}on{% endif %}">Staff: show clock-in code</a><a href="?mode=students" class="{% if mode == 'students' %}on{% endif %}">Scan student cards</a></div>
+  {% for message in messages %}<p class="kz-alert {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+  {% if admin_login %}<p class="kz-alert warning">You are signed in as an administrator. For safety, sign the gate tablet in with a Gate Officer account instead.</p>{% endif %}
+
+  <div class="kz-main">
+  {% if mode == "staff" %}
+    <div class="kz-qr">
+      <div class="box stale" id="kz-qr" aria-label="Clock-in QR code"></div>
+      <div class="kz-bar"><span id="kz-bar"></span></div>
+      <h1>Scan to clock in / out</h1>
+      <p class="kz-note" style="margin:0">No camera? Type this code in TOKLAK → Clock in / out:</p>
+      <div class="kz-code" id="kz-code">··· ···</div>
+      <p class="kz-note last">The code changes every 30 seconds. Photos of it stop working.</p>
+    </div>
+  {% else %}
+    <div class="kz-stu">
+      <div>
+        <div class="kz-cam"><video id="kz-video" playsinline muted></video><div class="hint" id="kz-hint">Press Start camera, then hold each ID card up to it</div></div>
+        <div class="kz-form"><button type="button" class="kz-btn" id="kz-start">Start camera</button><button type="button" class="kz-btn ghost" id="kz-flip" hidden>Switch camera</button></div>
+        <form method="post" action="{% url 'clocking:kiosk_admission' gate.pk %}" class="kz-form">{% csrf_token %}
+          <input name="admission" placeholder="No card? Type admission number" autocomplete="off" autocapitalize="characters" required maxlength="40">
+          <button class="kz-btn ghost">Check</button></form>
+      </div>
+      <div class="kz-result" id="kz-result" aria-live="polite"><div class="big">Ready</div><div style="color:#9FB3D1">First scan of the day = arrived. A later scan = left school. Parents get a message.</div></div>
+    </div>
+    <form id="kz-card-form" hidden>{% csrf_token %}</form>
+  {% endif %}
+  </div>
+</div>
+<div class="kz-status" id="kz-status">Starting…</div>
+<div class="kz-tools"><button type="button" id="kz-full">Full screen</button><a href="{% url 'dashboard:home' %}">Exit</a></div>
+<script>
+(function () {
+  var mode = "{{ mode }}";
+  var statusEl = document.getElementById("kz-status");
+  var offset = 0, lastOk = 0, wakeLock = null, wakeNote = "";
+  function setStatus(text, bad) { statusEl.innerHTML = ""; var s = document.createElement("span"); if (bad) s.className = "bad"; s.textContent = text; statusEl.appendChild(s); if (wakeNote) statusEl.appendChild(document.createTextNode(" · " + wakeNote)); }
+  // ---- big clock (server time)
+  var days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  function tickClock() {
+    var d = new Date(Date.now() + offset), h = d.getHours(), m = d.getMinutes();
+    document.getElementById("kz-time").textContent = (h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? " am" : " pm");
+    document.getElementById("kz-date").textContent = days[d.getDay()] + " " + d.getDate() + " " + months[d.getMonth()];
+  }
+  setInterval(tickClock, 1000);
+  // ---- keep the screen on
+  async function keepAwake() {
+    if (!("wakeLock" in navigator)) { wakeNote = "screen may sleep: set the tablet's screen timeout to Never"; return; }
+    try { wakeLock = await navigator.wakeLock.request("screen"); wakeNote = "screen kept on"; } catch (e) { wakeNote = "screen may sleep"; }
+  }
+  keepAwake();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { keepAwake(); refresh(); } });
+  document.getElementById("kz-full").addEventListener("click", function () {
+    var el = document.documentElement;
+    if (document.fullscreenElement) { document.exitFullscreen(); } else if (el.requestFullscreen) { el.requestFullscreen().catch(function () {}); }
+  });
+  // ---- staff QR code, refreshed every 30 seconds
+  var timer = null, barTimer = null;
+  async function refresh() {
+    if (timer) clearTimeout(timer);
+    try {
+      var r = await fetch("{% url 'clocking:kiosk_code' gate.pk %}", {cache: "no-store", credentials: "same-origin", headers: {"Accept": "application/json"}});
+      if (r.redirected || r.status === 302 || r.status === 403) { setStatus("Signed out. Sign in again with the Gate Officer account.", true); hideQr(); return; }
+      if (!r.ok) throw new Error(r.status);
+      var data = await r.json();
+      if (data.server_ms) offset = data.server_ms - Date.now();
+      if (mode === "staff") {
+        var box = document.getElementById("kz-qr");
+        box.innerHTML = data.svg; box.classList.remove("stale");
+        document.getElementById("kz-code").textContent = data.code;
+        startBar(data.seconds_left, data.period);
+      }
+      lastOk = Date.now(); setStatus("Online · new code every " + data.period + " seconds");
+      timer = setTimeout(refresh, data.seconds_left * 1000 + 400);
+    } catch (e) {
+      setStatus("No internet. Trying again…", true);
+      if (Date.now() - lastOk > 55000) hideQr();
+      timer = setTimeout(refresh, 5000);
+    }
+  }
+  function hideQr() { var b = document.getElementById("kz-qr"); if (b) b.classList.add("stale"); var c = document.getElementById("kz-code"); if (c) c.textContent = "··· ···"; }
+  function startBar(left, period) {
+    var bar = document.getElementById("kz-bar"); if (!bar) return;
+    if (barTimer) clearInterval(barTimer);
+    var end = Date.now() + left * 1000;
+    function step() { var s = Math.max(0, (end - Date.now()) / 1000); bar.style.width = (100 * s / period) + "%"; }
+    bar.style.transition = "none"; step(); bar.offsetWidth; bar.style.transition = "width 1s linear";
+    barTimer = setInterval(step, 1000);
+  }
+  refresh();
+  // In student mode the code is still fetched (keeps the tablet signed in and runs register checks).
+  // ---- student cards
+  if (mode !== "students") return;
+  var video = document.getElementById("kz-video"), hint = document.getElementById("kz-hint");
+  var result = document.getElementById("kz-result"), startBtn = document.getElementById("kz-start");
+  var flipBtn = document.getElementById("kz-flip");
+  var csrf = document.querySelector("#kz-card-form input[name=csrfmiddlewaretoken]").value;
+  var stream = null, scanTimer = null, facing = "environment", busy = false, lastCode = "", lastAt = 0, audio = null;
+  var camWanted = false;
+  function beep(ok) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = ok ? 880 : 220; o.connect(g); g.connect(audio.destination);
+      g.gain.value = 0.15; o.start(); o.stop(audio.currentTime + (ok ? 0.15 : 0.4));
+    } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate(ok ? 100 : [80, 60, 80]);
+  }
+  function show(kind, big, lines, photoHtml) {
+    result.className = "kz-result " + kind; result.innerHTML = "";
+    if (photoHtml) { var p = document.createElement("div"); p.innerHTML = photoHtml; result.appendChild(p); }
+    var b = document.createElement("div"); b.className = "big"; b.textContent = big; result.appendChild(b);
+    (lines || []).forEach(function (l) { if (!l) return; var d = document.createElement("div"); d.textContent = l; result.appendChild(d); });
+  }
+  function stopCam() { if (scanTimer) clearTimeout(scanTimer); scanTimer = null; if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+  async function supported() {
+    if (!("BarcodeDetector" in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+    try { return (await BarcodeDetector.getSupportedFormats()).indexOf("qr_code") >= 0; } catch (e) { return false; }
+  }
+  async function send(code) {
+    busy = true; hint.textContent = "Checking card…";
+    try {
+      var body = new FormData(); body.append("code", code); body.append("csrfmiddlewaretoken", csrf);
+      var r = await fetch("{% url 'clocking:kiosk_card' gate.pk %}", {method: "POST", body: body, credentials: "same-origin", headers: {"X-CSRFToken": csrf}});
+      if (r.redirected || !r.ok) throw new Error(r.status);
+      var d = await r.json();
+      if (!d.ok) { beep(false); show("error", "Not accepted", [d.message]); }
+      else if (d.action === "repeat") { beep(true); show("repeat", d.name, [d.class, d.message], d.photo); }
+      else {
+        beep(true);
+        show(d.action, (d.action === "arrive" ? "Welcome, " : "Goodbye, ") + d.first_name + "!",
+             [d.name + (d.class ? " · " + d.class : ""), (d.action === "arrive" ? "Arrived " : "Left ") + d.time + (d.late ? " (late)" : ""), d.flag], d.photo);
+      }
+    } catch (e) { beep(false); show("error", "Couldn't save", ["Check the internet connection, then scan again."]); }
+    setTimeout(function () { busy = false; hint.textContent = "Hold the next ID card up to the camera"; }, 1800);
+  }
+  async function startCam() {
+    if (!(await supported())) { hint.textContent = "This browser can't read QR codes. Use Chrome on Android, or type admission numbers below."; return; }
+    stopCam(); camWanted = true;
+    try { stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: facing}}, audio: false}); }
+    catch (e) { hint.textContent = "The camera didn't open. Allow camera access, or type admission numbers below."; return; }
+    video.srcObject = stream; try { await video.play(); } catch (e) {}
+    startBtn.hidden = true; flipBtn.hidden = false;
+    hint.textContent = "Hold the ID card up to the camera";
+    var detector = new BarcodeDetector({formats: ["qr_code"]});
+    async function tick() {
+      if (!stream) return;
+      if (!busy) {
+        try {
+          var codes = await detector.detect(video);
+          for (var i = 0; i < codes.length; i++) {
+            var v = codes[i].rawValue || "";
+            if (v.indexOf("TOKLAK-CARD:") === 0) {
+              if (v === lastCode && Date.now() - lastAt < 6000) break;  // same card still in front of the camera
+              lastCode = v; lastAt = Date.now(); send(v); break;
+            } else if (v) { hint.textContent = "That QR code isn't a TOKLAK student ID card."; }
+          }
+        } catch (e) {}
+      }
+      scanTimer = setTimeout(tick, 200);
+    }
+    tick();
+  }
+  startBtn.addEventListener("click", startCam);
+  flipBtn.addEventListener("click", function () { facing = facing === "environment" ? "user" : "environment"; startCam(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) stopCam(); else if (camWanted) startCam(); });
+})();
+</script>
+{% endblock %}

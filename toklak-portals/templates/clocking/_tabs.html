@@ -1,0 +1,10 @@
+{% with codes=request.membership.permission_codes %}<nav class="tabs no-print">
+  {% if "clocking.view" in codes %}<a href="{% url 'clocking:today' %}" class="{% if tab == 'today' %}on{% endif %}">Today</a>
+  <a href="{% url 'clocking:history' %}" class="{% if tab == 'history' %}on{% endif %}">History</a>
+  <a href="{% url 'clocking:summary' %}" class="{% if tab == 'summary' %}on{% endif %}">Monthly summary</a>{% endif %}
+  {% if "clocking.manage" in codes %}<a href="{% url 'clocking:corrections' %}" class="{% if tab == 'corrections' %}on{% endif %}">Corrections</a>
+  <a href="{% url 'clocking:cards' %}" class="{% if tab == 'cards' %}on{% endif %}">Student ID cards</a>
+  <a href="{% url 'clocking:settings' %}" class="{% if tab == 'settings' %}on{% endif %}">Settings</a>{% endif %}
+  {% if "clocking.gate" in codes %}<a href="{% url 'clocking:kiosk' %}">Gate kiosk ↗</a>{% endif %}
+  <a href="{% url 'clocking:me' %}" class="{% if tab == 'me' %}on{% endif %}">My clocking</a>
+</nav>{% endwith %}

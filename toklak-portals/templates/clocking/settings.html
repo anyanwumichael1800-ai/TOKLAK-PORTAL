@@ -1,0 +1,47 @@
+{% extends "app_base.html" %}
+{% block page_title %}Clocking settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 style="margin:0">Clocking settings</h1>
+<p class="muted small" style="margin:.2rem 0 0">Working hours, lateness rules, gates and staff on duty elsewhere. Every change is recorded in the activity log.</p></div></div>
+{% include "clocking/_tabs.html" with tab="settings" %}
+<div class="grid grid-2" style="align-items:start">
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="rules">
+  <h2 style="margin-top:0">Rules</h2>
+  <div class="grid grid-2">
+    <div class="field"><label for="rt">Staff resumption time</label><input id="rt" type="time" name="resumption_time" value="{{ cfg.resumption_time|time:'H:i' }}" required></div>
+    <div class="field"><label for="ct">Staff closing time</label><input id="ct" type="time" name="closing_time" value="{{ cfg.closing_time|time:'H:i' }}" required></div>
+    <div class="field"><label for="gm">Grace minutes</label><input id="gm" type="number" min="0" max="120" name="grace_minutes" value="{{ cfg.grace_minutes }}" required><div class="helptext">Clocking in up to this long after resumption is not late.</div></div>
+    <div class="field"><label for="tf">Count absences from</label><input id="tf" type="date" name="tracking_from" value="{{ cfg.tracking_from|date:'Y-m-d' }}" required><div class="helptext">Days before this are never counted absent.</div></div>
+    <div class="field"><label for="st">Students are late after</label><input id="st" type="time" name="student_start_time" value="{{ cfg.student_start_time|time:'H:i' }}" required></div>
+    <div class="field"><label for="rc">Register check time</label><input id="rc" type="time" name="register_cutoff" value="{{ cfg.register_cutoff|time:'H:i' }}" required><div class="helptext">After this, students who came through the gate but aren't marked present in their class register are flagged.</div></div>
+  </div>
+  <div class="field"><label>Working days</label><div class="checks" style="display:flex;flex-wrap:wrap;gap:.25rem 1rem">{% for i, name in weekdays %}<label><input type="checkbox" name="working_days" value="{{ i }}" {% if i in days %}checked{% endif %} style="width:auto"> {{ name }}</label>{% endfor %}</div>
+    <div class="helptext">Holidays on the school calendar (Events, category "Holiday / break") and days between terms are never working days.</div></div>
+  <details style="margin:.5rem 0"><summary><strong>Different hours by staff type</strong> (optional)</summary>
+    <p class="small muted">Leave empty to use the school's times. The type comes from each person's staff record (Teachers &amp; Staff).</p>
+    <table class="table"><tbody>{% for t in types %}<tr><td class="small">{{ t.label }}</td><td><input type="time" name="start_{{ t.key }}" value="{{ t.start }}" aria-label="{{ t.label }} start"></td><td><input type="time" name="end_{{ t.key }}" value="{{ t.end }}" aria-label="{{ t.label }} end"></td></tr>{% endfor %}</tbody></table></details>
+  <details style="margin:.5rem 0"><summary><strong>Roles that don't clock in</strong> (optional)</summary>
+    <p class="small muted">People with these roles are never counted absent or late (they can still clock in).</p>
+    <div class="checks">{% for r in roles %}<label><input type="checkbox" name="exempt_roles" value="{{ r.key }}" {% if r.key in cfg.exempt_roles %}checked{% endif %} style="width:auto"> {{ r.name }}</label>{% endfor %}</div></details>
+  <button class="btn btn-primary">Save rules</button>
+</form>
+
+<div>
+<div class="card">
+  <h2 style="margin-top:0">Gates</h2>
+  <p class="small muted">Each gate's tablet shows its own code. Sign the tablet in with a <strong>Gate Officer</strong> account (Settings → Invitations, role Gate Officer), open <strong>Gate kiosk</strong> and leave it on.</p>
+  <table class="table"><tbody>{% for g in gates %}<tr><td>{{ g.name }}{% if not g.is_active %} <span class="badge">Off</span>{% endif %}</td><td style="text-align:right"><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="gate_toggle"><input type="hidden" name="gate" value="{{ g.pk }}"><button class="btn btn-sm">{% if g.is_active %}Switch off{% else %}Switch on{% endif %}</button></form></td></tr>{% endfor %}</tbody></table>
+  <form method="post" class="inline-form" style="margin-top:.5rem">{% csrf_token %}<input type="hidden" name="action" value="gate_add"><input name="name" placeholder="e.g. Back gate" maxlength="60" required><button class="btn btn-sm">Add gate</button></form>
+</div>
+<div class="card">
+  <h2 style="margin-top:0">Duty elsewhere</h2>
+  <p class="small muted">A staff member working away from school (training, WAEC supervision, a school trip) is not counted absent or late that day.</p>
+  <form method="post" style="display:grid;gap:.5rem">{% csrf_token %}<input type="hidden" name="action" value="duty_add">
+    <select name="user" required aria-label="Staff member"><option value="">Choose staff member…</option>{% for x in staff_members %}<option value="{{ x.user_id }}">{{ x.user.full_name|default:x.user.email }}</option>{% endfor %}</select>
+    <div style="display:flex;gap:.5rem"><input type="date" name="date" required aria-label="Day"><input name="reason" placeholder="Where? e.g. WAEC supervision" maxlength="160" required style="flex:1"></div>
+    <button class="btn btn-sm" style="justify-self:start">Mark duty elsewhere</button></form>
+  {% if duties %}<table class="table" style="margin-top:.75rem"><tbody>{% for d in duties %}<tr><td class="small">{{ d.date|date:"D j M" }}</td><td class="small">{{ d.user.full_name|default:d.user.email }}<div class="muted">{{ d.reason }}</div></td><td><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="duty_remove"><input type="hidden" name="duty" value="{{ d.pk }}"><button class="btn btn-sm">Remove</button></form></td></tr>{% endfor %}</tbody></table>{% endif %}
+</div>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "app_base.html" %}
+{% load clocking %}
+{% block page_title %}Clock in / out{% endblock %}
+{% block content %}
+<style>
+.ck-big { padding:1rem; font-size:1.15rem; justify-content:center; }
+.ck-now { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; text-align:center; margin:.75rem 0; }
+.ck-now div { background:var(--surface-2); border-radius:var(--radius-sm); padding:.6rem .3rem; }
+.ck-now strong { display:block; font-size:1.35rem; }
+#scanner { position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:50; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:1rem; gap:1rem; }
+#scanner[hidden] { display:none; }
+#scanner video { width:100%; max-width:480px; border-radius:12px; border:3px solid var(--gold, #D6B25E); }
+#scanner p { color:#fff; text-align:center; margin:0; }
+</style>
+<div class="page-head" style="margin-bottom:.5rem"><div><h1 style="margin:0">Clock in / out</h1>
+<p class="muted small" style="margin:.2rem 0 0">{{ now|date:"l j F Y" }}. Scan the QR code on the gate screen when you arrive and when you leave.</p></div></div>
+{% if manager or "clocking.view" in request.membership.permission_codes %}{% include "clocking/_tabs.html" with tab="me" %}{% endif %}
+
+<div class="grid grid-2" style="align-items:start">
+<div class="card">
+  <div class="ck-now">
+    <div><span class="small muted">Clocked in</span><strong>{% if today.in_at %}{{ today.in_at|ampm }}{% else %}—{% endif %}</strong>{% if today.in_gate %}<span class="small muted">{{ today.in_gate.name }}</span>{% endif %}</div>
+    <div><span class="small muted">Clocked out</span><strong>{% if today.out_at %}{{ today.out_at|ampm }}{% else %}—{% endif %}</strong>{% if today.out_gate %}<span class="small muted">{{ today.out_gate.name }}</span>{% endif %}</div>
+  </div>
+  {% if blocked %}
+    <p class="alert alert-info" style="margin:0">{{ blocked }}</p>
+  {% else %}
+    <button type="button" id="scan-btn" class="btn btn-primary btn-block ck-big">&#9635; Scan gate code to clock {{ next }}</button>
+    <p id="no-scan" class="alert alert-info small" style="margin:.6rem 0 0" hidden>This browser can't scan here (iPhones and some browsers can't). Point your phone's own camera app at the gate QR code and open the link, or type the 6-character code shown under the QR code.</p>
+    <form id="code-form" method="post" action="{% url 'clocking:me_scan' %}" style="display:flex;gap:.5rem;margin-top:.75rem">{% csrf_token %}
+      <input id="code" name="code" placeholder="Or type the 6-character code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="300" required style="flex:1;font-size:1.1rem;padding:.7rem;letter-spacing:.08em">
+      <button class="btn" style="padding:.7rem 1rem">Check</button></form>
+    <p class="small muted" style="margin:.6rem 0 0">The gate code changes every 30 seconds, so a photo of it won't work later. You'll see a confirm screen before anything is saved.</p>
+  {% endif %}
+  <div id="scanner" hidden><p><strong>Point the camera at the QR code on the gate screen</strong></p><video id="scan-video" playsinline muted></video><p id="scan-msg" class="small">Looking for the gate code…</p><button type="button" id="scan-cancel" class="btn" style="background:#fff;color:#111">Cancel</button></div>
+  {% if not expected %}<p class="small muted" style="margin:.75rem 0 0">Your role doesn't have to clock in at this school, but you can if you like.</p>{% endif %}
+</div>
+
+<div class="card">
+  <div class="section-title"><h2 style="margin:0">This month</h2><a class="small" href="{% url 'clocking:staff_person' request.user.pk %}">Full month</a></div>
+  {% if month %}<div class="stat-row" style="margin-top:.5rem">
+    <div><div class="small muted">Days in</div><div style="font-size:1.4rem">{{ month.present }}</div></div>
+    <div><div class="small muted">Late</div><div style="font-size:1.4rem{% if month.late %};color:var(--warn){% endif %}">{{ month.late }}</div></div>
+    <div><div class="small muted">Absent</div><div style="font-size:1.4rem{% if month.absent %};color:var(--bad){% endif %}">{{ month.absent }}</div></div>
+    <div><div class="small muted">Avg arrival</div><div style="font-size:1.4rem">{{ month.avg_arrival_label }}</div></div>
+  </div>{% else %}<p class="small muted">Nothing recorded this month yet.</p>{% endif %}
+  <h3 class="small" style="margin:1rem 0 .2rem">Last two weeks</h3>
+  <div class="table-wrap"><table class="table"><tbody>
+  {% for d in days %}{% if d.status != "off" and d.status != "untracked" %}<tr><td class="small">{{ d.date|date:"D j M" }}</td>
+    <td class="small">{% if d.clk %}{{ d.clk.in_at|ampm }} – {{ d.clk.out_at|ampm }}{% else %}—{% endif %}</td>
+    <td class="small" style="color:{% if d.status == 'absent' %}var(--bad){% elif d.late or d.left_early or d.no_out %}var(--warn){% else %}inherit{% endif %}">{{ d.label }}
+      {% if d.no_out or d.status == "absent" or d.status == "present" and not d.clk.in_at %}<a class="small" href="{% url 'clocking:correction_new' %}?date={{ d.date|date:'Y-m-d' }}&amp;kind={% if d.no_out %}out{% else %}in{% endif %}">Fix</a>{% endif %}</td></tr>{% endif %}
+  {% empty %}<tr><td class="small muted">Nothing yet.</td></tr>{% endfor %}</tbody></table></div>
+  <p style="margin:.75rem 0 0"><a class="btn btn-sm" href="{% url 'clocking:correction_new' %}">Forgot to clock in or out?</a></p>
+  {% if corrections %}<h3 class="small" style="margin:1rem 0 .2rem">My correction requests</h3>
+  <ul class="activity">{% for c in corrections %}<li class="small" style="padding:.3rem 0">{{ c.date|date:"D j M" }} · {{ c.get_kind_display }} ({{ c.time|ampm }}) · {% if c.status == "pending" %}<span class="badge">Waiting</span>{% elif c.status == "approved" %}<span class="badge badge-ok">Approved</span>{% else %}<span class="badge badge-bad">Declined</span>{% endif %}{% if c.note %} <span class="muted">— {{ c.note }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>
+</div>
+{% if not blocked %}
+<script>
+(function () {
+  var btn = document.getElementById("scan-btn"); if (!btn) return;
+  var box = document.getElementById("scanner"), video = document.getElementById("scan-video");
+  var msg = document.getElementById("scan-msg"), form = document.getElementById("code-form");
+  var input = document.getElementById("code"), note = document.getElementById("no-scan");
+  var stream = null, timer = null;
+  function stop() {
+    if (timer) clearTimeout(timer); timer = null;
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    box.hidden = true;
+  }
+  function fallback(text) { if (text) note.textContent = text; note.hidden = false; input.focus(); }
+  async function supported() {
+    if (!("BarcodeDetector" in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+    try { return (await BarcodeDetector.getSupportedFormats()).indexOf("qr_code") >= 0; } catch (e) { return false; }
+  }
+  btn.addEventListener("click", async function () {
+    if (!(await supported())) return fallback();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false});
+    } catch (e) {
+      return fallback("The camera didn't open (permission refused?). Type the code shown under the gate QR code instead.");
+    }
+    box.hidden = false; msg.textContent = "Looking for the gate code…";
+    video.srcObject = stream;
+    try { await video.play(); } catch (e) {}
+    var detector = new BarcodeDetector({formats: ["qr_code"]});
+    async function tick() {
+      if (!stream) return;
+      try {
+        var codes = await detector.detect(video);
+        for (var i = 0; i < codes.length; i++) {
+          var v = codes[i].rawValue || "";
+          if (v.indexOf("TOKLAK-GATE") >= 0) {
+            msg.textContent = "Gate code found. Checking…";
+            if (navigator.vibrate) navigator.vibrate(120);
+            input.value = v; stop(); form.submit(); return;
+          }
+        }
+        if (codes.length) msg.textContent = "That QR code isn't the TOKLAK gate code.";
+      } catch (e) {}
+      timer = setTimeout(tick, 250);
+    }
+    tick();
+  });
+  document.getElementById("scan-cancel").addEventListener("click", stop);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); });
+})();
+</script>
+{% endif %}
+{% endblock %}

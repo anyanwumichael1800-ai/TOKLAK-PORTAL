@@ -180,9 +180,10 @@ def run(request, pk):
                         f"{p.net_kobo / 100:.2f}"])
         return resp
     slips = list(r.payslips.select_related("staff__user"))
+    clock_info = _clock_info(request.school, r.month, slips)
     totals = {k: sum(getattr(p, k) for p in slips) for k in ("gross_kobo", "pension_kobo", "employer_pension_kobo",
                                                              "paye_kobo", "nhf_kobo", "other_deductions_kobo", "net_kobo")}
-    return render(request, "staff/run.html", {"r": r, "slips": slips, "totals": totals,
+    return render(request, "staff/run.html", {"r": r, "slips": slips, "totals": totals, "clock_info": clock_info,
                                               "no_bands": not services.settings_for(request.school).paye_bands})
 
 
@@ -192,6 +193,22 @@ def payslip(request, pk):
     manager = request.membership.has_perm("payroll.manage")
     if not manager and (p.staff.user_id != request.user.pk or p.run.status != PayrollRun.APPROVED):
         raise Http404
+    _clock_info(request.school, p.run.month, [p])
     return render(request, "staff/payslip.html", {"p": p})
+
+
+def _clock_info(school, month, slips):
+    """For information only: each payslip's days absent and late arrivals that month from
+    gate clocking (sets `slip.clock`). Nothing is deducted automatically."""
+    from apps.billing.services import entitled
+    if not slips or not entitled(school, "clocking"):
+        return False
+    from apps.clocking import services as clocking
+    if not clocking.in_use(school):
+        return False
+    data = clocking.month_summary(school, month, user_ids=[p.staff.user_id for p in slips])
+    for p in slips:
+        p.clock = data.get(p.staff.user_id)
+    return True
 
 

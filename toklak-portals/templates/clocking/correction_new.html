@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block page_title %}Ask for a clocking correction{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'clocking:me' %}">Clock in / out</a></div>
+<h1 style="margin:0">Forgot to clock in or out?</h1>
+<p class="muted small" style="margin:.2rem 0 0">Tell the school what time you really arrived or left. Someone who manages clocking will approve or decline it, and you'll get a message.</p></div></div>
+<form method="post" class="card" style="max-width:520px">{% csrf_token %}
+  <div class="field"><label for="kind">What happened?</label><select id="kind" name="kind">{% for k, label in kinds %}<option value="{{ k }}" {% if initial.kind == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="date">Day</label><input id="date" type="date" name="date" value="{{ initial.date }}" max="{{ today|date:'Y-m-d' }}" required></div>
+  <div class="field"><label for="time">The real time</label><input id="time" type="time" name="time" value="{{ initial.time }}" required></div>
+  <div class="field"><label for="reason">Reason</label><input id="reason" name="reason" maxlength="300" value="{{ initial.reason }}" placeholder="e.g. My phone battery died" required></div>
+  <button class="btn btn-primary">Send request</button> <a class="btn" href="{% url 'clocking:me' %}">Cancel</a>
+  <p class="small muted" style="margin:.75rem 0 0">Requests can cover the last month. Everything is recorded in the school's activity log.</p>
+</form>
+{% endblock %}

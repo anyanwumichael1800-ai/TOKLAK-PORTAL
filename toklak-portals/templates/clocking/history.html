@@ -1,0 +1,34 @@
+{% extends "app_base.html" %}
+{% load clocking %}
+{% block page_title %}Clocking history{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 style="margin:0">Clocking history</h1>
+<p class="muted small" style="margin:.2rem 0 0">Every clock-in and clock-out, and every student's gate arrivals and departures. Absences are on the Monthly summary.</p></div>
+<a class="btn btn-sm" href="?{{ query }}&amp;export=csv">Download CSV</a></div>
+{% include "clocking/_tabs.html" with tab="history" %}
+<form method="get" class="toolbar" style="align-items:flex-end">
+  <div class="seg" role="group"><label><input type="radio" name="kind" value="staff" {% if kind == "staff" %}checked{% endif %} onchange="this.form.submit()"><span class="present">Staff</span></label><label><input type="radio" name="kind" value="students" {% if kind == "students" %}checked{% endif %} onchange="this.form.submit()"><span class="present">Students</span></label></div>
+  <label class="small">From<br><input type="date" name="from" value="{{ from|date:'Y-m-d' }}"></label>
+  <label class="small">To<br><input type="date" name="to" value="{{ to|date:'Y-m-d' }}"></label>
+  {% if kind == "staff" %}<label class="small">Staff member<br><select name="person"><option value="">Everyone</option>{% for x in staff_members %}<option value="{{ x.user_id }}" {% if person == x.user_id|stringformat:"d" %}selected{% endif %}>{{ x.user.full_name|default:x.user.email }}</option>{% endfor %}</select></label>
+  {% else %}<label class="small">Class<br><select name="class"><option value="">All classes</option>{% for c in classes %}<option value="{{ c.pk }}" {% if cls == c.pk|stringformat:"d" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>{% endif %}
+  <button class="btn">Show</button>
+</form>
+<div class="card table-wrap">
+{% if kind == "staff" %}
+<table class="table"><thead><tr><th>Date</th><th>Staff</th><th>In</th><th>Out</th><th>Hours</th><th>Notes</th></tr></thead><tbody>
+{% for r in page %}<tr><td>{{ r.c.date|date:"D j M" }}</td><td><a href="{% url 'clocking:staff_person' r.c.user_id %}?month={{ r.c.date|date:'Y-m' }}">{{ r.c.user.full_name|default:r.c.user.email }}</a></td>
+<td>{{ r.c.in_at|ampm }}{% if r.c.in_method and r.c.in_method != "scan" %} <span class="small muted">({{ r.c.get_in_method_display|lower }})</span>{% endif %}</td>
+<td>{{ r.c.out_at|ampm }}{% if r.c.out_method and r.c.out_method != "scan" %} <span class="small muted">({{ r.c.get_out_method_display|lower }})</span>{% endif %}</td>
+<td>{{ r.d.hours|default:"—" }}</td>
+<td>{% if r.d.late %}<span class="badge badge-warn">Late {{ r.d.minutes_late }} min</span> {% endif %}{% if r.d.left_early %}<span class="badge badge-warn">Left early</span> {% endif %}{% if r.d.no_out %}<span class="badge">No clock-out</span>{% endif %}{% if not r.d.late and not r.d.left_early and not r.d.no_out %}<span class="small muted">{{ r.d.label }}</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="small muted">No clocking in these dates.</td></tr>{% endfor %}</tbody></table>
+{% else %}
+<table class="table"><thead><tr><th>Date</th><th>Student</th><th>Class</th><th>Arrived</th><th>Left</th></tr></thead><tbody>
+{% for r in page %}<tr><td>{{ r.g.date|date:"D j M" }}</td><td><a href="{% url 'clocking:student_person' r.g.student_id %}?month={{ r.g.date|date:'Y-m' }}">{{ r.g.student.full_name }}</a> <span class="small muted mono">{{ r.g.student.admission_number }}</span></td><td>{{ r.cls.name|default:"—" }}</td>
+<td>{{ r.g.arrived_at|ampm }}{% if r.late %} <span class="badge badge-warn">Late</span>{% endif %}{% if r.g.in_method == "admission" %} <span class="small muted">(typed)</span>{% endif %}</td><td>{{ r.g.left_at|ampm }}</td></tr>
+{% empty %}<tr><td colspan="5" class="small muted">No gate records in these dates.</td></tr>{% endfor %}</tbody></table>
+{% endif %}
+{% if page.has_other_pages %}<div class="toolbar">{% if page.has_previous %}<a class="btn btn-sm" href="?{{ query }}&amp;page={{ page.previous_page_number }}">← Newer</a>{% endif %}{% if page.has_next %}<a class="btn btn-sm" href="?{{ query }}&amp;page={{ page.next_page_number }}">Older →</a>{% endif %}</div>{% endif %}
+</div>
+{% endblock %}

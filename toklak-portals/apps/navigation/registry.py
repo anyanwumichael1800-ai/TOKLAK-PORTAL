@@ -1,4 +1,4 @@
-"""Single source of truth for the 30 principal modules, their navigation groups,
+"""Single source of truth for the 31 principal modules, their navigation groups,
 the permission each needs, and their build status.
 
 Status is honest: only modules whose real functionality exists are BUILT.
@@ -112,6 +112,12 @@ MODULES = (
     Module("security", _("Security & Visitors"), "Operations", "H", PARTIAL,
            ("Dashboard", "Visitors", "Check-in", "Check-out", "Approved contacts", "Incident reports",
             "Emergency procedures", "Access logs", "Reports"), url_name="ops:security", icon="⛨"),
+    Module("clocking", _("Gate Clocking"), "Operations", "", BUILT,
+           ("Gate kiosk with rotating QR code", "Staff clock in and out", "Lateness rules", "Absence and leave",
+            "Forgotten clock-out corrections", "Student ID cards", "Student gate arrivals and departures",
+            "Parents' arrival notices", "Register mismatch alerts", "Today board", "History and CSV export",
+            "Monthly summaries", "Payroll information", "Reports"),
+           url_name="clocking:today", icon="⏱"),
     # Insights / Intelligence
     Module("reports", _("Reports & Analytics"), "Insights", "I", PARTIAL,
            ("School analytics", "Academic", "Student", "Attendance", "Finance", "Store", "Staff",
@@ -196,6 +202,8 @@ ACTION_PERMISSIONS = {
     "clubs.manage": "Create clubs and manage memberships",
     "certificates.manage": "Issue and revoke certificates",
     "complaints.manage": "See and respond to all complaints",
+    "clocking.gate": "Run the gate kiosk: show the staff clock-in QR code and scan students' ID cards",
+    "clocking.manage": "Clocking settings and gates, approve clock corrections, mark duty elsewhere, print ID cards",
 }
 
 
@@ -236,8 +244,8 @@ ROLE_TEMPLATES = {
                                                        "announcements.post", "connect.moderate",
                                                        "events.manage", "activities.review", "lessonnotes.review")
         + _views("library", "clubs", "certificates", "facilities", "procurement", "security", "transport",
-                 "boarding", "hr") + ("clubs.manage", "complaints.manage", "certificates.manage",
-                                     "procurement.manage", "facilities.manage"),
+                 "boarding", "hr", "clocking") + ("clubs.manage", "complaints.manage", "certificates.manage",
+                                                 "procurement.manage", "facilities.manage", "clocking.manage"),
     },
     "teacher": {
         "name": "Teacher",
@@ -267,7 +275,8 @@ ROLE_TEMPLATES = {
     },
     "hr_manager": {
         "name": "HR Manager",
-        "permissions": _BASE + _views("hr", "teachers_staff", "reports") + ("hr.manage",),
+        "permissions": _BASE + _views("hr", "teachers_staff", "reports", "clocking") + ("hr.manage",
+                                                                                       "clocking.manage"),
     },
     "transport_manager": {
         "name": "Transport Manager",
@@ -281,7 +290,8 @@ ROLE_TEMPLATES = {
     "housemaster": {"name": "Housemaster / Matron",
                     "permissions": _BASE + _views("boarding", "hr") + ("boarding.manage",)},
     "security_officer": {"name": "Security Officer",
-                         "permissions": _BASE + _views("security", "hr") + ("security.manage",)},
+                         "permissions": _BASE + _views("security", "hr") + ("security.manage", "clocking.gate")},
+    "gate": {"name": "Gate Officer", "permissions": _BASE + _views("hr") + ("clocking.gate",)},
     "facilities_manager": {"name": "Facilities Manager",
                            "permissions": _BASE + _views("facilities", "procurement", "hr") + ("facilities.manage",)},
 }

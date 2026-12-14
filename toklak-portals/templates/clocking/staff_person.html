@@ -1,0 +1,19 @@
+{% extends "app_base.html" %}
+{% load photos clocking %}
+{% block page_title %}{{ t.user.full_name|default:t.user.email }} · {{ month|date:"F Y" }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs">{% if viewer_can_view %}<a href="{% url 'clocking:summary' %}?month={{ month|date:'Y-m' }}">Monthly summary</a>{% else %}<a href="{% url 'clocking:me' %}">Clock in / out</a>{% endif %}</div>
+<h1 style="margin:0;display:flex;gap:.6rem;align-items:center">{% avatar t.user 40 %} {{ t.user.full_name|default:t.user.email }}</h1>
+<p class="muted small" style="margin:.2rem 0 0">{{ t.role.name }} · {{ month|date:"F Y" }}</p></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="?month={{ prev|date:'Y-m' }}">← {{ prev|date:"M" }}</a>{% if next %}<a class="btn btn-sm" href="?month={{ next|date:'Y-m' }}">{{ next|date:"M" }} →</a>{% endif %}</div></div>
+<div class="card" style="margin-bottom:1rem"><div class="stat-row">
+  <div><div class="small muted">Days present</div><div style="font-size:1.4rem">{{ s.present }} <span class="small muted">of {{ s.working_days }}</span></div></div>
+  <div><div class="small muted">Late</div><div style="font-size:1.4rem">{{ s.late }}</div></div>
+  <div><div class="small muted">Absent</div><div style="font-size:1.4rem">{{ s.absent }}</div></div>
+  <div><div class="small muted">Avg arrival · hours</div><div style="font-size:1.4rem">{{ s.avg_arrival_label }} · {{ s.hours }}</div></div>
+</div></div>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Day</th><th>In</th><th>Out</th><th>Hours</th><th>Notes</th></tr></thead><tbody>
+{% for d in days %}<tr{% if d.status == "absent" %} style="background:var(--bad-bg)"{% elif d.status == "off" or d.status == "holiday" %} class="muted"{% endif %}><td>{{ d.date|date:"D j M" }}</td><td>{{ d.clk.in_at|ampm }}</td><td>{{ d.clk.out_at|ampm }}</td><td>{{ d.hours|default:"" }}</td>
+<td class="small">{% if d.late %}<span class="badge badge-warn">Late {{ d.minutes_late }} min</span> {% endif %}{% if d.left_early %}<span class="badge badge-warn">Left early</span> {% endif %}{% if d.status == "absent" %}<span class="badge badge-bad">Absent</span>{% elif d.status == "present" %}{% if not d.late and not d.left_early %}{{ d.label }}{% elif d.no_out %}No clock-out{% endif %}{% else %}{{ d.label }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="small muted">Nothing in this month yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

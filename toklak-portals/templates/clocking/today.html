@@ -1,0 +1,67 @@
+{% extends "app_base.html" %}
+{% load photos clocking %}
+{% block page_title %}Gate clocking · Today{% endblock %}
+{% block content %}
+<style>
+.ck-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr)); gap:.6rem; margin-bottom:1rem; }
+.ck-kpis .card { padding:.8rem 1rem; }
+.ck-kpis .value { font-size:1.7rem; font-weight:700; }
+.ck-list { list-style:none; margin:0; padding:0; }
+.ck-list li { display:flex; justify-content:space-between; gap:.5rem; align-items:center; padding:.45rem 0; border-bottom:1px solid var(--line); }
+.ck-list li:last-child { border-bottom:0; }
+.ck-who { display:flex; gap:.55rem; align-items:center; min-width:0; }
+.ck-who span { overflow:hidden; text-overflow:ellipsis; }
+</style>
+<div class="page-head" style="margin-bottom:.5rem"><div><h1 style="margin:0">Gate clocking · Today</h1>
+<p class="muted small" style="margin:.2rem 0 0">{{ b.now|date:"l j F Y" }} · updated <span id="ck-updated">{{ b.now|ampm }}</span> · refreshes every minute{% if not b.working %} · <strong>{% if b.closed %}{{ b.closed }}{% else %}not a working day{% endif %}</strong>{% endif %}</p></div>
+<div class="toolbar" style="margin:0">{% if gate_officer %}<a class="btn btn-sm btn-primary" href="{% url 'clocking:kiosk' %}">Open gate kiosk</a>{% endif %}<a class="btn btn-sm" href="{% url 'clocking:history' %}?from={{ b.now|date:'Y-m-d' }}&amp;to={{ b.now|date:'Y-m-d' }}&amp;export=csv">Staff today (CSV)</a></div></div>
+{% include "clocking/_tabs.html" with tab="today" %}
+
+{% if b.corrections and manager %}<div class="alert alert-info"><a href="{% url 'clocking:corrections' %}">{{ b.corrections }} clocking correction{{ b.corrections|pluralize }} waiting for a decision.</a></div>{% endif %}
+{% if b.flags %}<div class="card" style="border-color:var(--bad);margin-bottom:1rem">
+  <div class="section-title"><h2 style="margin:0;color:var(--bad)">Check these students ({{ b.flags|length }})</h2><span class="small muted">came through the gate but the class register disagrees</span></div>
+  <ul class="ck-list">{% for f in b.flags %}<li><span class="ck-who">{% student_avatar f.student 28 %}<span><a href="{% url 'clocking:student_person' f.student.pk %}">{{ f.student.full_name }}</a> <span class="small muted">· {{ f.class.name|default:"no class" }} · arrived {{ f.glog.arrived_at|ampm }}{% if f.glog.left_at %}, left {{ f.glog.left_at|ampm }}{% endif %}</span></span></span>
+  <span class="small" style="color:var(--bad);text-align:right">{{ f.reason }}{% if f.class %} · <a href="{% url 'attendance:register' f.class.pk %}?date={{ b.now|date:'Y-m-d' }}">register</a>{% endif %}</span></li>{% endfor %}</ul>
+  <p class="small muted" style="margin:.5rem 0 0">Class teachers are told automatically. Find each student and correct the register, or find out why they aren't in class.</p>
+</div>{% endif %}
+
+<div class="ck-kpis">
+  <div class="card kpi"><div class="label">Staff in today</div><div class="value">{{ b.present }}<span class="small muted"> / {{ b.expected }}</span></div></div>
+  <div class="card kpi"><div class="label">Late</div><div class="value" {% if b.groups.late %}style="color:var(--warn)"{% endif %}>{{ b.groups.late|length }}</div></div>
+  <div class="card kpi"><div class="label">Not in yet</div><div class="value" {% if b.groups.not_in %}style="color:var(--bad)"{% endif %}>{{ b.groups.not_in|length }}</div></div>
+  <div class="card kpi"><div class="label">Students arrived</div><div class="value">{{ b.arrived }}{% if b.enrolled %}<span class="small muted"> / {{ b.enrolled }}</span>{% endif %}</div></div>
+  <div class="card kpi"><div class="label">Students still in school</div><div class="value">{{ b.still_in|length }}</div></div>
+</div>
+
+<div class="grid grid-2" style="align-items:start">
+  <div class="card">
+    <div class="section-title"><h2 style="margin:0">Staff</h2><span class="small muted">resumption {{ b.cfg.resumption_time|ampm }} · grace {{ b.cfg.grace_minutes }} min · closing {{ b.cfg.closing_time|ampm }}</span></div>
+    {% if b.groups.not_in %}<h3 class="small" style="margin:.75rem 0 .2rem;color:var(--bad)">Not in yet ({{ b.groups.not_in|length }})</h3>
+    <ul class="ck-list">{% for r in b.groups.not_in %}<li><span class="ck-who">{% avatar r.m.user 28 %}<span><a href="{% url 'clocking:staff_person' r.m.user_id %}">{{ r.m.user.full_name|default:r.m.user.email }}</a> <span class="small muted">· {{ r.m.role.name }}</span></span></span><span class="small {% if r.status == 'absent' or r.late %}{% endif %}" style="color:{% if r.status == 'absent' %}var(--bad){% elif r.late %}var(--warn){% else %}var(--ink-3){% endif %}">{{ r.label }}</span></li>{% endfor %}</ul>{% endif %}
+    <h3 class="small" style="margin:.75rem 0 .2rem">Clocked in ({{ b.present }})</h3>
+    <ul class="ck-list">{% for r in b.staff %}{% if r.status == "present" %}<li><span class="ck-who">{% avatar r.m.user 28 %}<span><a href="{% url 'clocking:staff_person' r.m.user_id %}">{{ r.m.user.full_name|default:r.m.user.email }}</a> <span class="small muted">· in {{ r.clk.in_at|ampm }}{% if r.clk.out_at %} · out {{ r.clk.out_at|ampm }}{% endif %}</span></span></span>
+      <span>{% if r.late %}<span class="badge badge-warn">Late {{ r.minutes_late }} min</span>{% endif %}{% if r.left_early %} <span class="badge badge-warn">Left early</span>{% endif %}{% if r.no_out %} <span class="badge">No clock-out</span>{% endif %}{% if not r.late and not r.left_early and not r.no_out %}<span class="badge badge-ok">{% if r.clk.out_at %}Gone home{% else %}In{% endif %}</span>{% endif %}</span></li>{% endif %}{% empty %}<li class="small muted">Nobody yet.</li>{% endfor %}</ul>
+    {% if b.groups.leave %}<h3 class="small" style="margin:.75rem 0 .2rem">On leave or duty elsewhere ({{ b.groups.leave|length }})</h3>
+    <ul class="ck-list">{% for r in b.groups.leave %}<li><span>{{ r.m.user.full_name|default:r.m.user.email }}</span><span class="small muted">{{ r.label }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if not b.expected %}<p class="small muted">No staff are expected to clock in. Check Settings (exempt roles).</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="section-title"><h2 style="margin:0">Students at the gate</h2><span class="small muted">late after {{ b.cfg.student_start_time|ampm }}</span></div>
+    <div class="stat-row" style="margin:.5rem 0">
+      <div><div class="small muted">Arrived</div><div style="font-size:1.4rem">{{ b.arrived }}</div></div>
+      <div><div class="small muted">Late</div><div style="font-size:1.4rem{% if b.late_students %};color:var(--warn){% endif %}">{{ b.late_students|length }}</div></div>
+      <div><div class="small muted">Left</div><div style="font-size:1.4rem">{{ b.left|length }}</div></div>
+      <div><div class="small muted">Not scanned</div><div style="font-size:1.4rem">{{ b.not_scanned }}</div></div>
+    </div>
+    <h3 class="small" style="margin:.75rem 0 .2rem">Still in school ({{ b.still_in|length }})</h3>
+    <ul class="ck-list">{% for g in b.still_in|slice:":60" %}<li><span class="ck-who">{% student_avatar g.student 28 %}<span><a href="{% url 'clocking:student_person' g.student.pk %}">{{ g.student.full_name }}</a> <span class="small muted">· {{ g.cls.name|default:"—" }}</span></span></span><span class="small">{% if g.late %}<span class="badge badge-warn">Late</span> {% endif %}{{ g.arrived_at|ampm }}</span></li>{% empty %}<li class="small muted">No students in school by the gate record.</li>{% endfor %}
+    {% if b.still_in|length > 60 %}<li class="small muted">and {{ b.still_in|length|add:"-60" }} more — see History.</li>{% endif %}</ul>
+    {% if b.left %}<h3 class="small" style="margin:.75rem 0 .2rem">Left school ({{ b.left|length }})</h3>
+    <ul class="ck-list">{% for g in b.left|slice:":30" %}<li><span>{{ g.student.full_name }} <span class="small muted">· {{ g.cls.name|default:"—" }}</span></span><span class="small muted">{{ g.arrived_at|ampm }} – {{ g.left_at|ampm }}</span></li>{% endfor %}</ul>{% endif %}
+  </div>
+</div>
+<script>
+setTimeout(function tick() { if (document.hidden) { setTimeout(tick, 15000); return; } location.reload(); }, 60000);
+</script>
+{% endblock %}

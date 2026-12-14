@@ -34,7 +34,9 @@ BLOCKED = re.compile(
     r"password|passwd|two.?factor|twofactor|2fa|otp|recovery|email|logout|log_out|signout|login|signup|"
     r"register_school|checkout|paystack|subscribe|billing:|platform|delete_school|school_delete|close_school|"
     r"transfer_head|head_transfer|transfer_owner|impersonat|verify_needed|no_school|switch|^ai:|:ai:|voice|join", re.I)
-BLOCKED_PATHS = ("/app/billing/", "/app/ai/", "/platform/")
+# Clocking in/out and the gate kiosk need the person physically at the gate: Omega never reads the live
+# gate code or clocks anyone (opening those pages for the user is still fine).
+BLOCKED_PATHS = ("/app/billing/", "/app/ai/", "/platform/", "/app/clocking/gate/", "/app/clocking/me/")
 
 
 class PageError(ToolError):

@@ -9,5 +9,6 @@
 <tr><td>Pension (staff)</td><td>− {{ p.pension_kobo|naira }}</td></tr>{% if p.nhf_kobo %}<tr><td>NHF</td><td>− {{ p.nhf_kobo|naira }}</td></tr>{% endif %}<tr><td>PAYE</td><td>− {{ p.paye_kobo|naira }}</td></tr>
 {% if p.other_deductions_kobo %}<tr><td>Other ({{ p.deduction_note }})</td><td>− {{ p.other_deductions_kobo|naira }}</td></tr>{% endif %}
 <tr><td><strong>Net pay</strong></td><td><strong>{{ p.net_kobo|naira }}</strong></td></tr><tr><td class="muted">Employer pension</td><td class="muted">{{ p.employer_pension_kobo|naira }}</td></tr></tbody></table>
+{% if p.clock %}<p class="small muted">Attendance in {{ p.run.month|date:"F Y" }} (gate clocking, for information): {{ p.clock.present }} day{{ p.clock.present|pluralize }} present, {{ p.clock.absent }} absent, {{ p.clock.late }} late arrival{{ p.clock.late|pluralize }}.</p>{% endif %}
 <p class="small muted">{% if p.run.status == "draft" %}DRAFT — not yet approved.{% else %}Approved {{ p.run.updated_at|date:"j M Y" }}.{% endif %}</p></div>
 {% endblock %}

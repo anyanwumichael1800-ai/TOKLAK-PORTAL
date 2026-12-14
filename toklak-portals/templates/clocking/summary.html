@@ -1,0 +1,13 @@
+{% extends "app_base.html" %}
+{% block page_title %}Staff attendance · {{ month|date:"F Y" }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 style="margin:0">Staff attendance · {{ month|date:"F Y" }}</h1>
+<p class="muted small" style="margin:.2rem 0 0">Working days are {{ cfg.days_label }}, inside terms, not holidays on the school calendar. Absent = a working day with no clock-in, no approved leave and no duty elsewhere.</p></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="?month={{ prev|date:'Y-m' }}">← {{ prev|date:"M" }}</a>{% if next %}<a class="btn btn-sm" href="?month={{ next|date:'Y-m' }}">{{ next|date:"M" }} →</a>{% endif %}<a class="btn btn-sm" href="?month={{ month|date:'Y-m' }}&amp;export=csv">Download CSV</a></div></div>
+{% include "clocking/_tabs.html" with tab="summary" %}
+<div class="card table-wrap"><table class="table"><thead><tr><th>Staff</th><th>Working days</th><th>Present</th><th>Late</th><th>Left early</th><th>Absent</th><th>Leave / duty</th><th>Avg arrival</th><th>Hours worked</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="{% url 'clocking:staff_person' r.m.user_id %}?month={{ month|date:'Y-m' }}">{{ r.m.user.full_name|default:r.m.user.email }}</a><div class="small muted">{{ r.m.role.name }}</div></td>
+<td>{{ r.s.working_days }}</td><td>{{ r.s.present }}</td><td>{% if r.s.late %}<strong style="color:var(--warn)">{{ r.s.late }}</strong>{% else %}0{% endif %}</td><td>{{ r.s.left_early }}</td>
+<td>{% if r.s.absent %}<strong style="color:var(--bad)">{{ r.s.absent }}</strong>{% else %}0{% endif %}</td><td>{{ r.s.leave }} / {{ r.s.duty }}</td><td>{{ r.s.avg_arrival_label }}</td><td>{{ r.s.hours }}{% if r.s.no_out %} <span class="small muted" title="Days without a clock-out are not counted">({{ r.s.no_out }} no clock-out)</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="9" class="small muted">No staff are expected to clock in.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

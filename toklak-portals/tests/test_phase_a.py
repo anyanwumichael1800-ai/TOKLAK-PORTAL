@@ -281,7 +281,7 @@ class PermissionTests(Base):
         resp = self.client.get(reverse("dashboard:home"))
         count = sum(1 for g in resp.context["nav_groups"] for i in g["items"] if hasattr(i["module"], "slug"))
         self.assertEqual(count, len(MODULES))
-        self.assertEqual(len(MODULES), 29)  # + Super Admin Console = 30
+        self.assertEqual(len(MODULES), 30)  # + Super Admin Console = 31
 
     def test_unbuilt_module_has_no_action_buttons(self):
         # Every registry module is built now (Help was the last), so check the

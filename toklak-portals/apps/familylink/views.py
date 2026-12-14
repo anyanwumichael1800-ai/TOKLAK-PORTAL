@@ -46,6 +46,14 @@ def portal(request):
         term = current_term(request.school)
         ctx.update(term=term, att_summary=student_summary(link.student, term) if term else student_summary(link.student),
                    att_recent=link.student.attendance.all()[:10])
+        from apps.billing.services import entitled
+        if entitled(request.school, "clocking"):
+            from django.utils import timezone
+
+            from apps.clocking.models import StudentGateLog
+            ctx["gate_on"] = True
+            ctx["gate_today"] = StudentGateLog.objects.filter(student=link.student,
+                                                              date=timezone.localdate()).first()
     return render(request, "familylink/portal.html", ctx)
 
 

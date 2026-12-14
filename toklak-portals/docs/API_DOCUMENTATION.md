@@ -151,6 +151,27 @@ Modules and sections: library (books, loans), transport (routes, vehicles, rider
 | GET | `/app/ops/transport/trips/history/` | `transport.view` | Trip history (filters: `route`, `from`, `to`, `flagged`) |
 | GET/POST | `/app/familylink/bus-pass/` | verified guardian | The family's bus pass (QR + short code) and today's status; POST gets a new code |
 
+### Gate clocking (0.9.5)
+
+| Method | Path | Perm | Purpose |
+|---|---|---|---|
+| GET | `/app/clocking/` | `clocking.view` | Today board (staff in/late/not in/leave; students arrived/left/still in; register mismatches) |
+| GET | `/app/clocking/me/` (`?g=<gate QR payload>` opens the confirm screen) | staff (role not parent/student, or active staff record) | My clocking, scan / type the gate code |
+| POST | `/app/clocking/me/scan/` | staff, rate-limited | `code`: preview (stores a 2-minute pending clock in the session); `confirm=1` + `action` (in / out / out_only): save |
+| GET/POST | `/app/clocking/me/correction/` | staff | Ask for a forgotten clock-in/out correction |
+| GET/POST | `/app/clocking/corrections/` | `clocking.manage` | Approve / decline corrections (`pk`, `decision`, `note`) |
+| GET | `/app/clocking/gate/` and `/app/clocking/gate/<gate>/` (`?mode=students`) | `clocking.gate` | Gate kiosk (full screen) |
+| GET | `/app/clocking/gate/<gate>/code/` | `clocking.gate` | JSON `{svg, code, seconds_left, period, server_ms}`; never cached |
+| POST | `/app/clocking/gate/<gate>/card/` | `clocking.gate`, rate-limited | JSON: student ID card scanned (`code` = `TOKLAK-CARD:<token>`) → arrive / leave / repeat |
+| POST | `/app/clocking/gate/<gate>/admission/` | `clocking.gate`, rate-limited | Typed admission number → photo confirm; `confirm=1` records |
+| GET | `/app/clocking/history/` (`kind`, `from`, `to`, `person`, `class`, `export=csv`) | `clocking.view` | Clock and gate history |
+| GET | `/app/clocking/summary/` (`month=YYYY-MM`, `export=csv`) | `clocking.view` | Staff monthly summary |
+| GET | `/app/clocking/staff/<user>/` | `clocking.view`, `payroll.manage` or self | One staff member's month |
+| GET | `/app/clocking/student/<id>/` | `clocking.view` or the child's guardian (attendance allowed) | One student's gate month |
+| GET/POST | `/app/clocking/settings/` | `clocking.manage` | Rules, gates, duty elsewhere |
+| GET | `/app/clocking/cards/` (`class`, `q`, `print=1`) | `clocking.manage` | Student ID cards (A4 sheet) |
+| POST | `/app/clocking/cards/<student>/replace/` | `clocking.manage` | New card token; the old card stops working |
+
 A JSON API (for mobile apps and AI tools) will be added under `/api/` when a module needs it, documented here.
 
 ### 0.9 endpoints

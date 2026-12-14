@@ -98,6 +98,8 @@ def may_see_student_photo(request, student):
     from apps.familylink.access import visible_links
     if visible_links(request.user, request.school).filter(student=student).exists():
         return True
+    if m.has_perm("clocking.gate"):  # gate officers check a student's face when scanning ID cards
+        return True
     if m.has_perm("students.view"):
         from apps.academics.access import visible_students
         return visible_students(m).filter(pk=student.pk).exists()

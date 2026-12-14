@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load photos clocking %}
+{% block title %}Confirm · {{ gate.name }}{% endblock %}
+{% block body_attrs %}style="margin:0;min-height:100vh;background:#050A14;color:#fff"{% endblock %}
+{% block body %}
+<div style="max-width:520px;margin:0 auto;padding:1.5rem 1rem;text-align:center">
+  <p style="color:#9FB3D1;margin:0">{{ request.school.name }} · {{ gate.name }}</p>
+  <div style="margin:1rem 0;display:flex;justify-content:center">{% student_avatar s 128 %}</div>
+  <h1 style="margin:.2rem 0">{{ s.full_name }}</h1>
+  <p style="color:#9FB3D1;margin:0">{{ cls.name|default:"No class this year" }} · <span class="mono">{{ s.admission_number }}</span></p>
+  <p style="margin:.75rem 0">Check the face matches the student in front of you.</p>
+  {% if action == "repeat" %}
+    <p class="alert alert-info" style="text-align:left">{{ msg }} Nothing to record.</p>
+    <a class="btn btn-block" href="{{ back }}" style="justify-content:center;padding:.9rem">Back to scanning</a>
+  {% else %}
+  <form method="post" action="{% url 'clocking:kiosk_admission' gate.pk %}">{% csrf_token %}
+    <input type="hidden" name="confirm" value="1"><input type="hidden" name="student" value="{{ s.pk }}"><input type="hidden" name="admission" value="{{ s.admission_number }}">
+    <button class="btn btn-primary btn-block" style="justify-content:center;padding:1rem;font-size:1.15rem">{% if action == "arrive" %}Confirm: arrived at {{ now|ampm }}{% else %}Confirm: leaving school at {{ now|ampm }}{% endif %}</button>
+  </form>
+  {% if action == "leave" and glog %}<p class="small" style="color:#9FB3D1">Arrived today at {{ glog.arrived_at|ampm }}.</p>{% endif %}
+  <a class="btn btn-block" href="{{ back }}" style="justify-content:center;padding:.9rem;margin-top:.5rem">Cancel</a>
+  {% endif %}
+</div>
+{% endblock %}

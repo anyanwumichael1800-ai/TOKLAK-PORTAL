@@ -1,0 +1,18 @@
+{% extends "app_base.html" %}
+{% load clocking %}
+{% block page_title %}Clocking corrections{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 style="margin:0">Clocking corrections</h1>
+<p class="muted small" style="margin:.2rem 0 0">Staff who forgot to clock in or out ask here. Approving records the time they gave (marked "approved correction"); declining leaves the day as it was.</p></div></div>
+{% include "clocking/_tabs.html" with tab="corrections" %}
+<div class="card table-wrap"><h2 style="margin-top:0">Waiting ({{ pending|length }})</h2>
+<table class="table"><thead><tr><th>Staff</th><th>Day</th><th>Request</th><th>Reason</th><th></th></tr></thead><tbody>
+{% for c in pending %}<tr id="fix-{{ c.pk }}"><td>{{ c.user.full_name|default:c.user.email }}</td><td>{{ c.date|date:"D j M" }}</td><td>{{ c.get_kind_display }}: <strong>{{ c.time|ampm }}</strong></td><td class="small">{{ c.reason }}<div class="muted">asked {{ c.created_at|date:"j M, g:i a" }}</div></td>
+<td><form method="post" class="inline-form" style="flex-wrap:wrap;gap:.3rem">{% csrf_token %}<input type="hidden" name="pk" value="{{ c.pk }}"><input name="note" placeholder="Note (optional)" maxlength="300" style="width:9rem"><button class="btn btn-sm btn-primary" name="decision" value="approve">Approve</button><button class="btn btn-sm" name="decision" value="reject">Decline</button></form></td></tr>
+{% empty %}<tr><td colspan="5" class="small muted">Nothing waiting.</td></tr>{% endfor %}</tbody></table></div>
+<div class="card table-wrap"><h2 style="margin-top:0">Recently decided</h2>
+<table class="table"><thead><tr><th>Staff</th><th>Day</th><th>Request</th><th>Decision</th></tr></thead><tbody>
+{% for c in decided %}<tr><td>{{ c.user.full_name|default:c.user.email }}</td><td>{{ c.date|date:"D j M" }}</td><td>{{ c.get_kind_display }}: {{ c.time|ampm }}<div class="small muted">{{ c.reason }}</div></td>
+<td>{% if c.status == "approved" %}<span class="badge badge-ok">Approved</span>{% else %}<span class="badge badge-bad">Declined</span>{% endif %}<div class="small muted">{{ c.decided_by.full_name|default:c.decided_by.email }} · {{ c.decided_at|date:"j M" }}{% if c.note %} · {{ c.note }}{% endif %}</div></td></tr>
+{% empty %}<tr><td colspan="4" class="small muted">None yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

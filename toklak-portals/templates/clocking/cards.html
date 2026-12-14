@@ -1,0 +1,59 @@
+{% extends "app_base.html" %}
+{% load photos %}
+{% block page_title %}Student ID cards{% if cls %} · {{ cls.name }}{% endif %}{% endblock %}
+{% block content %}
+<style>
+.idc-sheet { display:grid; grid-template-columns:repeat(auto-fill, 85.6mm); gap:6mm; justify-content:center; }
+.idc { width:85.6mm; height:54mm; box-sizing:border-box; background:#fff; color:#0B1220; border-radius:3mm; overflow:hidden; border:.3mm solid #CBD5E1; display:flex; flex-direction:column; break-inside:avoid; page-break-inside:avoid; font-family:var(--font); }
+.idc-head { background:var(--brand,#1E3A8A); color:#fff; padding:1.6mm 3mm; display:flex; gap:2mm; align-items:center; }
+.idc-head .avatar { width:8mm !important; height:8mm !important; font-size:3mm !important; border-radius:1.5mm; }
+.idc-head strong { font-size:3.1mm; line-height:1.1; display:block; }
+.idc-head span { font-size:2.2mm; opacity:.85; }
+.idc-body { flex:1; display:flex; gap:2.5mm; padding:2.5mm 3mm; align-items:center; }
+.idc-photo .avatar { width:20mm !important; height:24mm !important; border-radius:1.5mm; font-size:7mm !important; object-fit:cover; }
+.idc-info { flex:1; min-width:0; font-size:2.6mm; line-height:1.35; }
+.idc-info .name { font-size:3.4mm; font-weight:700; line-height:1.15; margin-bottom:.8mm; }
+.idc-info .k { color:#475569; font-size:2.1mm; text-transform:uppercase; letter-spacing:.03em; }
+.idc-qr { width:22mm; height:22mm; }
+.idc-qr svg { width:100%; height:100%; }
+.idc-foot { font-size:1.9mm; color:#475569; padding:0 3mm 1.6mm; }
+@media print {
+  @page { size: A4; margin: 8mm; }
+  .idc-sheet { gap:2mm; grid-template-columns:repeat(2, 85.6mm); }
+  .idc { border-color:#94A3B8; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+}
+</style>
+<div class="no-print">
+<div class="page-head"><div><h1 style="margin:0">Student ID cards</h1>
+<p class="muted small" style="margin:.2rem 0 0">Each card has the student's personal QR code. The gate kiosk scans it when they arrive and leave. A lost card? Press <strong>Replace</strong>: the old card stops working at once.</p></div></div>
+{% include "clocking/_tabs.html" with tab="cards" %}
+<form method="get" class="toolbar" style="align-items:flex-end">
+  <label class="small">Class<br><select name="class" onchange="this.form.submit()"><option value="">Choose a class…</option>{% for c in classes %}<option value="{{ c.pk }}" {% if cls and cls.pk == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+  <label class="small">or find a student<br><input name="q" value="{{ q }}" placeholder="Name or admission number"></label>
+  <button class="btn">Show</button>
+  {% if items %}<a class="btn btn-primary" href="?{% if cls %}class={{ cls.pk }}{% else %}q={{ q|urlencode }}{% endif %}&amp;print=1" target="_blank" rel="noopener">Print {{ items|length }} card{{ items|length|pluralize }} (A4)</a>{% endif %}
+</form>
+{% if not items %}<div class="card"><p class="muted" style="margin:0">{% if cls or q %}No active students found.{% else %}Choose a class to see and print its cards (10 per A4 page, 85.6 × 54 mm — standard ID-card size). Cut them out and laminate them, or print on PVC card stock.{% endif %}</p></div>{% endif %}
+</div>
+{% if items %}
+{% if print %}<p class="no-print"><button class="btn btn-primary" onclick="window.print()">Print now</button> <span class="small muted">Use A4, scale 100% ("Actual size"), and turn on background graphics.</span></p>{% endif %}
+<div class="idc-sheet">
+{% for it in items %}
+  <div>
+  <div class="idc">
+    <div class="idc-head">{% school_logo request.school 30 %}<div><strong>{{ request.school.name }}</strong><span>Student ID card</span></div></div>
+    <div class="idc-body">
+      <div class="idc-photo">{% student_avatar it.s 80 %}</div>
+      <div class="idc-info"><div class="name">{{ it.s.full_name }}</div>
+        <div class="k">Class</div><div>{{ it.cls.name|default:"—" }}</div>
+        <div class="k">Admission no.</div><div class="mono">{{ it.s.admission_number }}</div></div>
+      <div class="idc-qr">{{ it.svg|safe }}</div>
+    </div>
+    <div class="idc-foot">Scan at the gate on arrival and departure.{% if request.school.phone %} If found, please call {{ request.school.phone }}.{% endif %}</div>
+  </div>
+  {% if not print %}<form method="post" action="{% url 'clocking:card_replace' it.s.pk %}" class="no-print" style="margin:.3rem 0 0" onsubmit="return confirm('Make a new card for {{ it.s.first_name|escapejs }}? The old card will stop working straight away.')">{% csrf_token %}<button class="btn btn-sm">Replace card</button>{% if it.card.times_replaced %} <span class="small muted">replaced {{ it.card.times_replaced }}×, last {{ it.card.replaced_at|date:"j M Y" }}</span>{% endif %}</form>{% endif %}
+  </div>
+{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

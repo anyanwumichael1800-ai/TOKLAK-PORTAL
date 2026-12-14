@@ -1,0 +1,19 @@
+{% extends "app_base.html" %}
+{% load photos clocking %}
+{% block page_title %}{{ s.full_name }} · gate · {{ month|date:"F Y" }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs">{% if staff_view %}<a href="{% url 'clocking:history' %}?kind=students">Clocking history</a>{% else %}<a href="{% url 'familylink:portal' %}">My children</a>{% endif %}</div>
+<h1 style="margin:0;display:flex;gap:.6rem;align-items:center">{% student_avatar s 40 %} {{ s.full_name }}</h1>
+<p class="muted small" style="margin:.2rem 0 0">Arrivals at and departures from the school gate · {{ cls.name|default:"no class" }} · {{ month|date:"F Y" }}</p></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="?month={{ prev|date:'Y-m' }}">← {{ prev|date:"M" }}</a>{% if next %}<a class="btn btn-sm" href="?month={{ next|date:'Y-m' }}">{{ next|date:"M" }} →</a>{% endif %}</div></div>
+<div class="card" style="margin-bottom:1rem"><div class="stat-row">
+  <div><div class="small muted">Days at school</div><div style="font-size:1.4rem">{{ logs|length }}</div></div>
+  <div><div class="small muted">Late arrivals</div><div style="font-size:1.4rem">{{ lates }}</div></div>
+  <div><div class="small muted">Average arrival</div><div style="font-size:1.4rem">{{ avg }}</div></div>
+  <div><div class="small muted">Late after</div><div style="font-size:1.4rem">{{ cfg.student_start_time|ampm }}</div></div>
+</div></div>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Day</th><th>Arrived</th><th>Left</th></tr></thead><tbody>
+{% for g in logs %}<tr><td>{{ g.date|date:"D j M" }}</td><td>{{ g.arrived_at|ampm }}{% if g.late %} <span class="badge badge-warn">Late</span>{% endif %}</td><td>{{ g.left_at|ampm }}</td></tr>
+{% empty %}<tr><td colspan="3" class="small muted">No gate records this month.</td></tr>{% endfor %}</tbody></table>
+<p class="small muted" style="margin:.5rem 0 0">The class register is still the official attendance record. This page shows when the ID card was scanned at the gate.</p></div>
+{% endblock %}

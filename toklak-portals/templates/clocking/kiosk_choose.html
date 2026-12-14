@@ -1,0 +1,7 @@
+{% extends "app_base.html" %}
+{% block page_title %}Gate kiosk{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1 style="margin:0">Gate kiosk</h1>
+<p class="muted small" style="margin:.2rem 0 0">Choose the gate this tablet stands at. The kiosk then fills the screen with the staff clock-in code, and can scan students' ID cards.</p></div></div>
+<div class="grid grid-3">{% for g in gates %}<a class="card kpi door" href="{% url 'clocking:kiosk_gate' g.pk %}"><div class="label">Open kiosk for</div><div class="value" style="font-size:1.4rem">{{ g.name }}</div></a>{% endfor %}</div>
+{% endblock %}

@@ -27,7 +27,7 @@ PATH_MODULES = [
     ("/app/results/", "academics"), ("/app/attendance/", "attendance"), ("/app/connect/", "school_connect"),
     ("/app/events/", "events"), ("/app/activities/", "classroom_activity"), ("/app/finance/", "finance"),
     ("/app/store/", "campus_store"), ("/app/ai/", "ai_workspace"),
-    ("/app/reports/", "reports"), ("/app/gate/", "security"),
+    ("/app/reports/", "reports"), ("/app/gate/", "security"), ("/app/clocking/", "clocking"),
     ("/app/staff/me/", None), ("/app/staff/payslips/", None), ("/app/staff/", "teachers_staff"),
 ]
 

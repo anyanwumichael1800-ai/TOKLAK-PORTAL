@@ -92,6 +92,22 @@ def home(request):
     ctx["upcoming_events"] = visible_events(m, today, today + timezone.timedelta(days=30))[:4] \
         if m.has_perm("events.view") else []
 
+    from apps.billing.services import entitled
+    if entitled(school, "clocking"):
+        from apps.clocking import services as clocking
+        if clocking.is_staff(m):
+            from apps.clocking.models import StaffClock
+            ctx["clock_today"] = StaffClock.objects.filter(school=school, user=request.user, date=today).first()
+            ctx["clock_staff"] = True
+        if clocking.can_view(m) and clocking.in_use(school):
+            try:
+                b = clocking.today_board(school)
+                ctx["clock_board"] = {"present": b["present"], "expected": b["expected"],
+                                      "late": len(b["groups"]["late"]), "not_in": len(b["groups"]["not_in"]),
+                                      "arrived": b["arrived"], "flags": len(b["flags"])}
+            except Exception:  # the dashboard must always load
+                log.exception("dashboard clocking panel failed")
+
     ctx["glance"] = _glance(m)
 
     if m.has_perm("audit.view"):
@@ -115,6 +131,12 @@ def home(request):
         actions.insert(1, ("Results", "results:home"))
     if m.has_perm("transport.trips"):
         actions.insert(0, ("Today's bus trips", "ops:bus_trips"))
+    if ctx.get("clock_board"):
+        actions.insert(0, ("Gate clocking today", "clocking:today"))
+    if m.has_perm("clocking.gate") and entitled(school, "clocking"):
+        actions.insert(0, ("Open gate kiosk", "clocking:kiosk"))
+    if ctx.get("clock_staff"):
+        actions.insert(0, ("Clock in / out", "clocking:me"))
     if m.has_perm("school.settings"):
         actions.append(("Edit school profile", "accounts:school_profile"))
     actions.append(("My profile", "accounts:profile"))

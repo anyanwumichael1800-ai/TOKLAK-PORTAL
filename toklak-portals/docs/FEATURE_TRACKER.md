@@ -220,6 +220,21 @@ Statuses: NOT STARTED · PLANNED · IN PROGRESS · IMPLEMENTED · TESTED · VERI
 | Audited edit screens for operations records | TESTED | `EditTests` |
 | Yorùbá / Igbo / Hausa (navigation + parent pages) | VERIFIED | test_languages.py + screenshot. **Native-speaker review pending** |
 
+## 0.9.5 — Gate clocking (staff and students)
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Gate kiosk with a QR / 6-character code that changes every 30 s (current + previous window only), foreign-school and tampered codes rejected | TESTED | `TokenTests` |
+| Staff clock in / out with confirm screen, double-scan guard, rate limit, device recorded; phone-camera link | TESTED | `StaffClockTests` |
+| Late / left early / absent rules with leave, duty elsewhere, holidays, term breaks, working days, per-type hours, exempt roles | TESTED | `RuleTests` |
+| Forgotten clock-in/out corrections, approval (not your own), audit, notices | TESTED | `CorrectionTests` |
+| Student ID cards (print A4, replace = revoke), kiosk card scan in/out, typed admission number with confirm | TESTED | `StudentGateTests` |
+| Parents' "arrived / left school" notices (custody restrictions, attendance access, preferences) | TESTED | `StudentGateTests` |
+| Gate vs class register mismatch flags (read-only on attendance) + class teacher notice | TESTED | `RegisterFlagTests` |
+| Today board, history + CSV, monthly summary + CSV, payroll information, roles and `sync_permissions` | TESTED | `PermissionPageTests` |
+| Clocking reports, insights, Omega tools and pages | TESTED | `ReportOmegaTests` |
+| Camera scanning (`BarcodeDetector`), wake lock, full screen on a real Android tablet | **Not verified on a device** | Needs a check on the gate tablet |
+
 ## 0.9.2 — Omega opens pages, new look, all integrations
 
 | Feature | Status | Evidence |

@@ -17,6 +17,18 @@ def has_bus_children(request):
                                               student__in=visible_children(request.user, request.school)).exists()
 
 
+def _clocking_on(request):
+    from apps.billing.services import entitled
+    if not hasattr(request, "_clocking_on"):
+        request._clocking_on = entitled(request.school, "clocking")
+    return request._clocking_on
+
+
+def is_clocking_staff(m):
+    from apps.clocking.services import is_staff
+    return is_staff(m)
+
+
 def _personal_items(request, group, current):
     """Entries that come from who you ARE in this school (a linked guardian or
     student record), not from your role, e.g. a teacher whose child attends."""
@@ -46,6 +58,10 @@ def _personal_items(request, group, current):
         url = reverse("safeguard:gate")
         out.append({"module": SimpleNamespace(icon="⛩", name=_("Gate: child pickup"), phase=""), "url": url,
                     "ready": True, "active": current.startswith(url)})
+    if group == "Operations" and m.has_perm("clocking.gate") and _clocking_on(request):
+        url = reverse("clocking:kiosk")
+        out.append({"module": SimpleNamespace(icon="▣", name=_("Gate kiosk"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
     if group == "Administration" and m.has_perm("users.manage"):
         url = reverse("safeguard:requests")
         out.append({"module": SimpleNamespace(icon="⚖", name=_("Data requests"), phase=""), "url": url,
@@ -57,6 +73,10 @@ def _personal_items(request, group, current):
     if group == "Account":
         url = reverse("safeguard:my_data")
         out.append({"module": SimpleNamespace(icon="🔒", name=_("My data & privacy"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
+    if group == "Overview" and _clocking_on(request) and is_clocking_staff(m):
+        url = reverse("clocking:me")
+        out.append({"module": SimpleNamespace(icon="⏱", name=_("Clock in / out"), phase=""), "url": url,
                     "ready": True, "active": current.startswith(url)})
     if group == "Overview" and own_student_record(request.user, request.school):
         url = reverse("students:me")

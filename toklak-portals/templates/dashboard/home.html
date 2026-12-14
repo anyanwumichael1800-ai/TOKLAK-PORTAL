@@ -12,6 +12,15 @@
 {% if billing %}<div class="alert {% if billing.status == 'expired' or billing.status == 'none' %}alert-error{% else %}alert-warning{% endif %}">
 {% if billing.status == "trial" %}Your free trial ends in {{ billing.days_left }} day{{ billing.days_left|pluralize }}.{% elif billing.status == "active" %}Your {{ billing.plan.name }} plan renews in {{ billing.days_left }} day{{ billing.days_left|pluralize }}.{% elif billing.status == "grace" %}Your plan has ended; full access continues until {{ billing.grace_end|date:"j M" }}.{% else %}Your subscription has ended. Core features still work and your data is safe.{% endif %}
 <a href="{% url 'billing:home' %}">Manage subscription</a></div>{% endif %}
+{% if clock_staff or clock_board %}
+<div class="card" style="margin-bottom:1rem;display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center;justify-content:space-between">
+  {% if clock_staff %}<div><div class="small muted">My clocking today</div>
+    <div style="font-size:1.15rem">{% if clock_today.in_at %}In {{ clock_today.in_at|time:"g:i a" }}{% if clock_today.out_at %} · Out {{ clock_today.out_at|time:"g:i a" }}{% endif %}{% else %}Not clocked in yet{% endif %}</div></div>
+    <a class="btn btn-primary" href="{% url 'clocking:me' %}">⏱ Clock {% if clock_today.in_at and not clock_today.out_at %}out{% else %}in / out{% endif %}</a>{% endif %}
+  {% if clock_board %}<a class="door" href="{% url 'clocking:today' %}" style="color:inherit"><div class="small muted">Gate clocking today</div>
+    <div style="font-size:1.15rem">Staff in {{ clock_board.present }}/{{ clock_board.expected }}{% if clock_board.late %} · <span style="color:var(--warn)">{{ clock_board.late }} late</span>{% endif %} · Students arrived {{ clock_board.arrived }}{% if clock_board.flags %} · <span style="color:var(--bad)">{{ clock_board.flags }} to check</span>{% endif %}</div></a>{% endif %}
+</div>
+{% endif %}
 {% if show_people or student_total is not None %}
 <div class="grid grid-4" style="margin-bottom:1rem">
   {% if student_total is not None %}<a class="card kpi door" href="{% url 'students:list' %}"><div class="label">Active students</div><div class="value">{{ student_total }}</div></a>{% endif %}

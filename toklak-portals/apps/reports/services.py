@@ -680,6 +680,166 @@ def _transport_insights(m):
     return out
 
 
+# ================================================================ gate clocking
+def _staff_rows(m, start, end):
+    """All expected staff's classified days between start and end (apps/clocking)."""
+    from apps.clocking import services as C
+    members = C.expected_staff(m.school)
+    return C.staff_days(m.school, members, start, end), {x.user_id: x for x in members}
+
+
+def staff_punctuality(m):
+    """Weekly share of staff clock-ins that were on time, over the last 12 weeks."""
+    today = timezone.localdate()
+    monday = today - datetime.timedelta(days=today.weekday())
+    start = monday - datetime.timedelta(weeks=11)
+    days, _ = _staff_rows(m, start, today)
+    agg = defaultdict(lambda: [0, 0, 0, 0])  # expected, present, late, absent
+    for rows in days.values():
+        for r in rows:
+            wk = r["date"] - datetime.timedelta(days=r["date"].weekday())
+            if r["status"] == "present" and r["working"]:
+                agg[wk][1] += 1
+                agg[wk][2] += 1 if r["late"] else 0
+            if r["status"] == "absent":
+                agg[wk][3] += 1
+            if r["working"] and r["status"] in ("present", "absent", "not_yet"):
+                agg[wk][0] += 1
+    rows = []
+    wk = start
+    while wk <= monday:
+        e, p, late, a = agg.get(wk, [0, 0, 0, 0])
+        rows.append([f"w/c {wk.strftime('%d %b')}", e, p, p - late, late, a, _pct(p - late, p)])
+        wk += datetime.timedelta(weeks=1)
+    return {"title": "Staff punctuality (last 12 weeks)",
+            "help": "Working days only. On time = clocked in by resumption time plus grace minutes. Absent = no "
+                    "clock-in, no approved leave and no duty elsewhere (w/c = week commencing).",
+            "columns": ["Week", "Staff-days expected", "Clocked in", "On time", "Late", "Absent", "On time %"],
+            "rows": rows, "bar": 6,
+            "chart": {"type": "line", "y": [6], "kind": "pct", "domain": (0, 100), "title": "Staff on time, by week"}}
+
+
+def staff_lates(m, period=None):
+    """Lates and absences per staff member."""
+    from apps.clocking.services import summarise
+    start, end, label = _window(m, period)
+    days, members = _staff_rows(m, start, end)
+    rows = []
+    for uid, drows in days.items():
+        s = summarise(drows)
+        late_mins = [r["minutes_late"] for r in drows if r["status"] == "present" and r["late"]]
+        u = members[uid].user
+        rows.append([u.full_name or u.email, s["working_days"], s["present"], s["late"], s["absent"],
+                     round(sum(late_mins) / len(late_mins)) if late_mins else 0, s["avg_arrival_label"]])
+    rows.sort(key=lambda r: (-r[3], -r[4], r[0]))
+    return {"title": f"Lates by staff member ({label})",
+            "help": "From gate clocking. Late = clocked in after resumption time plus grace minutes.",
+            "columns": ["Staff", "Working days", "Days present", "Late", "Absent", "Average minutes late",
+                        "Average arrival"],
+            "rows": rows, "bar": None,
+            "chart": {"type": "hbar", "y": [3], "colors": [GOLD], "limit": 15, "title": "Most late arrivals"}}
+
+
+def staff_arrival_weekday(m, period=None):
+    """Average staff arrival time by day of the week."""
+    from apps.clocking import services as C
+    from apps.clocking.models import StaffClock
+    start, end, label = _window(m, period)
+    cfg = C.settings_for(m.school)
+    agg = defaultdict(list)
+    for t in StaffClock.objects.filter(school=m.school, date__gte=start, date__lte=end, in_at__isnull=False) \
+            .values_list("in_at", flat=True):
+        lt = timezone.localtime(t)
+        agg[lt.weekday()].append(C._minutes(lt.time()))
+    names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    base = C._minutes(cfg.resumption_time)
+    rows = []
+    for k in sorted(agg):
+        avg = sum(agg[k]) / len(agg[k])
+        rows.append([names[k][:3], len(agg[k]), C.tclock(C._from_minutes(avg)), round(avg - base)])
+    return {"title": f"Average staff arrival by weekday ({label})",
+            "help": f"Average clock-in time each weekday. Minutes are compared with resumption time "
+                    f"({C.tclock(cfg.resumption_time)}): negative = early.",
+            "columns": ["Day", "Clock-ins", "Average arrival", "Minutes after resumption"], "rows": rows, "bar": None,
+            "chart": {"type": "bar", "y": [3], "signed": True, "title": "Minutes after resumption, by weekday"}}
+
+
+def gate_arrivals(m):
+    """Students coming through the gate each day (last 30 days)."""
+    from apps.clocking import services as C
+    from apps.clocking.models import StudentGateLog
+    today = timezone.localdate()
+    start = today - datetime.timedelta(days=29)
+    cfg = C.settings_for(m.school)
+    agg = defaultdict(lambda: [0, 0, 0])
+    for g in StudentGateLog.objects.filter(school=m.school, date__gte=start, date__lte=today).only(
+            "date", "arrived_at", "left_at"):
+        agg[g.date][0] += 1
+        agg[g.date][1] += 1 if g.left_at else 0
+        agg[g.date][2] += 1 if C.student_is_late(cfg, g) else 0
+    rows = [[d.strftime("%a %d %b"), a, left, late] for d, (a, left, late) in sorted(agg.items())]
+    return {"title": "Student gate arrivals by day (last 30 days)",
+            "help": f"Students whose ID card (or admission number) was scanned at the gate. Late = arrived after "
+                    f"{C.tclock(cfg.student_start_time)}.",
+            "columns": ["Day", "Arrived", "Left", "Late"], "rows": rows, "bar": None,
+            "chart": {"type": "line", "y": [1, 3], "names": ["Arrived", "Late"], "colors": [charts.SERIES[0], GOLD],
+                      "title": "Students arriving at the gate"}}
+
+
+def late_students_by_class(m, period=None):
+    """Late gate arrivals by class (current academic year's classes)."""
+    from apps.clocking import services as C
+    from apps.clocking.models import StudentGateLog
+    start, end, label = _window(m, period)
+    cfg = C.settings_for(m.school)
+    cls_of = _class_of(m.school)
+    agg = defaultdict(lambda: [0, 0])
+    for g in StudentGateLog.objects.filter(school=m.school, date__gte=start, date__lte=end).only(
+            "student_id", "arrived_at"):
+        c = cls_of.get(g.student_id, "No class")
+        agg[c][0] += 1
+        agg[c][1] += 1 if C.student_is_late(cfg, g) else 0
+    order = {c.name: i for i, c in enumerate(_classes(m.school))}
+    rows = [[c, a, late, _pct(late, a)] for c, (a, late) in sorted(agg.items(), key=lambda kv: order.get(kv[0], 999))]
+    return {"title": f"Late students by class ({label})",
+            "help": f"Gate arrivals after {C.tclock(cfg.student_start_time)}, as a share of each class's arrivals.",
+            "columns": ["Class", "Arrivals", "Late", "Late %"], "rows": rows, "bar": 3,
+            "chart": {"type": "hbar", "y": [3], "kind": "pct", "colors": [GOLD], "title": "Late arrivals % by class"}}
+
+
+def _clocking_insights(m):
+    from apps.clocking import services as C
+    out = []
+    if not C.in_use(m.school):
+        return out
+    b = C.today_board(m.school)
+    if b["working"] and b["expected"]:
+        s = f"Today {b['present']} of {b['expected']} staff have clocked in"
+        late = len(b["groups"]["late"])
+        s += f"; {late} late." if late else "; nobody late."
+        out.append(s)
+    if b["arrived"]:
+        out.append(f"{b['arrived']} student{'s' if b['arrived'] != 1 else ''} came through the gate today; "
+                   f"{len(b['still_in'])} still in school.")
+    if b["flags"]:
+        out.append(f"{len(b['flags'])} student{'s' if len(b['flags']) != 1 else ''} came through the gate but "
+                   "{} not marked present in the class register. Check the Gate clocking Today board."
+                   .format("are" if len(b["flags"]) != 1 else "is"))
+    weeks = staff_punctuality(m)["rows"]
+    cur, prev = weeks[-1], weeks[-2]
+    if prev[2]:
+        msg = f"Staff were on time {prev[6]}% of the time last week"
+        if cur[2]:
+            msg += f"; {cur[6]}% so far this week."
+        out.append(msg if msg.endswith(".") else msg + ".")
+    today = timezone.localdate()
+    lates = [r for r in staff_lates(m, None)["rows"] if r[3]] if C.StaffClock.objects.filter(
+        school=m.school, date__gte=today - datetime.timedelta(days=30)).exists() else []
+    if lates:
+        out.append(f"Most late arrivals in the last 12 months: {lates[0][0]} ({lates[0][3]}).")
+    return out
+
+
 # ================================================================ registry
 # key → (function, permission, group)
 DATASETS = {
@@ -712,6 +872,11 @@ DATASETS = {
     "bus_trips": (bus_trips, "transport.manage", "Transport"),
     "bus_routes": (bus_routes, "transport.manage", "Transport"),
     "bus_absence": (bus_absence, "transport.manage", "Transport"),
+    "staff_punctuality": (staff_punctuality, "clocking.view", "Gate clocking"),
+    "staff_lates": (staff_lates, "clocking.view", "Gate clocking"),
+    "staff_arrival_weekday": (staff_arrival_weekday, "clocking.view", "Gate clocking"),
+    "gate_arrivals": (gate_arrivals, "clocking.view", "Gate clocking"),
+    "late_students_class": (late_students_by_class, "clocking.view", "Gate clocking"),
 }
 
 # Short names for menus (the dataset title carries the detail).
@@ -726,10 +891,12 @@ LABELS = {
     "collections": "Collections by month", "store": "Store sales", "store_products": "Top products",
     "staff_roles": "Staff by role", "leave": "Leave requests", "payroll": "Payroll by month",
     "operations": "Operations", "bus_trips": "Bus trips", "bus_routes": "Bus trips by route",
-    "bus_absence": "Bus absences",
+    "bus_absence": "Bus absences", "staff_punctuality": "Staff punctuality", "staff_lates": "Lates by staff",
+    "staff_arrival_weekday": "Staff arrival by weekday", "gate_arrivals": "Student gate arrivals",
+    "late_students_class": "Late students by class",
 }
 
-_MODULE = {"Fees": "finance", "Campus Store": "campus_store", "Transport": "transport"}
+_MODULE = {"Fees": "finance", "Campus Store": "campus_store", "Transport": "transport", "Gate clocking": "clocking"}
 
 
 def label(key):
@@ -995,10 +1162,12 @@ def _store_insights(m):
 
 
 def insights_by_area(m):
-    """{area: [findings]} for the areas this member may see (fees, attendance, results, students, store, buses)."""
+    """{area: [findings]} for the areas this member may see (fees, attendance, results, students, store, buses,
+    gate clocking)."""
     keys = set(allowed(m))
     sections = [("fees", _finance_insights), ("attendance", _attendance_insights), ("results", _results_insights),
-                ("students", _student_insights), ("store", _store_insights), ("bus_trips", _transport_insights)]
+                ("students", _student_insights), ("store", _store_insights), ("bus_trips", _transport_insights),
+                ("staff_punctuality", _clocking_insights)]
     out = {}
     for key, fn in sections:
         if key not in keys:

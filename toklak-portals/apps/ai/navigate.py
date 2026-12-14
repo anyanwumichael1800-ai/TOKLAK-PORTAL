@@ -78,6 +78,21 @@ PAGES = {
     "trip_history": ("ops:trip_history", "Bus trip history (who boarded, dropped off, absent)", None),
     "my_bus_pass": ("familylink:bus_pass", "A parent's bus pass QR code and today's bus status for their children",
                     None),
+    "clock_in": ("clocking:me", "Clock in / out: scan the gate QR code; my clocking this month; fix a forgotten "
+                 "clock-out", None),
+    "gate_kiosk": ("clocking:kiosk", "Gate kiosk: the rotating staff clock-in QR code and student ID card scanning",
+                   None),
+    "clocking_today": ("clocking:today", "Gate clocking today: staff in, late, not in; students arrived, still in "
+                       "school, register mismatches", None),
+    "clocking_history": ("clocking:history", "Clocking history: every clock-in/out and student gate scan, CSV",
+                         None),
+    "clocking_summary": ("clocking:summary", "Staff attendance monthly summary: days present, lates, absences, "
+                         "average arrival, hours", None),
+    "clock_corrections": ("clocking:corrections", "Clocking corrections waiting for approval", None),
+    "clocking_settings": ("clocking:settings", "Clocking settings: resumption/closing time, grace, working days, "
+                          "gates, duty elsewhere", None),
+    "id_cards": ("clocking:cards", "Student ID cards with gate QR codes: print a class's cards, replace a lost card",
+                 None),
 }
 OPS_MODULES = ("library", "transport", "boarding", "health", "hr", "procurement", "facilities", "security", "clubs",
                "certificates", "complaints")

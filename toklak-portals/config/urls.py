@@ -48,6 +48,7 @@ urlpatterns = [
     path("verify/<str:code>/", ops_views.verify_certificate, name="verify_certificate"),
     path("accounts/", include("apps.accounts.urls")),
     path("", include("apps.growth.urls")),
+    path("", include("apps.whatsapp.urls")),
     path("platform/", include("apps.platform_admin.urls")),
 ]
 

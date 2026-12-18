@@ -979,6 +979,16 @@ _add("faq-parent-no-children", "I am a parent and I can't see my child. Why?", "
      Please contact the school office. They can check your record in FamilyLink, link your child and verify you.
      """)
 
+_add("faq-whatsapp-omega", "Can I ask Omega about my child on WhatsApp?", "faq", "familylink", ("parent",),
+     "Yes: link your WhatsApp number once with a code from My children.",
+     """
+     Yes, once TOKLAK has switched it on. Open My children and press Set it up under Omega on WhatsApp (or go to /app/whatsapp/). Press Get my code and send the LINK code to Omega on WhatsApp from your phone. It works once, for 15 minutes.
+
+     Then ask in your own words, in any language: "How is Ada doing?", "What's my balance?", "Did Tobi reach school?". You can also reply 1 for attendance, 2 for results, 3 for fees, 4 for events and 5 for the gate.
+
+     Omega only reads your own children's information, and only what the school shares with you. It can't change anything, and fees are still paid to the school directly. Messages are not stored. Send UNLINK to stop, or press Unlink WhatsApp on the same page.
+     """)
+
 _add("faq-parent-join", "How does a parent join? Can parents sign up by themselves?", "faq", "familylink", (),
      "Parents join only from the school's invitation.",
      """

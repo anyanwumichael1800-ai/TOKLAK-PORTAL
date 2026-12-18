@@ -1,0 +1,31 @@
+{% extends "app_base.html" %}
+{% block page_title %}Omega on WhatsApp{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Omega on WhatsApp</h1>
+<p class="muted" style="margin:0">Ask Omega about your children's attendance, results, fees and school events from WhatsApp, in your own language.</p></div></div>
+<div class="card" style="max-width:720px">
+{% if not on %}
+  <p>Omega on WhatsApp isn't switched on for TOKLAK PORTALS yet. Please check back soon.</p>
+{% elif not is_parent %}
+  <p>Omega on WhatsApp is for parents and guardians. Once your school links and verifies you as a parent, you can switch it on here.</p>
+{% elif link %}
+  <p>✅ Linked to <strong>{{ link.masked }}</strong> since {{ link.linked_at|date:"j M Y" }}.</p>
+  <p class="small muted">Omega can only <em>read</em> your own children's information, where the school shares it. It can't change or pay for anything. Send <strong>UNLINK</strong> on WhatsApp, or press the button, to stop.</p>
+  <form method="post" action="{% url 'whatsapp:unlink' %}" onsubmit="return confirm('Stop Omega on this WhatsApp number?')">{% csrf_token %}<button class="btn">Unlink WhatsApp</button></form>
+{% elif code %}
+  <p>Send this code to Omega on WhatsApp <strong>from the phone you want to use</strong>. It works once, for 15 minutes:</p>
+  <p style="font-size:2rem;font-weight:800;letter-spacing:.12em;margin:.4rem 0"><code>{{ code }}</code></p>
+  {% if number %}<a class="btn btn-primary" href="https://wa.me/{{ number }}?text={{ code|urlencode }}" target="_blank" rel="noopener">Open WhatsApp and send it</a>
+  <p class="small muted">Or save +{{ number }} in your contacts and send the code yourself.</p>{% endif %}
+  <p class="small muted">Then refresh this page to see "Linked".</p>
+{% else %}
+  <ol>
+    <li>Press <strong>Get my code</strong>.</li>
+    <li>Send the code to Omega on WhatsApp from your phone.</li>
+    <li>Ask things like "How is Ada doing in school?", "What's my balance?" or "Did Tobi reach school?"</li>
+  </ol>
+  <form method="post" action="{% url 'whatsapp:new_code' %}">{% csrf_token %}<button class="btn btn-primary">Get my code</button></form>
+  <p class="small muted">Only your own children's records are shared, and only what the school allows. Messages aren't stored.</p>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.9 — 2026-12-19 — Omega on WhatsApp for parents
+- New app `apps/whatsapp`. Parents link their WhatsApp number once with a one-time `LINK-XXXXXX` code (My children → Omega on WhatsApp, `/app/whatsapp/`). Only a hash of the code is stored; it lasts 15 minutes and works once.
+- Webhook `/webhooks/whatsapp`: Meta verify handshake; every POST must be signed (`X-Hub-Signature-256` with `WHATSAPP_APP_SECRET`) or it gets 403; replies are ignored for other business numbers; retried message ids are skipped; message text is never stored.
+- Answers about the parent's OWN verified children only, and only what the school shares (attendance with gate times, latest published results, fee balances, events in the next 30 days). AI answers have no tools (read-only) and use school credits (`AIUsage`). Without AI it still answers menu numbers 1–5 and keywords. `UNLINK`/`STOP` stops it.
+- Limits: 30/hour per linked number, 3/day to unknown numbers, 5 code tries/hour. Audit: `whatsapp.linked`, `whatsapp.unlinked`.
+- New env: `WHATSAPP_APP_SECRET`, `WHATSAPP_DISPLAY_NUMBER`. Status: configured, not verified. Setup guide in `docs/WHATSAPP_OMEGA.md`. Help FAQ "Can I ask Omega about my child on WhatsApp?".
+- Migration `whatsapp.0001_initial`. Tests: `tests/test_whatsapp_omega.py` (13).
+
 ## 0.9.8 — 2026-12-19 — Demo school, referrals, setup checklist, pricing page, backups
 - **Demo school** (owner console → Demo school, `/platform/demo/`): one button builds "Bright Future Academy (Demo)" with 11 staff, 6 classes, 60 students with parents, 10 days of attendance, approved and published results, fees, payments, expenses, library, transport, boarding, clinic, visitors, store and today's gate clocking. One password, shown once. **Sign in as** any role (Head, Principal, Teacher, Accountant, Parent, Student…) with an orange demo bar and "Back to the owner console". Demo schools never send email, SMS, WhatsApp or push (in-app only), and invitation links are shown instead of sent. **Delete** removes the school and all its demo accounts. Switching is limited to `@demo.toklak.ng` accounts. Audit: `growth.demo_created`, `growth.demo_sign_in_as`, `growth.demo_deleted`.
 - **Refer a school, get a free month** (Settings → Refer a school, `/app/growth/refer/`): each school has a code (`School.referral_code`); `/accounts/register-school/?ref=CODE` links the new school; on its first paid subscription the referrer gets 30 days added, once (`ReferralReward`), and its heads are notified. Demo codes are ignored.

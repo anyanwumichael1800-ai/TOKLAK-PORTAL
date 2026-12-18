@@ -86,3 +86,25 @@ def send_whatsapp(phone, title, body):
 def _clean(text):
     # Template parameters may not contain new lines, tabs or more than 4 consecutive spaces.
     return re.sub(r"\s+", " ", str(text)).strip()
+
+
+def send_whatsapp_text(phone, text):
+    """A free-form WhatsApp reply. Meta only allows these within 24 hours of the person's
+    own last message (the "customer service window"), so use it only to answer them.
+    Returns (ok, detail). Never raises."""
+    to = to_international(phone) or re.sub(r"\D", "", phone or "")
+    if not is_configured("whatsapp"):
+        return False, "WhatsApp not configured"
+    if not to:
+        return False, "No valid phone number"
+    version = os.environ.get("WHATSAPP_API_VERSION", "").strip() or "v21.0"
+    url = f"https://graph.facebook.com/{version}/{os.environ['WHATSAPP_PHONE_NUMBER_ID']}/messages"
+    try:
+        r = requests.post(url, timeout=15, headers={"Authorization": f"Bearer {os.environ['WHATSAPP_ACCESS_TOKEN']}"},
+                          json={"messaging_product": "whatsapp", "to": to, "type": "text",
+                                "text": {"preview_url": False, "body": str(text)[:4000]}})
+        data = r.json() if r.content else {}
+    except (requests.RequestException, ValueError):
+        return False, "Couldn't reach WhatsApp"
+    ok = r.status_code < 300 and bool(data.get("messages"))
+    return ok, "" if ok else str((data.get("error") or {}).get("message") or f"WhatsApp error {r.status_code}")[:200]

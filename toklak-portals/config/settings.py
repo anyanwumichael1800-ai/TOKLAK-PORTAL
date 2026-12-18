@@ -74,6 +74,7 @@ INSTALLED_APPS = [
     "apps.staff",
     "apps.clocking",
     "apps.growth",
+    "apps.whatsapp",
     "apps.help",
     "apps.navigation",
     "apps.dashboard",

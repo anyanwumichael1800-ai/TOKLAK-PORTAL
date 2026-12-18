@@ -14,6 +14,13 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+function fetchWithRetry(req, tries) {
+  return fetch(req).catch((err) => {
+    if (tries <= 0) throw err;
+    return new Promise((r) => setTimeout(r, 2000)).then(() => fetchWithRetry(req, tries - 1));
+  });
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
@@ -27,7 +34,9 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).catch(() => caches.match("/offline/")));
+    // Retry before giving up: a single dropped connection (a server restart after a deploy, a weak signal,
+    // a server waking up) must not leave people stuck on the offline page.
+    e.respondWith(fetchWithRetry(req, 3).catch(() => caches.match("/offline/").then((r) => r || Response.error())));
   }
 });
 

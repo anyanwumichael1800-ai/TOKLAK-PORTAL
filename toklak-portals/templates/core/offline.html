@@ -1,8 +1,40 @@
 {% extends "auth_base.html" %}
-{% block title %}Offline · TOKLAK{% endblock %}
+{% block title %}Connecting · TOKLAK{% endblock %}
 {% block card %}
-<h1>You're offline</h1>
-<p>TOKLAK needs an internet connection to load school information. Check your data or Wi-Fi, then try again.</p>
-<p class="small muted">For your privacy, TOKLAK doesn't keep copies of school pages on this phone.</p>
-<button class="btn btn-primary" onclick="location.reload()">Try again</button>
+<div id="offline-box">
+<h1 id="off-title">Connecting to TOKLAK…</h1>
+<p id="off-text">The page didn't load on the first try. TOKLAK keeps trying and opens your page by itself as soon as it answers.</p>
+<p class="small muted" id="off-status" aria-live="polite">Checking…</p>
+<button class="btn btn-primary" id="off-retry" type="button">Try again now</button>
+<p class="small muted" style="margin-top:1rem">For your privacy, TOKLAK doesn't keep copies of school pages on this device.</p>
+</div>
+<script>
+(function () {
+  var title = document.getElementById("off-title"), text = document.getElementById("off-text"),
+      status = document.getElementById("off-status"), tries = 0, timer;
+  function show() {
+    if (navigator.onLine === false) {
+      title.textContent = "You're offline";
+      text.textContent = "This device has no internet connection. TOKLAK opens your page by itself when it's back.";
+    } else {
+      title.textContent = "Connecting to TOKLAK…";
+      text.textContent = "Your internet is on, but TOKLAK didn't answer the first time (it may be restarting after an update). It opens your page by itself as soon as it answers.";
+    }
+  }
+  function check() {
+    tries += 1; show();
+    status.textContent = "Checking… (attempt " + tries + ")";
+    fetch("/healthz?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (r.ok) { status.textContent = "Connected. Opening…"; location.reload(); return; }
+      throw new Error("not ready");
+    }).catch(function () {
+      status.textContent = "Not yet. Trying again in a few seconds…";
+      timer = setTimeout(check, Math.min(15000, 3000 + tries * 1000));
+    });
+  }
+  document.getElementById("off-retry").onclick = function () { clearTimeout(timer); check(); };
+  window.addEventListener("online", function () { clearTimeout(timer); check(); });
+  check();
+})();
+</script>
 {% endblock %}

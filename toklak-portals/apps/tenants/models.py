@@ -14,6 +14,11 @@ def new_teacher_code():
     return "".join(secrets.choice(alphabet) for _ in range(8))
 
 
+def new_referral_code():
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "R" + "".join(secrets.choice(alphabet) for _ in range(7))
+
+
 def new_invite_token():
     return secrets.token_urlsafe(24)
 
@@ -56,6 +61,13 @@ class School(TimeStampedModel):
     # Join credentials (rotatable; never written to logs)
     teacher_join_code = models.CharField(max_length=12, unique=True, default=new_teacher_code)
     admin_invite_token = models.CharField(max_length=64, unique=True, default=new_invite_token)
+
+    # Growth: demo schools never send real messages; referrals earn a free month.
+    is_demo = models.BooleanField(default=False, db_index=True)
+    referral_code = models.CharField(max_length=12, unique=True, default=new_referral_code)
+    referred_by = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="referred_schools")
+    setup_dismissed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["name"]

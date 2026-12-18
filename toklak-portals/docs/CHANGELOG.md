@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.8 — 2026-12-19 — Demo school, referrals, setup checklist, pricing page, backups
+- **Demo school** (owner console → Demo school, `/platform/demo/`): one button builds "Bright Future Academy (Demo)" with 11 staff, 6 classes, 60 students with parents, 10 days of attendance, approved and published results, fees, payments, expenses, library, transport, boarding, clinic, visitors, store and today's gate clocking. One password, shown once. **Sign in as** any role (Head, Principal, Teacher, Accountant, Parent, Student…) with an orange demo bar and "Back to the owner console". Demo schools never send email, SMS, WhatsApp or push (in-app only), and invitation links are shown instead of sent. **Delete** removes the school and all its demo accounts. Switching is limited to `@demo.toklak.ng` accounts. Audit: `growth.demo_created`, `growth.demo_sign_in_as`, `growth.demo_deleted`.
+- **Refer a school, get a free month** (Settings → Refer a school, `/app/growth/refer/`): each school has a code (`School.referral_code`); `/accounts/register-school/?ref=CODE` links the new school; on its first paid subscription the referrer gets 30 days added, once (`ReferralReward`), and its heads are notified. Demo codes are ignored.
+- **Setup checklist** on the dashboard for heads of new schools: logo, academic year, classes, students, teachers, parents, fees, with a progress bar and Hide. Hidden for demo schools and once complete.
+- **Features & pricing page** (`/pricing/`, linked from the landing page): features, live plan prices from the Plans table, FAQs, and a free-trial button that keeps `?ref=`.
+- **Daily encrypted backups** (`.github/workflows/backup.yml`, `scripts/backup.sh`): pg_dump → AES-256 → private Supabase bucket `toklak-backups`, keeps 30 days. Configured, not verified: see `docs/BACKUPS.md` (also covers UptimeRobot on `/healthz`).
+- PWA: the app no longer shows "You're offline" when one request fails; it retries and reconnects on its own (0.9.7 offline fix).
+- Migrations: `tenants.0006_growth_fields`, `growth.0001_initial`. Tests: `tests/test_growth.py`, `tests/test_growth_pages.py`, `tests/test_offline_retry.py`.
+
 ## 0.9.6 — 2026-12-14 — Staff self sign-up with join codes
 - Every staff role can now join by itself with a code for its role: drivers, nurses, accountants, librarians, security, gate officers, HR, store, transport, boarding, facilities, principals and any custom role. Codes look like `DRV-7K2P` (3-letter prefix from the role + 4 easy-to-read characters) and are unique across the platform, so the code alone says which school and which role (`apps/accounts/joincodes.py`, model `StaffJoinCode`).
 - Never joinable: Head Admin, Admin, Parent, Student, and any role holding `users.manage`, `roles.manage`, `school.settings`, `join.admin_link`, `join.teacher_code`, `join.staff_codes`, `subscription.manage` or `integrations.view` (checked when a code is made, used and approved).

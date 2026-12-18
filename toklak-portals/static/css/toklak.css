@@ -528,3 +528,22 @@ span.avatar { background: linear-gradient(135deg, #1D4ED8, #0B1A3A); border: 2px
 .waiting-list { list-style: none; padding: 0; }
 .waiting-list li { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .6rem .8rem; margin-bottom: .5rem; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch .knob { transition: none; } }
+
+/* Setup checklist, referral, demo */
+.setup-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,.08); margin: .7rem 0; overflow: hidden; }
+.setup-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent, #3B8BFF), var(--gold, #D6B25E)); }
+.setup-list { list-style: none; padding: 0; margin: .4rem 0 .8rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .35rem .8rem; }
+.setup-list li.done span { color: var(--muted, #94A3B8); text-decoration: line-through; }
+.demo-banner { background: linear-gradient(90deg, #7C2D12, #B45309); color: #FFF7ED; padding: .45rem 1rem; text-align: center; font-size: .9rem; }
+.demo-banner a { color: #FDE68A; font-weight: 600; }
+.copy-row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.copy-row input { flex: 1; min-width: 220px; }
+.sales { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem; }
+.sales-hero { text-align: center; padding: 2rem 0 1rem; }
+.sales-hero .lead { font-size: 1.15rem; max-width: 720px; margin: .5rem auto 1.2rem; }
+.sales-cta { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; }
+.sales-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.sales .plan .price { font-size: 1.8rem; font-weight: 800; color: var(--gold-2, #F3D27A); margin: .3rem 0; }
+.sales .plan .price small { font-size: .9rem; font-weight: 400; color: var(--muted, #94A3B8); }
+.sales-faq details { padding: .7rem 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+.sales-faq summary { cursor: pointer; font-weight: 600; }

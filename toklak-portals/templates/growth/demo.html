@@ -1,0 +1,28 @@
+{% extends "platform_admin/base.html" %}
+{% block page_title %}Demo school{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Demo school</h1>
+<p class="muted" style="margin:0">A school full of realistic sample data for client meetings. Demo schools never send real emails, SMS, WhatsApp or push messages.</p></div>
+<form method="post" action="{% url 'growth:demo_create' %}">{% csrf_token %}<button class="btn btn-primary" onclick="this.disabled=true;this.textContent='Creating… (about 30 seconds)';this.form.submit()">Create demo school</button></form></div>
+{% if password %}
+<div class="alert alert-ok"><strong>Demo password (shown once):</strong> <code style="font-size:1.1rem">{{ password }}</code><br>
+Every demo account below uses it. Copy it now; it won't be shown again.</div>
+{% endif %}
+{% for s in schools %}
+<div class="card" style="margin-bottom:1rem">
+  <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:center">
+    <div><h2 style="margin:0">{{ s.name }}</h2><p class="small muted" style="margin:0">Created {{ s.created_at|date:"j M Y, H:i" }}</p></div>
+    <form method="post" action="{% url 'growth:demo_delete' s.pk %}" onsubmit="return confirm('Delete this demo school and all its sample data?')">{% csrf_token %}<button class="btn btn-sm">Delete</button></form>
+  </div>
+  <table class="table" style="margin-top:.8rem"><thead><tr><th>Show it as</th><th>Name</th><th>Sign-in email</th><th></th></tr></thead><tbody>
+  {% for dl in s.demo_logins.all %}
+    <tr><td>{{ dl.role_label }}</td><td>{{ dl.user.full_name }}</td><td class="small"><code>{{ dl.user.email }}</code></td>
+    <td><form method="post" action="{% url 'growth:demo_sign_in_as' dl.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary">Sign in as {{ dl.role_label }}</button></form></td></tr>
+  {% endfor %}
+  </tbody></table>
+  <p class="small muted">"Sign in as" switches you into that account. Use "Back to the owner console" in the orange bar to return.</p>
+</div>
+{% empty %}
+<div class="card"><p>No demo school yet. Press <strong>Create demo school</strong>: it takes about 30 seconds.</p></div>
+{% endfor %}
+{% endblock %}

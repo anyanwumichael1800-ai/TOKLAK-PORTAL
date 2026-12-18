@@ -77,6 +77,9 @@ def notify(users, *, school, category, title, body="", url="", dedupe_key="", em
         except IntegrityError:
             continue  # already notified for this event
         created.append(n)
+    if created and getattr(school, "is_demo", False):
+        # Demo schools never send real messages: in-app notifications only.
+        return len(created)
     if created:
         ids = [n.pk for n in created]
         if email:

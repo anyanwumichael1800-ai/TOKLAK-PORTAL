@@ -43,6 +43,8 @@ def home(request):
     m = request.membership
     school = request.school
     ctx = {"widgets": []}
+    from apps.growth.setup import checklist
+    ctx["setup"] = checklist(request)
 
     if m.has_perm("users.manage"):
         counts = dict(

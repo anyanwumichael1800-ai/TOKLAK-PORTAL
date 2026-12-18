@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static money %}
+{% block title %}Features and pricing · TOKLAK PORTALS{% endblock %}
+{% block body %}
+<div class="sales">
+  <header class="sales-hero">
+    <img src="{% static 'icons/icon-512.png' %}" alt="" width="96" height="96">
+    <h1>TOKLAK <span class="gold">PORTALS</span></h1>
+    <p class="lead">Run your whole school from one place: results, fees records, attendance, parents, staff, CBT and an AI assistant that does the work for you.</p>
+    <div class="sales-cta"><a class="btn btn-primary" href="{% url 'accounts:register_school' %}{% if ref %}?ref={{ ref }}{% endif %}">Start your free trial</a><a class="btn" href="{% url 'accounts:login' %}">Sign in</a></div>
+  </header>
+
+  <section class="sales-grid">
+    <div class="card"><h3>Results and report cards</h3><p>Teachers enter scores, the principal approves, parents see printed-quality PDF report cards.</p></div>
+    <div class="card"><h3>Parents on their phones</h3><p>FamilyLink shows each child's attendance, results, fees and messages, in English, Yorùbá, Igbo or Hausa.</p></div>
+    <div class="card"><h3>Omega, the school AI</h3><p>Ask in any language, by voice or text. Omega finds records, fills registers and drafts messages, and always asks before it saves anything.</p></div>
+    <div class="card"><h3>Gate clocking</h3><p>Students scan their ID card at the gate and parents get "arrived" and "left" notices instantly.</p></div>
+    <div class="card"><h3>Fees and finance records</h3><p>Fee items, invoices, receipts, expenses and debtors lists, all in one place.</p></div>
+    <div class="card"><h3>CBT and exam practice</h3><p>Computer-based tests with automatic marking, timers and results straight into the report card.</p></div>
+    <div class="card"><h3>Staff and payroll</h3><p>Staff records, payslips, clocking and lateness in one view.</p></div>
+    <div class="card"><h3>Transport, boarding, health</h3><p>Bus routes and passes, hostels, clinic visits, visitors and more.</p></div>
+  </section>
+
+  <section class="sales-plans">
+    <h2>Plans</h2>
+    {% if plans %}<div class="sales-grid">
+    {% for p in plans %}<div class="card plan"><h3>{{ p.name }}</h3>
+      <div class="price">{% if p.price_monthly_kobo %}{{ p.price_monthly_kobo|naira }}<small>/month</small>{% else %}Free{% endif %}</div>
+      {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+      <a class="btn btn-primary" href="{% url 'accounts:register_school' %}{% if ref %}?ref={{ ref }}{% endif %}">Start free trial</a></div>{% endfor %}
+    </div>{% else %}<p class="muted">Contact us for pricing.</p>{% endif %}
+  </section>
+
+  <section class="sales-faq">
+    <h2>Questions schools ask</h2>
+    <details><summary>Is our data safe?</summary><p>Each school's data is kept separate, every action is logged, and sensitive records are encrypted. Parents only see their own children.</p></details>
+    <details><summary>Do parents need to install an app?</summary><p>No. TOKLAK works in any phone browser, and parents can add it to their home screen like an app.</p></details>
+    <details><summary>Can we try it first?</summary><p>Yes. Every school starts with a free trial, with no card needed.</p></details>
+    <details><summary>Does it work on slow networks?</summary><p>Yes. Pages are light, and teachers can take the register even when the network drops.</p></details>
+  </section>
+  <footer class="small muted" style="text-align:center;padding:2rem 0"><a href="{% url 'privacy' %}">Privacy</a> · <a href="{% url 'landing' %}">Home</a></footer>
+</div>
+{% endblock %}

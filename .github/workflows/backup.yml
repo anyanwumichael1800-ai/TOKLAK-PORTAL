@@ -1,0 +1,32 @@
+# Daily encrypted database backup for TOKLAK PORTALS (see toklak-portals/docs/BACKUPS.md).
+# Needs 4 repository secrets: DATABASE_URL, BACKUP_PASSPHRASE, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+name: Daily database backup
+
+on:
+  schedule:
+    - cron: "17 1 * * *"   # every day at 02:17 Lagos time
+  workflow_dispatch: {}     # "Run workflow" button for a backup right now
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the PostgreSQL 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+      - name: Back up, encrypt and upload
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PG_DUMP: /usr/lib/postgresql/17/bin/pg_dump
+        run: bash toklak-portals/scripts/backup.sh

@@ -7,6 +7,19 @@
     <p class="muted">{{ request.school.name }} · {{ request.membership.role.name }}</p>
   </div>
 </div>
+{% if setup %}
+<div class="card setup-card" style="margin-bottom:1rem">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap">
+    <h3 style="margin:0">Get your school ready: {{ setup.done }} of {{ setup.total }} done</h3>
+    <form method="post" action="{% url 'growth:setup_dismiss' %}">{% csrf_token %}<button class="btn btn-sm" title="Hide this checklist">Hide</button></form>
+  </div>
+  <div class="setup-bar" role="progressbar" aria-valuenow="{{ setup.percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ setup.percent }}%"></span></div>
+  <ul class="setup-list">
+  {% for s in setup.steps %}<li class="{% if s.done %}done{% endif %}">{% if s.done %}✓ <span>{{ s.label }}</span>{% else %}○ <a href="{{ s.url }}">{{ s.label }}</a>{% endif %}</li>{% endfor %}
+  </ul>
+  <p class="small muted" style="margin:0">Know another school? <a href="{% url 'growth:refer' %}">Refer it and get a free month</a>.</p>
+</div>
+{% endif %}
 
 {% if request.membership.is_head and not request.user.has_2fa %}<div class="alert alert-warning">You own this school's account. Protect it with <a href="{% url 'accounts:twofactor' %}">two-step sign-in</a>; it takes a minute.</div>{% endif %}
 {% if billing %}<div class="alert {% if billing.status == 'expired' or billing.status == 'none' %}alert-error{% else %}alert-warning{% endif %}">

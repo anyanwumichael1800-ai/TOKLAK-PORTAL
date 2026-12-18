@@ -3,6 +3,7 @@
 {% block title %}{% block page_title %}{% endblock %} · {{ request.school.name }} · TOKLAK{% endblock %}
 {% block body_attrs %}style="--brand: {{ request.school.primary_color }}"{% endblock %}
 {% block body %}
+{% if request.school.is_demo %}<div class="demo-banner">Demo school: sample data only, no real messages are sent.{% if request.session.demo_return_to %} <a href="{% url 'growth:demo_return' %}">Back to the owner console</a>{% endif %}</div>{% endif %}
 <div class="shell" x-data="{open:false}" :class="open && 'nav-open'">
   <aside class="sidebar" aria-label="Main navigation">
     <div class="brand">

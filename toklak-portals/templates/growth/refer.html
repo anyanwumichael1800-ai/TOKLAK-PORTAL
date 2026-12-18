@@ -1,0 +1,18 @@
+{% extends "app_base.html" %}
+{% block page_title %}Refer a school{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Refer a school, get a free month</h1>
+<p class="muted" style="margin:0">Share your link with another school. When it signs up and pays for its first subscription, 30 days are added to your plan.</p></div></div>
+<div class="card" style="max-width:760px">
+  <label class="small muted" for="ref-link">Your referral link</label>
+  <div class="copy-row"><input id="ref-link" value="{{ link }}" readonly onclick="this.select()"><button class="btn btn-primary" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('ref-link').value);this.textContent='Copied'">Copy</button>
+  <a class="btn" href="https://wa.me/?text={{ 'Run your school on TOKLAK PORTALS: '|urlencode }}{{ link|urlencode }}" target="_blank" rel="noopener">Share on WhatsApp</a></div>
+  <p class="small muted">Your code: <strong>{{ request.school.referral_code }}</strong></p>
+</div>
+<div class="card" style="max-width:760px;margin-top:1rem">
+  <h3 style="margin-top:0">Schools you referred</h3>
+  {% if rows %}<table class="table"><thead><tr><th>School</th><th>Joined</th><th>Free month</th></tr></thead><tbody>
+  {% for r in rows %}<tr><td>{{ r.name }}</td><td>{{ r.joined|date:"j M Y" }}</td><td>{% if r.rewarded %}✓ Added{% else %}<span class="muted">When they first pay</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>{% else %}<p class="muted">None yet. Share your link to start earning free months.</p>{% endif %}
+</div>
+{% endblock %}

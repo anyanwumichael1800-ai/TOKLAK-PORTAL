@@ -11,6 +11,9 @@ def deliver_invitation(request, inv, what):
     link = request.build_absolute_uri(reverse("accounts:accept_invite", args=[inv.token]))
     school = inv.school.name
     via = None
+    if getattr(inv.school, "is_demo", False):
+        messages.info(request, f"Demo school: nothing is sent. Share this link yourself: {link}")
+        return None
     if inv.email:
         if send_email(inv.email, f"You're invited to {school} on TOKLAK PORTALS",
                       f"{school} has invited you to {what} on TOKLAK PORTALS.\n\n"

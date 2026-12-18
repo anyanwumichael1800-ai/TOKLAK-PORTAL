@@ -154,6 +154,8 @@ def apply_paid_subscription(txn):
         sub.save()
         audit.record("billing.subscription_paid", school=school, actor=txn.user,
                      summary=f"{plan.name} ({period}) paid via Paystack {txn.reference}; active until {sub.period_end}")
+        from apps.growth.referrals import reward_first_payment
+        reward_first_payment(school)
     else:
         sub, _ = IndividualSubscription.objects.get_or_create(user=txn.user, defaults={"plan": plan})
         sub.plan, sub.period_end = plan, _extend(sub.period_end, period)

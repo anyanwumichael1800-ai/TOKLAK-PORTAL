@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "apps.safeguard",
     "apps.staff",
     "apps.clocking",
+    "apps.growth",
     "apps.help",
     "apps.navigation",
     "apps.dashboard",

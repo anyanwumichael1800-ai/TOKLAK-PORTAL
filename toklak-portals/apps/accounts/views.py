@@ -205,6 +205,8 @@ def _finish_join(request, user, school, message):
 
 def register_school(request):
     """'Head Admin' door: registers a new school; the registrant becomes its Head Admin."""
+    from apps.growth import referrals
+    referrals.remember(request)
     account_form = None if request.user.is_authenticated else AccountFieldsForm(request.POST or None)
     school_form = SchoolRegistrationForm(request.POST or None)
     if request.method == "POST":
@@ -217,6 +219,7 @@ def register_school(request):
                     name=d["school_name"], head_user=user, request=request,
                     email=d["school_email"], phone=d["school_phone"], state=d["state"],
                 )
+                referrals.attach(request, school)
             return _finish_join(request, user, school, f"{school.name} is registered. You are its Head Admin.")
     return render(request, "accounts/register_school.html", {"account_form": account_form, "school_form": school_form})
 

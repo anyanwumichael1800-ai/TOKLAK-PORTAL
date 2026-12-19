@@ -1019,6 +1019,36 @@ _add("tutorial-early-warning", "Use the early-warning list", "tutorial", "academ
      Treat it as a prompt for a conversation, not a judgement. After you act, write a short note (for example "called mother, extra lessons on Tuesdays") and press Save. Tick Ask parents to contact the school to send the parents a polite message. Notes are shared with other staff who can see that student.
      """)
 
+_add("faq-offline-register", "Can I take the register or enter scores with a bad network?", "faq", "attendance", ("teacher", "principal", "head_admin", "admin"),
+     "Yes. If the network drops when you press Save, your work is kept on your phone and sent later.",
+     """
+     Yes. Open the register (or score sheet) while you have signal. If the network is gone or drops when you press Save, a bar at the bottom says it's saved on this phone. It sends by itself when you're back online, even if you open another page. Keep the app open, or open it again later.
+
+     If the school's system refuses it (for example the score sheet was approved in the meantime), the bar tells you why, with Try again and Discard. Work saved on a phone is only ever sent by the same account that saved it.
+
+     For privacy, pages themselves are not stored on the phone, so open the register while you still have signal.
+     """)
+
+_add("tutorial-consent-forms", "Send a permission slip or consent form", "tutorial", "familylink", ("principal", "head_admin", "admin", "parent"),
+     "Parents read and sign on their phones; you see who said yes, no or hasn't answered.",
+     """
+     Open Community, then Forms & consent. Write a title and what parents are agreeing to (dates, cost, transport). Choose Consent (Yes or No) or Acknowledgement, add questions (end a line with * to make it required, e.g. "Emergency phone *"), choose classes (or none for the whole school) and an optional due date. Press Save draft, check it, then Send to parents.
+
+     Parents open Forms to sign, choose their answer, type their full name and sign with a finger. Each answer gets a receipt code. One parent answers per child, and can change the answer until the form closes or the due date passes.
+
+     On the form you see Yes, No and Not yet for every student. Remind parents who haven't signed, download a CSV, or open a printable signed copy. Close the form when you're done.
+     """)
+
+_add("tutorial-merit-points", "Give merit points and run house points", "tutorial", "students", ("teacher", "principal", "head_admin", "admin", "student", "parent"),
+     "Teachers give +1 to +5 points; houses compete on a leaderboard.",
+     """
+     Set up houses first (Principal or Head Admin): open Learning, then Merit points, then Houses. Add your houses with a colour, then press Share students without a house evenly.
+
+     Teachers: open Merit points, choose a class, tick students, choose +1 to +5 and a reason, and press Give points. Students and parents are told straight away. You can give one student up to 10 points a day. Demerits and cancelling points are for staff who manage merits.
+
+     Open Leaderboard screen on the projector at assembly to show house totals and the top students this term. Students and parents see their points, recent awards and the house table.
+     """)
+
 _add("faq-parent-join", "How does a parent join? Can parents sign up by themselves?", "faq", "familylink", (),
      "Parents join only from the school's invitation.",
      """

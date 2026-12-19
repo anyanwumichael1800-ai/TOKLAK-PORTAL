@@ -1,0 +1,24 @@
+{% extends "app_base.html" %}
+{% block page_title %}Merit points{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Merit & house points</h1><p class="muted" style="margin:0">Praise good work and behaviour. Students and parents are told straight away.</p></div>
+<div style="display:flex;gap:.5rem"><a class="btn" href="{% url 'merits:board' %}" target="_blank">Leaderboard screen</a>{% if can_demerit %}<a class="btn" href="{% url 'merits:houses' %}">Houses</a>{% endif %}</div></div>
+<div class="grid side-layout wide">
+<form method="post" class="card">{% csrf_token %}
+  <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin-bottom:.6rem">
+    <label>Class <select onchange="location.search='?class='+this.value">{% for pk, name, o in classes %}<option value="{{ pk }}" {% if cls == pk|stringformat:'s' %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Points <select name="points">{% for p in "12345" %}<option value="{{ p }}">+{{ p }}</option>{% endfor %}{% if can_demerit %}{% for p in "12345" %}<option value="-{{ p }}">−{{ p }} (demerit)</option>{% endfor %}{% endif %}</select></label>
+    <label>Reason <select name="category">{% for k, v in categories %}{% if k != "conduct" or can_demerit %}<option value="{{ k }}">{{ v }}</option>{% endif %}{% endfor %}</select></label>
+    <label style="flex:1;min-width:180px">Note (optional) <input name="note" maxlength="200" placeholder="e.g. Excellent science project"></label>
+  </div>
+  <table class="table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll('input[name=students]').forEach(function(c){c.checked=this.checked}.bind(this))" aria-label="Tick all"></th><th>Student</th><th>House</th><th>This term</th></tr></thead><tbody>
+  {% for r in rows %}<tr><td><input type="checkbox" name="students" value="{{ r.s.pk }}"></td><td>{{ r.s.full_name }}</td><td class="small">{{ r.house|default:"—" }}</td><td>{{ r.total }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">No students in your classes.</td></tr>{% endfor %}</tbody></table>
+  <button class="btn btn-primary">Give points</button>
+</form>
+<div>
+{% include "merits/_houses.html" %}
+<div class="card" style="margin-top:1rem"><h3 style="margin-top:0">Top in your classes</h3>{% for t in top %}<div class="small">{{ forloop.counter }}. {{ t.student__first_name }} {{ t.student__last_name }}: <strong>{{ t.t }}</strong></div>{% empty %}<p class="small muted">No points yet this term.</p>{% endfor %}</div>
+<div class="card" style="margin-top:1rem"><h3 style="margin-top:0">Recent</h3>{% for a in recent %}<div class="small" style="margin:.25rem 0">{% if a.voided_at %}<s>{% endif %}{{ a.points|stringformat:"+d" }} {{ a.student.first_name }} · {{ a.get_category_display }}{% if a.given_by and can_demerit %} <span class="muted">by {{ a.given_by.full_name }}</span>{% endif %}{% if a.voided_at %}</s>{% elif can_demerit %} <form method="post" action="{% url 'merits:void' a.pk %}" class="inline-form" onsubmit="return confirm('Cancel these points?')">{% csrf_token %}<button class="btn btn-sm">Cancel</button></form>{% endif %}</div>{% empty %}<p class="small muted">Nothing yet.</p>{% endfor %}</div>
+</div></div>
+{% endblock %}

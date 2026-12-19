@@ -547,3 +547,7 @@ span.avatar { background: linear-gradient(135deg, #1D4ED8, #0B1A3A); border: 2px
 .sales .plan .price small { font-size: .9rem; font-weight: 400; color: var(--muted, #94A3B8); }
 .sales-faq details { padding: .7rem 0; border-bottom: 1px solid rgba(255,255,255,.08); }
 .sales-faq summary { cursor: pointer; font-weight: 600; }
+
+.outbox-bar { position: fixed; left: .75rem; right: .75rem; bottom: .75rem; z-index: 60; background: #1E293B; color: #F8FAFC;
+  border: 1px solid rgba(243,210,122,.5); border-radius: 12px; padding: .6rem .9rem; font-size: .9rem; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.outbox-bar > div + div { margin-top: .35rem; }

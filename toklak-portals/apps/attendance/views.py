@@ -66,6 +66,7 @@ def register(request, pk):
         return redirect("attendance:home")
     students = services.roster(cls, year)
     if request.method == "POST":
+        from apps.core.offline import is_offline_send, reply
         marks = {}
         for s in students:
             status = request.POST.get(f"s{s.pk}")
@@ -73,16 +74,23 @@ def register(request, pk):
                 marks[s.pk] = (status, request.POST.get(f"n{s.pk}", ""))
         if len(marks) < len(students):
             messages.error(request, "Mark every student before saving.")
+            if is_offline_send(request):
+                return reply(False, f"{cls.name} {day:%a %d %b}: mark every student before saving.")
         else:
             try:
                 saved, changed = services.save_register(membership=m, school_class=cls, day=day, marks=marks,
                                                         request=request)
             except services.AttendanceError as exc:
                 messages.error(request, str(exc))
+                if is_offline_send(request):
+                    return reply(False, str(exc))
             else:
                 messages.success(request, f"Register saved for {cls.name}, {day:%a %d %b}"
                                           + (f" ({changed} change{'s' if changed != 1 else ''})." if changed else "."))
-                return redirect(f"{request.path}?date={day.isoformat()}")
+                url = f"{request.path}?date={day.isoformat()}"
+                if is_offline_send(request):
+                    return reply(True, "Saved", url)
+                return redirect(url)
     existing = {r.student_id: r for r in AttendanceRecord.objects.filter(student__in=students, date=day)}
     rows = [{"s": s, "rec": existing.get(s.pk),
              "status": request.POST.get(f"s{s.pk}") or (existing[s.pk].status if s.pk in existing else ""),

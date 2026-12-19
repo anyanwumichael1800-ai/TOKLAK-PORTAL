@@ -1,0 +1,26 @@
+{% extends "app_base.html" %}
+{% load static %}
+{% block page_title %}{{ f.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'consent:parent_home' %}">Forms to sign</a></div><h1>{{ f.title }}</h1>
+<p class="muted small" style="margin:0">For {{ child.full_name }}{% if f.due_on %} · please answer by {{ f.due_on|date:"l j F" }}{% endif %}</p></div></div>
+<div class="card" style="margin-bottom:1rem;white-space:pre-wrap">{{ f.body }}</div>
+{% if r %}<div class="alert alert-ok">Answered: <strong>{{ r.get_decision_label }}</strong>, signed by {{ r.signed_name }} on {{ r.signed_at|date:"j M Y, H:i" }}. Receipt <code>{{ r.receipt }}</code>.{% if open and mine %} You can change your answer until the form closes.{% endif %}</div>{% endif %}
+{% if open and mine %}
+<form method="post" class="card" style="max-width:640px">{% csrf_token %}
+  {% if f.kind == "consent" %}
+  <div class="field"><label>Your answer</label>
+    <label class="cbt-opt"><input type="radio" name="decision" value="yes" required {% if r.decision == "yes" %}checked{% endif %}> Yes, I agree</label>
+    <label class="cbt-opt"><input type="radio" name="decision" value="no" {% if r.decision == "no" %}checked{% endif %}> No, I don't agree</label></div>
+  {% else %}<input type="hidden" name="decision" value="ack"><p>By signing you confirm you have read this.</p>{% endif %}
+  {% for q in f.questions %}<div class="field"><label>{{ q.label }}{% if q.required %} *{% endif %}</label><input name="a{{ forloop.counter0 }}" maxlength="500"></div>{% endfor %}
+  <div class="field"><label>Your full name</label><input name="signed_name" required maxlength="120" value="{{ request.user.full_name }}"></div>
+  <div class="field"><label>Sign here with your finger</label>
+    <canvas id="sig-pad" style="width:100%;height:160px;border:1px dashed var(--line, #94A3B8);border-radius:8px;touch-action:none;background:#fff"></canvas>
+    <input type="hidden" name="signature" id="sig-data"><button type="button" class="btn btn-sm" id="sig-clear" style="margin-top:.3rem">Clear</button></div>
+  <button class="btn btn-primary">Sign and send</button>
+</form>
+<script defer src="{% static 'js/signature.js' %}"></script>
+{% elif not open and not r %}<div class="alert alert-info">This form is closed. Please contact the school.</div>
+{% elif not mine %}<div class="alert alert-info">Another parent or guardian has already answered for {{ child.first_name }}.</div>{% endif %}
+{% endblock %}

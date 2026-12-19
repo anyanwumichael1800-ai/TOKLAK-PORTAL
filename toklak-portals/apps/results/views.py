@@ -149,6 +149,10 @@ def sheet(request, class_id, subject_id):
     can_edit = services.can_enter(m, sh) and sh.is_editable
     if request.method == "POST":
         a = request.POST.get("action")
+        from apps.core.offline import is_offline_send, reply
+        if is_offline_send(request) and a in ("save", "submit") and not can_edit:
+            return reply(False, f"{subj.name} {cls.name}: this sheet can't be edited any more "
+                                "(it was submitted or approved, or you no longer teach it).")
         try:
             if a in ("save", "submit") and can_edit:
                 entries = {}
@@ -172,8 +176,12 @@ def sheet(request, class_id, subject_id):
                 raise PermissionDenied
         except services.ResultsError as exc:
             messages.error(request, str(exc))
+            if is_offline_send(request):
+                return reply(False, f"{subj.name} {cls.name}: {exc}")
         except ValueError as exc:
             raise Http404 from exc
+        if is_offline_send(request):
+            return reply(True, "Saved", f"{request.path}?term={term.pk}")
         return redirect(f"{request.path}?term={term.pk}")
     sh.refresh_from_db()
     return render(request, "results/sheet.html", {

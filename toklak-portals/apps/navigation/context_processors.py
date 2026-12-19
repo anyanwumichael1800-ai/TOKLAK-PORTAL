@@ -46,6 +46,14 @@ def _personal_items(request, group, current):
         url = reverse("safeguard:parent")
         out.append({"module": SimpleNamespace(icon="⛨", name=_("Safety & pickup"), phase=""), "url": url,
                     "ready": True, "active": current.startswith(url)})
+    if group == "Community" and m.has_perm("forms.manage"):
+        url = reverse("consent:home")
+        out.append({"module": SimpleNamespace(icon="✎", name=_("Forms & consent"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url) and not current.startswith(url + "mine/")})
+    if group == "Community" and guardian_record(request.user, request.school):
+        url = reverse("consent:parent_home")
+        out.append({"module": SimpleNamespace(icon="✍", name=_("Forms to sign"), phase=""), "url": url,
+                    "ready": True, "active": current.startswith(url)})
     if group == "Community" and has_bus_children(request):
         url = reverse("familylink:bus_pass")
         out.append({"module": SimpleNamespace(icon="⛟", name=_("My bus pass"), phase=""), "url": url,
@@ -62,6 +70,10 @@ def _personal_items(request, group, current):
         if is_student or staff or is_parent:
             url = reverse("practice:home")
             out.append({"module": SimpleNamespace(icon="✓", name=_("Exam practice"), phase=""), "url": url,
+                        "ready": True, "active": current.startswith(url)})
+        if is_student or is_parent or m.has_perm("merits.award"):
+            url = reverse("merits:home")
+            out.append({"module": SimpleNamespace(icon="★", name=_("Merit points"), phase=""), "url": url,
                         "ready": True, "active": current.startswith(url)})
         if m.has_perm("earlywarning.view"):
             url = reverse("earlywarning:home")

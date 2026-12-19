@@ -24,6 +24,8 @@ urlpatterns = [
     path("app/", include("apps.safeguard.urls")),
     path("app/", include("apps.dashboard.urls")),
     path("app/m/", include("apps.navigation.urls")),
+    path("app/students/merits/", include("apps.merits.urls")),
+    path("app/familylink/forms/", include("apps.consent.urls")),
     path("app/students/", include("apps.students.urls")),
     path("app/familylink/", include("apps.familylink.urls")),
     path("app/academics/", include("apps.academics.urls")),

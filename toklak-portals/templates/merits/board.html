@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}House points · {{ request.school.name }}{% endblock %}
+{% block body %}
+<div style="max-width:1100px;margin:0 auto;padding:2rem 1rem">
+  <h1 style="text-align:center;font-size:2.4rem;margin:0">{{ request.school.name }}</h1>
+  <p style="text-align:center" class="muted">House points this term</p>
+  {% for h in houses %}<div style="margin:1.2rem 0"><div style="display:flex;justify-content:space-between;font-size:1.6rem;font-weight:800"><span>{% if forloop.first and h.total %}🏆 {% endif %}{{ h.name }}</span><span>{{ h.total }}</span></div>
+  <div style="background:rgba(148,163,184,.2);border-radius:10px;height:26px"><div style="width:{{ h.bar }}%;height:26px;border-radius:10px;background:{{ h.colour }}"></div></div></div>{% empty %}<p class="muted" style="text-align:center">No houses yet.</p>{% endfor %}
+  {% if top %}<h2 style="margin-top:2rem">Top students</h2><ol style="font-size:1.2rem;columns:2">{% for t in top %}<li>{{ t.student__first_name }} {{ t.student__last_name|slice:":1" }}. <strong>{{ t.t }}</strong></li>{% endfor %}</ol>{% endif %}
+  <p class="small muted" style="text-align:center">Updates when you refresh. <a href="{% url 'merits:home' %}">Back</a></p>
+</div>
+{% endblock %}

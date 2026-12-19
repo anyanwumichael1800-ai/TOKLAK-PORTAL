@@ -1,0 +1,9 @@
+{% extends "app_base.html" %}
+{% block page_title %}Forms to sign{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Forms to sign</h1><p class="muted" style="margin:0">Permission slips and forms from the school for your children.</p></div></div>
+<div class="card"><table class="table"><thead><tr><th>Form</th><th>Child</th><th>Due</th><th>Status</th></tr></thead><tbody>
+{% for i in items %}<tr><td><a href="{% url 'consent:sign' i.f.pk i.child.pk %}">{{ i.f.title }}</a></td><td>{{ i.child.first_name }}</td><td>{{ i.f.due_on|date:"j M"|default:"—" }}</td>
+<td>{% if i.r %}<span class="badge badge-ok">{{ i.r.get_decision_label }}</span>{% elif i.open %}<a class="btn btn-sm btn-primary" href="{% url 'consent:sign' i.f.pk i.child.pk %}">Read and sign</a>{% else %}<span class="badge">Closed</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="muted">Nothing to sign right now.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

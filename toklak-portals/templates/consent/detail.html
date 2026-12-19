@@ -1,0 +1,24 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ f.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'consent:home' %}">Forms & consent</a></div><h1>{{ f.title }}</h1>
+<p class="muted small" style="margin:0">{{ f.get_kind_display }} · {% for c in f.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}Whole school{% endfor %}{% if f.due_on %} · due {{ f.due_on|date:"j M Y" }}{% endif %}</p></div>
+<div style="display:flex;gap:.5rem;flex-wrap:wrap">
+{% if f.status == "draft" %}<form method="post">{% csrf_token %}<button class="btn btn-primary" name="action" value="send" onclick="return confirm('Send to parents now? You can\'t edit it afterwards.')">Send to parents</button></form>
+<form method="post">{% csrf_token %}<button class="btn" name="action" value="delete" onclick="return confirm('Delete this draft?')">Delete</button></form>
+{% elif f.status == "sent" %}<form method="post">{% csrf_token %}<button class="btn" name="action" value="remind">Remind parents who haven't signed</button></form>
+<form method="post">{% csrf_token %}<button class="btn" name="action" value="close" onclick="return confirm('Close this form? Parents can no longer sign.')">Close</button></form>{% endif %}
+<a class="btn" href="?export=csv">Download CSV</a></div></div>
+<div class="card" style="margin-bottom:1rem;white-space:pre-wrap">{{ f.body }}</div>
+{% if f.questions %}<div class="card" style="margin-bottom:1rem"><strong>Questions:</strong> {% for q in f.questions %}{{ q.label }}{% if q.required %}*{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}</div>{% endif %}
+<div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem">
+{% if f.kind == "consent" %}<div class="card kpi"><div class="label">Yes</div><div class="value">{{ counts.yes }}</div></div><div class="card kpi"><div class="label">No</div><div class="value">{{ counts.no }}</div></div>
+{% else %}<div class="card kpi"><div class="label">Acknowledged</div><div class="value">{{ counts.ack }}</div></div>{% endif %}
+<div class="card kpi"><div class="label">Not yet</div><div class="value">{{ counts.pending }}</div></div></div>
+<div class="card"><table class="table"><thead><tr><th>Student</th><th>Class</th><th>Answer</th><th>Signed by</th><th></th></tr></thead><tbody>
+{% for row in rows %}<tr><td>{{ row.e.student.full_name }}</td><td>{{ row.e.school_class.name }}</td>
+<td>{% if row.r %}{% if row.r.decision == "no" %}<span class="badge badge-bad">{{ row.r.get_decision_label }}</span>{% else %}<span class="badge badge-ok">{{ row.r.get_decision_label }}</span>{% endif %}{% for a in row.r.answers %}{% if a.answer %}<div class="small muted">{{ a.label }}: {{ a.answer }}</div>{% endif %}{% endfor %}{% else %}<span class="muted">Not yet</span>{% endif %}</td>
+<td class="small">{% if row.r %}{{ row.r.signed_name }}<br><span class="muted">{{ row.r.signed_at|date:"j M H:i" }}</span>{% endif %}</td>
+<td>{% if row.r %}<a class="btn btn-sm" href="{% url 'consent:signed_copy' f.pk row.r.pk %}" target="_blank">Signed copy</a>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

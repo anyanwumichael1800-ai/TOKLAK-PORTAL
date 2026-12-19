@@ -1,0 +1,4 @@
+<div class="card"><h3 style="margin-top:0">House points this term</h3>
+{% for h in houses %}<div style="margin:.45rem 0"><div style="display:flex;justify-content:space-between"><strong>{{ forloop.counter }}. {{ h.name }}</strong><span>{{ h.total }}</span></div>
+<div style="background:rgba(148,163,184,.2);border-radius:6px;height:10px"><div style="width:{{ h.bar }}%;height:10px;border-radius:6px;background:{{ h.colour }}"></div></div></div>
+{% empty %}<p class="small muted">No houses yet.</p>{% endfor %}</div>

@@ -12,7 +12,7 @@
   <script defer src="{% static 'vendor/alpine-3.14.1.min.js' %}"></script>
   <script defer src="{% static 'js/pwa.js' %}"></script>
 </head>
-<body {% block body_attrs %}{% endblock %}>
+<body {% if request.user.is_authenticated %}data-user="{{ request.user.pk }}"{% endif %} {% block body_attrs %}{% endblock %}>
 {% block body %}{% endblock %}
 </body>
 </html>

@@ -7,7 +7,7 @@
 {% if already %} · <span class="badge badge-ok">Already taken: editing</span>{% endif %}</p></div></div>
 {% if locked %}<div class="alert alert-info">This register is more than {{ request.school.attendance_edit_days }} day{{ request.school.attendance_edit_days|pluralize }} old, so only an administrator can change it.</div>{% endif %}
 {% if not rows %}<div class="card empty">No students are enrolled in {{ cls.name }}.</div>{% else %}
-<form method="post" class="card" id="reg">{% csrf_token %}<input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+<form method="post" class="card" id="reg" data-offline-label="{{ cls.name }} register, {{ day|date:'D j M' }}" data-offline-check="toklakRegisterComplete">{% csrf_token %}<input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
   <div class="toolbar"><button type="button" class="btn btn-sm" onclick="document.querySelectorAll('#reg input[value=present]').forEach(function(i){var g=document.querySelectorAll('#reg input[name='+i.name+']:checked');if(!g.length)i.checked=true;})">Mark unmarked as present</button>
   <span class="small muted" style="align-self:center">{{ rows|length }} student{{ rows|length|pluralize }}</span></div>
   {% for r in rows %}
@@ -19,6 +19,15 @@
     <input type="text" name="n{{ r.s.pk }}" value="{{ r.note }}" placeholder="Reason / note (optional)" maxlength="200">
   </div>
   {% endfor %}
-  {% if not locked %}<div style="margin-top:1rem"><button class="btn btn-primary">Save register</button></div>{% endif %}
+  {% if not locked %}<div style="margin-top:1rem"><button class="btn btn-primary">Save register</button>
+  <span class="small muted">Works with a weak network too: if it drops, the register is kept on this phone and sent when you're back online.</span></div>{% endif %}
 </form>{% endif %}
+<script>
+window.toklakRegisterComplete = function (form) {
+  var names = {}, done = {};
+  form.querySelectorAll("input[type=radio]").forEach(function (r) { names[r.name] = 1; if (r.checked) done[r.name] = 1; });
+  if (Object.keys(done).length < Object.keys(names).length) { alert("Mark every student before saving."); return false; }
+  return true;
+};
+</script>
 {% endblock %}

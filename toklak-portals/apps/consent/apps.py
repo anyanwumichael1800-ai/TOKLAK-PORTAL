@@ -1,0 +1,8 @@
+from django.apps import AppConfig
+
+
+class ConsentConfig(AppConfig):
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "apps.consent"
+    label = "consent"
+    verbose_name = "Forms & consent"

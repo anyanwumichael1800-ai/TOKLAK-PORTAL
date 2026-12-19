@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block page_title %}Houses{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'merits:home' %}">Merit points</a></div><h1>Houses</h1><p class="muted" style="margin:0">Sports and merit houses (separate from boarding houses).</p></div></div>
+<div class="grid grid-2">
+<div class="card"><table class="table"><thead><tr><th>House</th><th>Students</th></tr></thead><tbody>
+{% for h in houses %}<tr><td><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:{{ h.colour }}"></span> {{ h.name }}{% if h.motto %} <span class="small muted">· {{ h.motto }}</span>{% endif %}</td><td>{{ h.n }}</td></tr>{% empty %}<tr><td colspan="2" class="muted">No houses yet.</td></tr>{% endfor %}</tbody></table>
+{% if unassigned %}<form method="post" style="margin-top:.6rem">{% csrf_token %}<input type="hidden" name="action" value="share"><button class="btn btn-primary">Share {{ unassigned }} student{{ unassigned|pluralize }} without a house evenly</button></form>{% endif %}</div>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="add"><h2 style="margin-top:0">Add a house</h2>
+  <div class="field"><label>Name</label><input name="name" required maxlength="60" placeholder="e.g. Red House, Zik, Awolowo"></div>
+  <div class="field"><label>Colour</label><input type="color" name="colour" value="#C9A227"></div>
+  <div class="field"><label>Motto (optional)</label><input name="motto" maxlength="120"></div>
+  <button class="btn btn-primary">Add</button></form>
+</div>
+{% endblock %}

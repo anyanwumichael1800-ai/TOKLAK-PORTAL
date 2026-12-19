@@ -1,0 +1,19 @@
+{% extends "app_base.html" %}
+{% block page_title %}Forms & consent{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Forms & consent</h1><p class="muted" style="margin:0">Excursion permission, photo consent, medical forms, policy acknowledgements: parents read and sign on their phones.</p></div></div>
+<div class="grid side-layout wide">
+<div class="card"><table class="table"><thead><tr><th>Form</th><th>For</th><th>Due</th><th>Status</th></tr></thead><tbody>
+{% for f in forms %}<tr><td><a href="{% url 'consent:detail' f.pk %}">{{ f.title }}</a></td><td class="small">{% for c in f.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}Whole school{% endfor %}</td>
+<td>{{ f.due_on|date:"j M"|default:"—" }}</td><td>{% if f.status == "draft" %}<span class="badge">Draft</span>{% elif f.status == "sent" %}<span class="badge badge-info">Open</span>{% else %}<span class="badge">Closed</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="muted">No forms yet.</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" class="card">{% csrf_token %}<h2 style="margin-top:0">New form</h2>
+  <div class="field"><label>Title</label><input name="title" required maxlength="160" placeholder="e.g. Excursion to the National Museum, 14 Feb"></div>
+  <div class="field"><label>Type</label><select name="kind">{% for k, v in kinds %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>What parents are agreeing to</label><textarea name="body" rows="7" required placeholder="Date, time, place, cost, transport, what to bring, who to call…"></textarea></div>
+  <div class="field"><label>Questions for parents (optional, one per line; end with * if required)</label><textarea name="questions" rows="3" placeholder="Emergency phone number *&#10;Allergies or medical needs"></textarea></div>
+  <div class="field"><label>Classes (leave empty for the whole school)</label><select name="classes" multiple size="5">{% for c in classes %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Due date (optional)</label><input type="date" name="due_on"></div>
+  <button class="btn btn-primary">Save draft</button>
+</form></div>
+{% endblock %}

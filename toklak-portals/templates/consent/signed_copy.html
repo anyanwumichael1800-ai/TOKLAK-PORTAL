@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Signed: {{ f.title }}{% endblock %}
+{% block body %}
+<div style="max-width:720px;margin:2rem auto;background:#fff;color:#0B1220;padding:2rem;border-radius:8px;font-family:Georgia,serif">
+  <p style="margin:0;font-size:.85rem;color:#475569">{{ request.school.name }} · TOKLAK PORTALS</p>
+  <h1 style="margin:.3rem 0 1rem">{{ f.title }}</h1>
+  <div style="white-space:pre-wrap;border:1px solid #CBD5E1;padding:1rem;border-radius:6px">{{ f.body }}</div>
+  <p><strong>Student:</strong> {{ r.student.full_name }}</p>
+  <p><strong>Answer:</strong> {{ r.get_decision_label }}</p>
+  {% for a in r.answers %}<p><strong>{{ a.label }}:</strong> {{ a.answer|default:"—" }}</p>{% endfor %}
+  <p><strong>Signed by:</strong> {{ r.signed_name }} on {{ r.signed_at|date:"j F Y, H:i" }}</p>
+  <img src="{{ r.signature }}" alt="Signature" style="max-width:320px;border-bottom:1px solid #0B1220">
+  <p style="font-size:.8rem;color:#475569">Receipt {{ r.receipt }} · signed on a phone through TOKLAK PORTALS</p>
+  <button onclick="window.print()" style="margin-top:1rem">Print</button>
+</div>
+{% endblock %}

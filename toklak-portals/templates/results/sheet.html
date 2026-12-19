@@ -5,7 +5,7 @@
 <h1>{{ sheet.subject }} · {{ sheet.school_class }}</h1>
 <p class="muted small" style="margin:0">{{ term }} · {% include "results/_status.html" %}{% if table.average is not None %} · class average {{ table.average }}%{% endif %}</p></div></div>
 {% if not table.components %}<div class="alert alert-warning">No assessment components for this term yet.</div>{% endif %}
-<form method="post" class="card table-wrap">{% csrf_token %}
+<form method="post" class="card table-wrap"{% if can_edit %} data-offline-label="{{ sheet.subject.name }} scores, {{ sheet.school_class.name }}"{% endif %}>{% csrf_token %}
 <table class="table score-grid"><thead><tr><th>Student</th>{% for c in table.components %}<th>{{ c.name }}<div class="small muted">/{{ c.max_score|floatformat:"-2" }}</div></th>{% endfor %}<th>Total</th><th>%</th><th>Grade</th><th>Pos.</th></tr></thead>
 <tbody>{% for r in table.rows %}<tr><td>{{ r.student.full_name }}</td>
 {% for c, v in r.cells %}<td>{% if can_edit %}<input type="number" step="0.01" min="0" max="{{ c.max_score|floatformat:'-2' }}" name="sc_{{ r.student.pk }}_{{ c.pk }}" value="{% if v is not None %}{{ v|floatformat:'-2' }}{% endif %}" aria-label="{{ r.student.full_name }} {{ c.name }}">{% elif v is not None %}{{ v|floatformat:"-2" }}{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}

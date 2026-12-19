@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% block page_title %}Merit points{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ child.first_name }}'s merit points</h1><p class="muted" style="margin:0">{% if house %}{{ child.first_name }} is in <strong style="color:{{ house.colour }}">{{ house.name }}</strong>.{% else %}{{ child.first_name }} isn't in a house yet.{% endif %}</p></div><a class="btn" href="{% url 'merits:board' %}">Leaderboard</a></div>
+<div class="grid grid-2">
+<div class="card"><div class="kpi"><div class="label">This term</div><div class="value">{{ summary.total }}</div><div class="small muted">{{ summary.merits }} merits{% if summary.demerits %} · {{ summary.demerits }} demerits{% endif %}</div></div>
+<h3>Recent</h3>{% for a in summary.recent %}<div class="small">{{ a.created_at|date:"j M" }} · <strong>{{ a.points|stringformat:"+d" }}</strong> {{ a.get_category_display }}{% if a.note %}: {{ a.note }}{% endif %}</div>{% empty %}<p class="small muted">No points yet. </p>{% endfor %}</div>
+{% include "merits/_houses.html" %}
+</div>
+{% endblock %}

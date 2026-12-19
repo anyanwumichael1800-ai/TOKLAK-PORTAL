@@ -21,7 +21,7 @@
       <div class="field"><label>Title</label><input type="text" name="title" value="{{ a.title }}" maxlength="160"></div>
       <div class="field"><label>Date</label><input type="date" name="activity_date" value="{{ a.activity_date|date:'Y-m-d' }}"></div>
       <div class="field"><label>Description</label><textarea name="description" rows="4">{{ a.description }}</textarea></div>
-      <div class="field"><label>Add photos or videos</label><input type="file" name="files" multiple accept="image/*,video/*"><input type="text" name="caption" placeholder="Caption (optional)" maxlength="200" style="margin-top:.4rem"></div>
+      <div class="field"><label>Add photos or videos</label><input type="file" name="files" multiple accept="image/*,video/*"><label class="btn btn-sm" style="margin-top:.4rem">📸 Take a photo<input type="file" name="files" accept="image/*" capture="environment" hidden></label><input type="text" name="caption" placeholder="Caption (optional)" maxlength="200" style="margin-top:.4rem"></div>
       <div class="toolbar"><button class="btn" name="action" value="save">Save</button><button class="btn btn-primary" name="action" value="submit" onclick="return confirm('Submit for review? You can't edit while it's being reviewed.')">Submit for review</button></div>
     </form>{% endif %}
     {% if is_reviewer and a.status == "submitted" %}

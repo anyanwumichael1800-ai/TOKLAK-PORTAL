@@ -35,6 +35,13 @@ WHATSAPP_DEFAULTS = {"attendance": True, "results": True, "announcements": True,
                      "activities": False, "events": True, "transport": True, "gate": True}
 
 
+def school_allows(school, category, channel):
+    """The school's rule for this kind of notification on this channel (default: allowed)."""
+    from .models import SchoolChannelRule
+    rule = SchoolChannelRule.objects.filter(school=school, category=category).first()
+    return True if rule is None else bool(getattr(rule, channel, True))
+
+
 def wants_email(user, category):
     pref = Preference.objects.filter(user=user, category=category).first()
     return pref.email if pref else EMAIL_DEFAULTS.get(category, True)
@@ -96,7 +103,8 @@ def _deliver_push(ids):
     from . import push
     from .models import DeviceToken
     for n in Notification.objects.filter(pk__in=ids).select_related("user", "school"):
-        if not DeviceToken.objects.filter(user=n.user).exists() or not wants(n.user, n.category, "push"):
+        if not DeviceToken.objects.filter(user=n.user).exists() or not wants(n.user, n.category, "push") \
+                or not school_allows(n.school, n.category, "push"):
             continue
         sent, detail = push.send_to_user(n.user, title=f"{n.school.name}: {n.title}", body=n.body, url=n.url)
         Delivery.objects.create(school=n.school, notification=n, channel="push",
@@ -108,7 +116,7 @@ def _deliver_phone(ids):
     for n in Notification.objects.filter(pk__in=ids).select_related("user", "school"):
         phone = phone_for(n.user, n.school)
         for channel, on in (("whatsapp", wa_on), ("sms", sms_on)):
-            if not on or not wants(n.user, n.category, channel):
+            if not on or not wants(n.user, n.category, channel) or not school_allows(n.school, n.category, channel):
                 continue
             if not phone:
                 Delivery.objects.create(school=n.school, notification=n, channel=channel, status=Delivery.SKIPPED,
@@ -124,7 +132,7 @@ def _deliver_phone(ids):
 
 def _deliver_email(ids):
     for n in Notification.objects.filter(pk__in=ids).select_related("user", "school"):
-        if not wants_email(n.user, n.category):
+        if not wants_email(n.user, n.category) or not school_allows(n.school, n.category, "email"):
             Delivery.objects.create(school=n.school, notification=n, channel="email", status=Delivery.SKIPPED,
                                     detail="Turned off in preferences")
             continue

@@ -113,8 +113,19 @@ def family_detail(request, pk):
             else:
                 messages.info(request, f"{g.full_name} is already on record (same phone/email); opened their record.")
             return redirect("familylink:guardian", pk=g.pk)
+    from django.db.models import Q
+
+    from apps.core.models import AuditLog
+    from .models import GuardianRelationship
+    guardian_ids = [str(x) for x in fam.guardians.values_list("pk", flat=True)]
+    link_ids = [str(x) for x in GuardianRelationship.objects.filter(guardian__family=fam).values_list("pk", flat=True)]
+    history = (AuditLog.objects.filter(school=request.school)
+               .filter(Q(target_type="Family", target_id=str(fam.pk)) | Q(target_type="Guardian", target_id__in=guardian_ids)
+                       | Q(target_type="GuardianRelationship", target_id__in=link_ids)
+                       | Q(target_type="Invitation", metadata__family_id=fam.pk))
+               .select_related("actor").order_by("-created_at")[:60])
     return render(request, "familylink/family_detail.html", {
-        "fam": fam, "gform": gform,
+        "fam": fam, "gform": gform, "history": history,
         "guardians": fam.guardians.all(),
         "children": fam.students.all(),
         "other_families": Family.objects.for_school(request.school).exclude(pk=fam.pk),

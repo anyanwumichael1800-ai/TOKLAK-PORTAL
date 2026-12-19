@@ -75,6 +75,8 @@ def save_register(*, membership, school_class, day, marks, request=None):
         if status not in statuses:
             raise AttendanceError("Unknown attendance status.")
         note = (note or "").strip()[:200]
+        if status == AttendanceRecord.ABSENT and not note and settings_for(membership.school).reason_required:
+            raise AttendanceError(f"Give a reason for {valid[sid].first_name}'s absence (your school requires one).")
         rec = existing.get(sid)
         if status == AttendanceRecord.ABSENT and (rec is None or rec.status != AttendanceRecord.ABSENT):
             newly_absent.append((valid[sid], note))
@@ -126,3 +128,64 @@ def _notify_absences(school, day, absent):
                title=f"{student.first_name} was marked absent on {day:%a %d %b}",
                body=(f"Reason noted: {note}. " if note else "") + "If this is unexpected, please contact the school.",
                url=reverse("familylink:portal"), dedupe_key=f"absent:{student.pk}:{day.isoformat()}")
+
+
+
+# ---------------------------------------------------------------- 0.14: settings, gate-filled registers, analytics
+def settings_for(school):
+    from .models import AttendanceSettings
+    obj, _ = AttendanceSettings.objects.get_or_create(school=school)
+    return obj
+
+
+def fill_from_gate(student, glog, by_user, late):
+    """When the school lets gate scans fill the register: mark the student present (or late) for the day, unless
+    the register already has a mark. Teachers can still change it."""
+    from apps.academics.access import active_enrollment
+    if settings_for(student.school).method != "gate_fills":
+        return None
+    day = timezone.localtime(glog.arrived_at).date()
+    if AttendanceRecord.objects.filter(student=student, date=day).exists():
+        return None
+    e = active_enrollment(student)
+    if e is None:
+        return None
+    return AttendanceRecord.objects.create(
+        school=student.school, student=student, school_class=e.school_class, term=term_for_date(student.school, day),
+        date=day, status=AttendanceRecord.LATE if late else AttendanceRecord.PRESENT,
+        note=f"Gate scan {timezone.localtime(glog.arrived_at):%H:%M}", recorded_by=by_user)
+
+
+def analytics(school, classes, days=30):
+    """Daily attendance rate (last N days with marks), rate by class this term, by weekday, and chronic absence."""
+    from collections import defaultdict
+
+    from django.db.models import Count, Q
+    from apps.academics.access import current_term
+    since = timezone.localdate() - timezone.timedelta(days=days)
+    attended = Q(status__in=AttendanceRecord.ATTENDED)
+    qs = AttendanceRecord.objects.filter(school=school, school_class__in=classes)
+    daily = list(qs.filter(date__gte=since).values("date").annotate(t=Count("id"), ok=Count("id", filter=attended))
+                 .order_by("date"))
+    term = current_term(school)
+    tq = qs.filter(term=term) if term else qs.filter(date__gte=since)
+    by_class = list(tq.values("school_class__name", "school_class__level_order")
+                    .annotate(t=Count("id"), ok=Count("id", filter=attended),
+                              late=Count("id", filter=Q(status=AttendanceRecord.LATE)))
+                    .order_by("school_class__level_order", "school_class__name"))
+    weekday = defaultdict(lambda: [0, 0])
+    for r in tq.values("date", "status"):
+        w = weekday[r["date"].weekday()]
+        w[1] += 1
+        w[0] += 1 if r["status"] in AttendanceRecord.ATTENDED else 0
+    per_student = tq.values("student_id").annotate(t=Count("id"), ok=Count("id", filter=attended)).filter(t__gte=5)
+    chronic = sum(1 for r in per_student if r["ok"] / r["t"] < 0.9)
+    reasons = list(tq.filter(status=AttendanceRecord.ABSENT).exclude(note="").values("note")
+                   .annotate(n=Count("id")).order_by("-n")[:8])
+    names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    return {
+        "daily": [(r["date"], round(100 * r["ok"] / r["t"]) if r["t"] else None) for r in daily],
+        "by_class": [{"name": r["school_class__name"], "rate": round(100 * r["ok"] / r["t"]) if r["t"] else None,
+                      "late": r["late"], "marks": r["t"]} for r in by_class],
+        "weekday": [(names[k], round(100 * v[0] / v[1])) for k, v in sorted(weekday.items()) if v[1]],
+        "chronic": chronic, "students": per_student.count(), "reasons": reasons, "term": term}

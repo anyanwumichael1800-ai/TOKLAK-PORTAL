@@ -1,0 +1,32 @@
+"""Jobs that run on a schedule: event reminders and scheduled reports.
+
+Render's free plan has no cron, so they run in two interchangeable ways:
+* `python manage.py run_scheduled` (Render Cron Job or a shell), or
+* a POST to /internal/run-scheduled/ with header X-Cron-Secret: <CRON_SECRET>, called hourly by
+  .github/workflows/scheduled.yml (free). Each job is safe to run twice: it records what it already did.
+"""
+import logging
+
+from django.core.cache import cache
+
+log = logging.getLogger(__name__)
+
+
+def run_all():
+    if not cache.add("scheduled-jobs-running", 1, 600):  # another run is in progress
+        return {"skipped": "already running"}
+    out = {}
+    try:
+        from apps.events.services import send_reminders
+        out["event_reminders"] = send_reminders()
+        try:
+            from apps.reports.scheduled import send_due_reports
+            out["scheduled_reports"] = send_due_reports()
+        except ImportError:
+            pass
+    except Exception:  # never let one bad job stop the others next hour
+        log.exception("scheduled jobs failed")
+        out["error"] = True
+    finally:
+        cache.delete("scheduled-jobs-running")
+    return out

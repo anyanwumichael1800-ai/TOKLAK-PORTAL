@@ -2,7 +2,7 @@
 {% block page_title %}Classroom activities{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Classroom activities</h1><p class="muted small" style="margin:0">Photos and videos from class, shared with families after review.</p></div>
-{% if can_post %}<a class="btn btn-primary" href="{% url 'activities:new' %}">📷 New activity</a>{% endif %}</div>
+<div style="display:flex;gap:.5rem;flex-wrap:wrap"><a class="btn" href="{% url 'activities:media' %}">Media library</a>{% if is_reviewer %}<a class="btn" href="{% url 'activities:reports' %}">Reports</a>{% endif %}{% if can_post %}<a class="btn btn-primary" href="{% url 'activities:new' %}">📷 New activity</a>{% endif %}</div></div>
 {% if is_reviewer or can_post %}<nav class="tabs"><a href="?" class="{% if not status %}on{% endif %}">All</a>{% for v, l in statuses %}<a href="?status={{ v }}" class="{% if status == v %}on{% endif %}">{{ l }}{% if v == "submitted" and pending %} <span class="badge badge-info">{{ pending }}</span>{% endif %}</a>{% endfor %}</nav>{% endif %}
 <div class="act-grid">
 {% for a in page %}<a class="act-card" href="{% url 'activities:detail' a.pk %}">

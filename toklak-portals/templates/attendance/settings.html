@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}
+{% block page_title %}Attendance settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'attendance:home' %}">Attendance</a></div><h1>Attendance settings</h1></div></div>
+<form method="post" class="card" style="max-width:720px">{% csrf_token %}
+<h2 style="margin-top:0">How the school takes attendance</h2>
+{% for k, v in methods %}<label class="cbt-opt"><input type="radio" name="method" value="{{ k }}" {% if st.method == k %}checked{% endif %}> {{ v }}</label>{% endfor %}
+<p class="small muted">With gate scans, a student who scans in is marked Present (or Late after the time set in Gate Clocking) if the register has no mark yet. Teachers still open the register to mark the others and correct anything.</p>
+<label><input type="checkbox" name="reason_required" value="1" {% if st.reason_required %}checked{% endif %}> An absence reason is required when marking a student absent</label>
+<div style="margin-top:.8rem"><button class="btn btn-primary">Save</button></div></form>
+{% endblock %}

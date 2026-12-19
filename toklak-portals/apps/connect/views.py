@@ -174,7 +174,9 @@ def announcement(request, pk):
 def compose(request):
     classes = SchoolClass.objects.filter(school=request.school, is_active=True)
     data = request.POST if request.method == "POST" else None
-    ctx = {"classes": classes, "audiences": Announcement.AUDIENCE_CHOICES, "tab": "compose", **_common(request)}
+    from apps.notifications.models import MessageTemplate
+    ctx = {"classes": classes, "audiences": Announcement.AUDIENCE_CHOICES, "tab": "compose", **_common(request),
+           "msg_templates": MessageTemplate.objects.filter(school=request.school)}
     if data is None:
         return render(request, "connect/compose.html", ctx)
     title = data.get("title", "").strip()

@@ -143,3 +143,33 @@ def mine(request):
         "recent": student.attendance.all()[:20],
     })
 
+
+
+
+@require_perm("attendance.manage")
+def analytics(request):
+    from apps.reports import charts
+    days = int(request.GET.get("days") or 30) if str(request.GET.get("days", "30")).isdigit() else 30
+    data = services.analytics(request.school, visible_classes(request.membership), days)
+    chart = charts.line([d.strftime("%d %b") for d, _ in data["daily"]], [("Attendance %", [v for _, v in data["daily"]])],
+                        kind="pct", title=f"Daily attendance, last {days} days", domain=(0, 100)) if data["daily"] else ""
+    wchart = charts.bar([k for k, _ in data["weekday"]], [v for _, v in data["weekday"]], kind="pct",
+                        title="By weekday (this term)") if data["weekday"] else ""
+    return render(request, "attendance/analytics.html", {"d": data, "chart": chart, "wchart": wchart, "days": days})
+
+
+@require_perm("attendance.manage")
+def attendance_settings(request):
+    from .models import AttendanceSettings
+    st = services.settings_for(request.school)
+    if request.method == "POST":
+        method = request.POST.get("method")
+        st.method = method if method in dict(AttendanceSettings.METHODS) else st.method
+        st.reason_required = request.POST.get("reason_required") == "1"
+        st.save()
+        from apps.core import audit
+        audit.record("attendance.settings", request=request, school=request.school,
+                     summary=f"Attendance method: {st.get_method_display()}; reason required: {st.reason_required}")
+        messages.success(request, "Attendance settings saved.")
+        return redirect("attendance:settings")
+    return render(request, "attendance/settings.html", {"st": st, "methods": AttendanceSettings.METHODS})

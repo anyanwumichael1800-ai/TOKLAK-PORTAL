@@ -9,4 +9,10 @@
   <tr><td>When</td><td>{{ e.starts_on|date:"l j F Y" }}{% if e.ends_on and e.ends_on != e.starts_on %} – {{ e.ends_on|date:"l j F Y" }}{% endif %}{% if e.start_time %}, {{ e.start_time|time:"g:i A" }}{% if e.end_time %} – {{ e.end_time|time:"g:i A" }}{% endif %}{% endif %}</td></tr>
   {% if e.location %}<tr><td>Where</td><td>{{ e.location }}</td></tr>{% endif %}
 </tbody></table>{% if e.description %}<div style="white-space:pre-wrap;margin-top:1rem">{{ e.description }}</div>{% endif %}</div>
+{% if e.registration %}<div class="card" style="margin-top:1rem;max-width:760px"><h2 style="margin-top:0">Registration</h2>
+<p class="small muted">{% if e.capacity %}{{ places }} of {{ e.capacity }} places taken.{% else %}{{ places }} coming so far.{% endif %}{% if e.rsvp_by %} Register by {{ e.rsvp_by|date:"j M Y" }}.{% endif %}</p>
+{% if mine %}<p>Your answer: <strong>{{ mine.get_response_display }}</strong>{% if mine.guests %} (+{{ mine.guests }}){% endif %}</p>{% endif %}
+{% if rsvp_open %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="rsvp">{% for k, v in responses %}<label class="small"><input type="radio" name="response" value="{{ k }}" required {% if mine.response == k %}checked{% endif %}> {{ v }}</label>{% endfor %}
+<label class="small">Extra people <input type="number" name="guests" min="0" max="10" value="{{ mine.guests|default:0 }}" style="width:4rem"></label><input name="note" placeholder="Note (optional)" value="{{ mine.note|default:'' }}"><button class="btn btn-sm btn-primary">Save</button></form>{% else %}<p class="small">Registration is closed.</p>{% endif %}
+{% if rsvps is not None %}<h3>Responses <a class="btn btn-sm" href="?export=csv">Download CSV</a></h3>{% for r in rsvps %}<div class="small">{{ r.user.full_name|default:r.user.email }} · {{ r.get_response_display }}{% if r.guests %} (+{{ r.guests }}){% endif %}{% if r.note %} · {{ r.note }}{% endif %}</div>{% empty %}<p class="small muted">No responses yet.</p>{% endfor %}{% endif %}</div>{% endif %}
 {% endblock %}

@@ -1,0 +1,8 @@
+{% extends "app_base.html" %}
+{% block page_title %}Message templates{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'notifications:deliveries' %}">Delivery history</a></div><h1>Message templates</h1><p class="muted small" style="margin:0">Reusable wording for announcements. Pick a template when writing an announcement and edit it before sending.</p></div></div>
+<div class="grid side-layout wide"><div>{% for t in items %}<div class="card" style="margin-bottom:.6rem"><strong>{{ t.name }}</strong><div class="small"><em>{{ t.title }}</em></div><div class="small muted" style="white-space:pre-wrap">{{ t.body|truncatechars:240 }}</div>
+<form method="post" style="margin-top:.3rem">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ t.pk }}"><button class="btn btn-sm">Delete</button></form></div>{% empty %}<div class="card"><p class="muted">No templates yet.</p></div>{% endfor %}</div>
+<form method="post" class="card">{% csrf_token %}<h2 style="margin-top:0">New template</h2><div class="field"><label>Name</label><input name="name" required maxlength="80" placeholder="e.g. Early closing"></div><div class="field"><label>Title</label><input name="title" required maxlength="160"></div><div class="field"><label>Message</label><textarea name="body" rows="6" required></textarea></div><button class="btn btn-primary">Save</button></form></div>
+{% endblock %}

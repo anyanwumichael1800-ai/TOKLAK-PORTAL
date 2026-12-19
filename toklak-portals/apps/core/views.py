@@ -1,3 +1,4 @@
+from django.views.decorators.csrf import csrf_exempt
 from django.db import connection
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -175,3 +176,19 @@ def school_logo(request, pk, ver=None):
             or Membership.objects.filter(user=request.user, school=school, status=Membership.ACTIVE).exists()):
         raise Http404
     return _serve_photo(school.logo)
+
+
+@csrf_exempt
+def run_scheduled(request):
+    """Hourly trigger for scheduled jobs. Needs the CRON_SECRET header; refuses everything else."""
+    import hmac
+    import os
+
+    from django.http import HttpResponseForbidden, JsonResponse
+
+    from .scheduled import run_all
+    secret = os.environ.get("CRON_SECRET", "").strip()
+    sent = request.headers.get("X-Cron-Secret", "")
+    if request.method != "POST" or not secret or not hmac.compare_digest(secret, sent):
+        return HttpResponseForbidden("Forbidden")
+    return JsonResponse(run_all())

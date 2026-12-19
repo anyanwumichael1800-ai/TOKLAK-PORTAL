@@ -2,7 +2,7 @@
 {% block page_title %}Attendance{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Attendance</h1><p class="muted small" style="margin:0">{{ day|date:"l j F Y" }}{% if term %} · {{ term.name }}{% endif %}</p></div>
-<form method="get" class="inline-form"><input type="date" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"><button class="btn btn-sm">Go</button></form></div>
+<div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">{% if "attendance.manage" in request.membership.permission_codes %}<a class="btn btn-sm" href="{% url 'attendance:analytics' %}">Analytics</a><a class="btn btn-sm" href="{% url 'attendance:settings' %}">Settings</a>{% endif %}<form method="get" class="inline-form"><input type="date" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"><button class="btn btn-sm">Go</button></form></div></div>
 {% if not year %}<div class="alert alert-warning">No current academic year is set. An administrator needs to set it up in Academics → Years & terms.</div>{% endif %}
 {% if day_summary and day_summary.total %}
 <div class="grid grid-4" style="margin-bottom:1rem">

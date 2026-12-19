@@ -1,3 +1,4 @@
+from django.core.exceptions import PermissionDenied
 import datetime
 
 from django.contrib import messages
@@ -125,3 +126,63 @@ def review_queue(request):
     return redirect(f"{request.build_absolute_uri('/app/activities/')}?status=submitted")
 
 
+
+
+@school_required
+def media_library(request):
+    """Every photo and video this person may see, newest first (parents: published only, their children's classes)."""
+    from .models import ActivityMedia
+    m = request.membership
+    acts = services.feed(m)
+    if not m.has_perm("activities.review"):
+        acts = acts.filter(status=Activity.PUBLISHED) | acts.filter(author=m.user)
+    qs = ActivityMedia.objects.filter(activity__in=acts.values("pk")).select_related("file", "activity__school_class")
+    kind = request.GET.get("kind", "")
+    if kind in ("image", "video"):
+        qs = qs.filter(file__kind=kind)
+    cls = request.GET.get("class", "")
+    if cls.isdigit():
+        qs = qs.filter(activity__school_class_id=int(cls))
+    classes = sorted({(a.school_class_id, a.school_class.name) for a in acts.select_related("school_class")},
+                     key=lambda c: c[1])
+    page = Paginator(qs.order_by("-activity__activity_date", "-pk"), 36).get_page(request.GET.get("page"))
+    return render(request, "activities/media.html", {"page": page, "kind": kind, "cls": cls, "classes": classes})
+
+
+@school_required
+def reports(request):
+    """Reviewers: activity counts by class, teacher and status, with the review turnaround."""
+    import csv
+
+    from django.db.models import Count, Q
+    from django.http import HttpResponse
+    if not request.membership.has_perm("activities.review"):
+        raise PermissionDenied
+    days = int(request.GET.get("days") or 30) if str(request.GET.get("days", "30")).isdigit() else 30
+    since = timezone.now() - timezone.timedelta(days=days)
+    qs = Activity.objects.filter(school=request.school, created_at__gte=since)
+    counts = {k: Count("id", filter=Q(status=k)) for k, _ in Activity.STATUS_CHOICES}
+    by_class = list(qs.values("school_class__name").annotate(total=Count("id"), **counts, media=Count("media"))
+                    .order_by("school_class__level_order", "school_class__name"))
+    by_teacher = list(qs.values("author__full_name", "author__email").annotate(total=Count("id"), **counts)
+                      .order_by("-total"))
+    if request.GET.get("export") == "csv":
+        resp = HttpResponse(content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="activities-last-{days}-days.csv"'
+        resp.write("\ufeff")
+        w = csv.writer(resp)
+        w.writerow(["Class", "Total", "Photos & videos"] + [label for _, label in Activity.STATUS_CHOICES])
+        for r in by_class:
+            w.writerow([r["school_class__name"], r["total"], r["media"]] + [r[k] for k, _ in Activity.STATUS_CHOICES])
+        return resp
+    from .models import ActivityEvent
+    waits = []
+    for a in qs.filter(status=Activity.PUBLISHED).prefetch_related("events"):
+        sub = next((e.created_at for e in a.events.all() if e.action == "submitted"), None)
+        if sub and a.published_at:
+            waits.append((a.published_at - sub).total_seconds() / 3600)
+    return render(request, "activities/reports.html", {
+        "days": days, "by_class": by_class, "by_teacher": by_teacher, "statuses": Activity.STATUS_CHOICES,
+        "total": qs.count(), "published": qs.filter(status=Activity.PUBLISHED).count(),
+        "waiting": Activity.objects.filter(school=request.school, status=Activity.SUBMITTED).count(),
+        "avg_wait": round(sum(waits) / len(waits), 1) if waits else None})

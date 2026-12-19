@@ -1,3 +1,4 @@
+from django.shortcuts import redirect, render
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import JsonResponse
@@ -91,3 +92,73 @@ def push_device(request):
         DeviceToken.objects.update_or_create(token=token, defaults={
             "user": request.user, "label": request.headers.get("User-Agent", "")[:120]})
     return JsonResponse({"ok": True, "devices": DeviceToken.objects.filter(user=request.user).count()})
+
+
+
+def _admin(request):
+    m = getattr(request, "membership", None)
+    if m is None or not (m.has_perm("users.manage") or m.has_perm("connect.announce")):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+    return m
+
+
+@school_required
+def deliveries(request):
+    """Delivery history: what went out by email, SMS, WhatsApp and push, and what failed."""
+    from django.core.paginator import Paginator
+
+    from .models import CHANNELS, Delivery
+    _admin(request)
+    qs = Delivery.objects.filter(school=request.school).select_related("notification__user").order_by("-created_at")
+    ch, st = request.GET.get("channel", ""), request.GET.get("status", "")
+    if ch:
+        qs = qs.filter(channel=ch)
+    if st:
+        qs = qs.filter(status=st)
+    from django.db.models import Count
+    week = timezone.now() - timezone.timedelta(days=7)
+    summary = list(Delivery.objects.filter(school=request.school, created_at__gte=week)
+                   .values("channel", "status").annotate(n=Count("id")).order_by("channel", "status"))
+    return render(request, "notifications/deliveries.html", {
+        "page": Paginator(qs, 50).get_page(request.GET.get("page")), "channels": CHANNELS, "channel": ch,
+        "status": st, "summary": summary})
+
+
+@school_required
+def rules(request):
+    from .models import CATEGORIES, SchoolChannelRule
+    m = _admin(request)
+    if not m.has_perm("users.manage"):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+    if request.method == "POST":
+        for key, _ in CATEGORIES:
+            SchoolChannelRule.objects.update_or_create(school=request.school, category=key, defaults={
+                ch: request.POST.get(f"{key}_{ch}") == "1" for ch in ("email", "sms", "whatsapp", "push")})
+        from apps.core import audit
+        audit.record("notifications.rules", request=request, school=request.school,
+                     summary="Notification channel rules changed")
+        messages.success(request, "Rules saved.")
+        return redirect("notifications:rules")
+    current = {r.category: r for r in SchoolChannelRule.objects.filter(school=request.school)}
+    rows = [{"key": k, "label": v, "r": current.get(k)} for k, v in CATEGORIES]
+    return render(request, "notifications/rules.html", {"rows": rows, "channels": ("email", "sms", "whatsapp", "push")})
+
+
+@school_required
+def templates_view(request):
+    from .models import MessageTemplate
+    _admin(request)
+    if request.method == "POST":
+        if request.POST.get("action") == "delete":
+            MessageTemplate.objects.filter(school=request.school, pk=request.POST.get("pk")).delete()
+        else:
+            name, title, body = (request.POST.get(k, "").strip() for k in ("name", "title", "body"))
+            if name and title and body:
+                MessageTemplate.objects.create(school=request.school, name=name[:80], title=title[:160],
+                                               body=body[:4000])
+                messages.success(request, "Template saved.")
+        return redirect("notifications:templates")
+    return render(request, "notifications/templates.html",
+                  {"items": MessageTemplate.objects.filter(school=request.school)})

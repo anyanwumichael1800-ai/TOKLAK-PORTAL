@@ -7,7 +7,7 @@
   <div class="field"><label for="title">Title</label><input id="title" type="text" name="title" maxlength="160" required placeholder="e.g. Science practical: growing beans" value="{{ form.title|default:'' }}"></div>
   <div class="field"><label for="date">Date</label><input id="date" type="date" name="activity_date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
   <div class="field"><label for="desc">What happened?</label><textarea id="desc" name="description" rows="4">{{ form.description|default:'' }}</textarea></div>
-  <div class="field"><label for="files">Photos or videos</label><input id="files" type="file" name="files" multiple accept="image/*,video/*">
+  <div class="field"><label for="files">Photos or videos</label><input id="files" type="file" name="files" multiple accept="image/*,video/*"><label class="btn btn-sm" style="margin-top:.4rem">📸 Take a photo<input type="file" name="files" accept="image/*" capture="environment" hidden></label> <label class="btn btn-sm" style="margin-top:.4rem">🎥 Record a video<input type="file" name="files" accept="video/*" capture="environment" hidden></label>
     <span class="helptext">On a phone you can take a photo or choose from your gallery. Up to 12 per activity; photos up to 20 MB (JPG, PNG, WebP, HEIC, GIF), videos up to 50 MB (MP4, MOV). Location data is removed from photos.</span></div>
   <p class="small muted">Saved as a draft. Nothing is shared with families until a reviewer approves and publishes it.</p>
   <button class="btn btn-primary">Save draft</button>

@@ -719,6 +719,9 @@ def record_student(m, student, *, gate, method, now=None, request=None):
             with transaction.atomic():
                 from apps.attendance.models import AttendanceRecord
                 rec = AttendanceRecord.objects.filter(student=student, date=now.date()).first()
+                if rec is None:
+                    from apps.attendance.services import fill_from_gate
+                    fill_from_gate(student, glog, m.user, student_is_late(settings_for(m.school), glog))
                 if rec is not None and rec.status == AttendanceRecord.ABSENT:
                     alert_mismatch(student, now.date(), glog, "is marked absent in the class register")
         except Exception:  # an alert must never stop the gate

@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}
+{% block page_title %}Media library{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'activities:home' %}">Classroom activities</a></div><h1>Media library</h1><p class="muted small" style="margin:0">Every photo and video you can see from classroom activities.</p></div></div>
+<form method="get" class="inline-form" style="margin-bottom:1rem"><label>Show <select name="kind" onchange="this.form.submit()"><option value="">Photos and videos</option><option value="image" {% if kind == "image" %}selected{% endif %}>Photos</option><option value="video" {% if kind == "video" %}selected{% endif %}>Videos</option></select></label>
+<label>Class <select name="class" onchange="this.form.submit()"><option value="">All</option>{% for pk, name in classes %}<option value="{{ pk }}" {% if cls == pk|stringformat:'s' %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></form>
+<div class="act-grid">{% for md in page %}<a class="act-card" href="{% url 'activities:detail' md.activity_id %}"><div class="act-thumb">{% if md.file.kind == "image" %}<img src="{% url 'file' md.file_id %}" alt="{{ md.caption }}" loading="lazy">{% else %}<video src="{% url 'file' md.file_id %}" preload="metadata" muted style="width:100%;height:100%;object-fit:cover"></video>{% endif %}</div>
+<div class="act-body small">{{ md.activity.title }}<div class="muted">{{ md.activity.school_class.name }} · {{ md.activity.activity_date|date:"j M Y" }}</div>{% if md.caption %}<div>{{ md.caption }}</div>{% endif %}</div></a>
+{% empty %}<div class="card empty" style="grid-column:1/-1">No photos or videos yet.</div>{% endfor %}</div>
+{% if page.has_other_pages %}<div class="toolbar">{% if page.has_previous %}<a class="btn btn-sm" href="?page={{ page.previous_page_number }}&kind={{ kind }}&class={{ cls }}">Newer</a>{% endif %}{% if page.has_next %}<a class="btn btn-sm" href="?page={{ page.next_page_number }}&kind={{ kind }}&class={{ cls }}">Older</a>{% endif %}</div>{% endif %}
+{% endblock %}

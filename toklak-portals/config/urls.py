@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.contrib import admin
+from apps.events import views as events_views
 from django.urls import include, path
 from django.views.generic import RedirectView
 
@@ -55,6 +56,8 @@ urlpatterns = [
     path("verify/<str:code>/", ops_views.verify_certificate, name="verify_certificate"),
     path("accounts/", include("apps.accounts.urls")),
     path("", include("apps.growth.urls")),
+    path("calendar/<str:token>.ics", events_views.ics, name="calendar_ics"),
+    path("internal/run-scheduled/", core_views.run_scheduled, name="run_scheduled"),
     path("", include("apps.whatsapp.urls")),
     path("platform/", include("apps.platform_admin.urls")),
 ]

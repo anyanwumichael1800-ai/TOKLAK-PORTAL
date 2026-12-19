@@ -66,3 +66,29 @@ class DeviceToken(models.Model):
     label = models.CharField(max_length=120, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
+
+
+class SchoolChannelRule(models.Model):
+    """School-wide rule: which outside channels a kind of notification may use. People's own preferences still
+    apply on top (a channel needs both the school and the person to allow it). In-app always shows."""
+    school = models.ForeignKey("tenants.School", on_delete=models.CASCADE, related_name="channel_rules")
+    category = models.CharField(max_length=20, choices=CATEGORIES)
+    email = models.BooleanField(default=True)
+    sms = models.BooleanField(default=True)
+    whatsapp = models.BooleanField(default=True)
+    push = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["school", "category"], name="one_rule_per_category")]
+
+
+class MessageTemplate(models.Model):
+    """Reusable wording for announcements (e.g. "School closes early", "PTA meeting")."""
+    school = models.ForeignKey("tenants.School", on_delete=models.CASCADE, related_name="message_templates")
+    name = models.CharField(max_length=80)
+    title = models.CharField(max_length=160)
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]

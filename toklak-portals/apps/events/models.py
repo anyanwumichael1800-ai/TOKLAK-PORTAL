@@ -24,6 +24,13 @@ class Event(TenantScopedModel):
     classes = models.ManyToManyField("academics.SchoolClass", blank=True, related_name="events")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    remind_days_before = models.PositiveSmallIntegerField(
+        "Send a reminder", default=0, choices=[(0, "No reminder"), (1, "1 day before"), (2, "2 days before"),
+                                               (3, "3 days before"), (7, "1 week before")])
+    reminded_at = models.DateTimeField(null=True, blank=True, editable=False)
+    registration = models.BooleanField("Ask people to register (RSVP)", default=False)
+    capacity = models.PositiveIntegerField("Places (leave empty for no limit)", null=True, blank=True)
+    rsvp_by = models.DateField("Register by", null=True, blank=True)
 
     class Meta:
         ordering = ["starts_on", "start_time"]
@@ -35,3 +42,26 @@ class Event(TenantScopedModel):
     @property
     def last_day(self):
         return self.ends_on or self.starts_on
+
+
+class EventRSVP(TenantScopedModel):
+    GOING, MAYBE, NO = "going", "maybe", "no"
+    RESPONSES = [(GOING, "Going"), (MAYBE, "Maybe"), (NO, "Not going")]
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="rsvps")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    response = models.CharField(max_length=6, choices=RESPONSES)
+    guests = models.PositiveSmallIntegerField("Extra people coming with you", default=0)
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        constraints = [models.UniqueConstraint(fields=["event", "user"], name="one_rsvp_per_person")]
+
+
+class CalendarFeed(TenantScopedModel):
+    """A private link a person adds to their phone calendar (Google, Apple, Outlook)."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    token = models.CharField(max_length=40, unique=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["school", "user"], name="one_feed_per_member")]

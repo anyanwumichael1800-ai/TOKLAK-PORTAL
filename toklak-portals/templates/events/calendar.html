@@ -12,4 +12,10 @@
   </tbody></table></div>
   <div class="card"><h2>Coming up</h2><ul class="activity">{% for e in upcoming %}<li><a href="{% url 'events:detail' e.pk %}"><strong>{{ e.title }}</strong></a><br><span class="small muted">{{ e.starts_on|date:"D j M" }}{% if e.ends_on and e.ends_on != e.starts_on %} – {{ e.ends_on|date:"D j M" }}{% endif %}{% if e.start_time %} · {{ e.start_time|time:"g:i A" }}{% endif %}</span></li>{% empty %}<li class="muted small">Nothing in the next 60 days.</li>{% endfor %}</ul></div>
 </div>
+<div class="card" id="sync" style="margin-top:1rem;max-width:760px"><h2 style="margin-top:0">Add to my phone calendar</h2>
+{% if feed_url %}<p class="small">Events you can see here will appear in your phone's calendar and stay up to date.</p>
+<div class="copy-row"><input value="{{ feed_url }}" readonly onclick="this.select()" id="ics"><button class="btn btn-sm" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('ics').value);this.textContent='Copied'">Copy</button><a class="btn btn-sm btn-primary" href="{{ webcal }}">Open in calendar app</a></div>
+<p class="small muted">Google Calendar: Other calendars → + → From URL → paste. iPhone: tap Open in calendar app. Keep this link private; if it's shared by mistake, make a new one.</p>
+<form method="post" action="{% url 'events:feed_link' %}">{% csrf_token %}<input type="hidden" name="reset" value="1"><button class="btn btn-sm" onclick="return confirm('Make a new link? The old one stops working.')">Make a new link</button></form>
+{% else %}<p class="small">Get a private link that puts the school calendar into Google Calendar, iPhone or Outlook.</p><form method="post" action="{% url 'events:feed_link' %}">{% csrf_token %}<button class="btn btn-primary btn-sm">Get my calendar link</button></form>{% endif %}</div>
 {% endblock %}

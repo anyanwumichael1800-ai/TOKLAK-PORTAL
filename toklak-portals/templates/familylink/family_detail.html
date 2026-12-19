@@ -18,4 +18,6 @@
         <select name="duplicate" style="flex:1" aria-label="Family to merge">{% for f in other_families %}<option value="{{ f.pk }}">{{ f.name }}</option>{% endfor %}</select><button class="btn btn-sm btn-danger">Merge</button></form></details>{% endif %}
   </div>
 </div>
+<div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Family history</h2><p class="small muted">Every change to this family: guardians added, children linked or unlinked, verification, access changes and merges.</p>
+{% for h in history %}<div class="small" style="border-bottom:1px solid var(--line);padding:.3rem 0">{{ h.created_at|date:"j M Y, H:i" }} · {{ h.summary|default:h.action }} <span class="muted">· {{ h.actor.full_name|default:h.actor_email|default:"system" }}</span></div>{% empty %}<p class="small muted">No changes recorded yet.</p>{% endfor %}</div>
 {% endblock %}

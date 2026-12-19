@@ -28,3 +28,14 @@ class AttendanceRecord(TenantScopedModel):
 
     def __str__(self):
         return f"{self.student} {self.date} {self.status}"
+
+
+class AttendanceSettings(models.Model):
+    """How this school takes attendance."""
+    REGISTER, GATE_FILLS = "register", "gate_fills"
+    METHODS = [(REGISTER, "Class register only (gate scans are only checked against it)"),
+               (GATE_FILLS, "Gate scans fill the register; teachers confirm or correct it")]
+    school = models.OneToOneField("tenants.School", on_delete=models.CASCADE, related_name="attendance_settings")
+    method = models.CharField(max_length=12, choices=METHODS, default=REGISTER)
+    reason_required = models.BooleanField("An absence reason is required when marking a student absent",
+                                          default=False)

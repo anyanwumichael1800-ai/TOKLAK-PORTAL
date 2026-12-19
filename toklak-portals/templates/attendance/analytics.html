@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% block page_title %}Attendance analytics{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'attendance:home' %}">Attendance</a></div><h1>Attendance analytics</h1><p class="muted small" style="margin:0">{% if d.term %}{{ d.term }}{% endif %}</p></div>
+<form method="get" class="inline-form"><label>Daily trend for <select name="days" onchange="this.form.submit()"><option value="14" {% if days == 14 %}selected{% endif %}>2 weeks</option><option value="30" {% if days == 30 %}selected{% endif %}>30 days</option><option value="90" {% if days == 90 %}selected{% endif %}>90 days</option></select></label></form></div>
+<div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem"><div class="card kpi"><div class="label">Students under 90% this term</div><div class="value">{{ d.chronic }}</div><div class="small muted">of {{ d.students }} with 5+ register days · <a href="{% url 'earlywarning:home' %}">Early warning</a></div></div></div>
+<div class="grid grid-2"><div class="card">{{ chart|safe }}</div><div class="card">{{ wchart|safe }}</div></div>
+<div class="grid grid-2" style="margin-top:1rem"><div class="card table-wrap"><h3 style="margin-top:0">By class (this term)</h3><table class="table"><thead><tr><th>Class</th><th>Rate</th><th>Late marks</th></tr></thead><tbody>{% for r in d.by_class %}<tr><td>{{ r.name }}</td><td>{% if r.rate is not None %}<span {% if r.rate < 90 %}style="color:var(--bad)"{% endif %}>{{ r.rate }}%</span>{% endif %}</td><td>{{ r.late }}</td></tr>{% empty %}<tr><td colspan="3" class="muted small">No registers yet.</td></tr>{% endfor %}</tbody></table></div>
+<div class="card"><h3 style="margin-top:0">Common absence reasons</h3>{% for r in d.reasons %}<div class="small">{{ r.note }}: {{ r.n }}</div>{% empty %}<p class="small muted">No reasons recorded yet.</p>{% endfor %}</div></div>
+{% endblock %}

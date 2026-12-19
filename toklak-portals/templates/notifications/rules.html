@@ -1,0 +1,12 @@
+{% extends "app_base.html" %}
+{% block page_title %}Notification rules{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'notifications:deliveries' %}">Delivery history</a></div><h1>Notification rules</h1><p class="muted small" style="margin:0">Choose which kinds of notice may go out on each channel for your whole school. Each person's own preferences still apply on top, and in-app notices always show. SMS and WhatsApp cost money per message.</p></div></div>
+<form method="post" class="card table-wrap" style="max-width:820px">{% csrf_token %}<table class="table"><thead><tr><th>Kind of notice</th>{% for c in channels %}<th>{{ c|capfirst }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in rows %}<tr><td>{{ row.label }}</td>
+<td><input type="checkbox" name="{{ row.key }}_email" value="1" {% if not row.r or row.r.email %}checked{% endif %} aria-label="{{ row.label }} email"></td>
+<td><input type="checkbox" name="{{ row.key }}_sms" value="1" {% if not row.r or row.r.sms %}checked{% endif %} aria-label="{{ row.label }} SMS"></td>
+<td><input type="checkbox" name="{{ row.key }}_whatsapp" value="1" {% if not row.r or row.r.whatsapp %}checked{% endif %} aria-label="{{ row.label }} WhatsApp"></td>
+<td><input type="checkbox" name="{{ row.key }}_push" value="1" {% if not row.r or row.r.push %}checked{% endif %} aria-label="{{ row.label }} push"></td></tr>{% endfor %}
+</tbody></table><button class="btn btn-primary">Save rules</button></form>
+{% endblock %}

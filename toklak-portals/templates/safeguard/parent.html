@@ -11,7 +11,7 @@
     <details><summary class="small" style="cursor:pointer">+ Add someone (driver, relative…)</summary>
     <form method="post" enctype="multipart/form-data" style="margin-top:.4rem">{% csrf_token %}<input type="hidden" name="action" value="person"><input type="hidden" name="student" value="{{ c.s.pk }}">
       <div class="field"><label>Full name</label><input name="full_name" required></div><div class="field"><label>Relationship</label><input name="relationship" placeholder="e.g. Aunt, Driver" required></div>
-      <div class="field"><label>Phone</label><input name="phone"></div><div class="field"><label>Photo (helps the gate recognise them)</label><input type="file" name="photo" accept="image/*" capture="user"></div>
+      <div class="field"><label>Phone</label><input name="phone"></div><div class="field"><label>Photo (helps the gate recognise them)</label><input type="file" name="photo" accept="image/*,video/*" capture="user"></div>
       <button class="btn btn-sm btn-primary">Send for approval</button></form></details></div>
   <div><h3>{% translate "One-time pickup code" %}</h3><p class="small muted">For someone not on the list, today only. They show the code at the gate.</p>
     {% if c.link.can_pick_up %}<form method="post" class="inline-form" style="flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="action" value="code"><input type="hidden" name="student" value="{{ c.s.pk }}"><input name="for_name" placeholder="Their name" required><button class="btn btn-sm">{% translate "Create code" %}</button></form>{% else %}<p class="small">The school hasn't allowed you to arrange pickup.</p>{% endif %}

@@ -48,7 +48,9 @@ def request_pickup_person(*, user, school, student, full_name, relationship, pho
     if photo:
         from apps.core.files import FileRejected, store_upload
         try:
-            stored = store_upload(photo, school=school, owner=user, purpose="pickup", allowed_kinds=("image",))
+            from apps.core.photos import _shrink
+            stored = store_upload(_shrink(photo, "student_photo"), school=school, owner=user, purpose="pickup",
+                                  allowed_kinds=("image",))
         except FileRejected as exc:
             raise SafeguardError(str(exc)) from exc
     p = PickupPerson.objects.create(school=school, student=student, full_name=full_name.strip()[:120],

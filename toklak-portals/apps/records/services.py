@@ -27,7 +27,7 @@ def add_document(*, membership, student, kind, title, upload, request=None):
     if not membership.has_perm("students.manage"):
         raise RecordsError("Only staff who manage students can upload documents.")
     f = store_upload(upload, school=membership.school, owner=membership.user, purpose="student_doc",
-                     allowed_kinds=("image", "pdf"))
+                     allowed_kinds=("image", "pdf", "video", "audio", "doc"))
     d = StudentDocument.objects.create(school=membership.school, student=student, kind=kind,
                                        title=(title or dict(StudentDocument.KINDS).get(kind, "Document"))[:160],
                                        file=f, uploaded_by=membership.user)
@@ -76,7 +76,7 @@ def add_staff_document(*, membership, staff_user, kind, title, upload, request=N
     if not (membership.has_perm("hr.manage") or staff_user.pk == membership.user_id):
         raise RecordsError("Only HR can upload documents for other staff.")
     f = store_upload(upload, school=membership.school, owner=membership.user, purpose="staff_doc",
-                     allowed_kinds=("image", "pdf"))
+                     allowed_kinds=("image", "pdf", "video", "audio", "doc"))
     d = StaffDocument.objects.create(school=membership.school, staff=staff_user, kind=kind,
                                      title=(title or dict(StaffDocument.KINDS).get(kind, "Document"))[:160], file=f,
                                      uploaded_by=membership.user)

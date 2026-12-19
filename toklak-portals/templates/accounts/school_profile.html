@@ -6,7 +6,7 @@
   <h3 style="margin-top:0">School logo</h3>
   <div class="photo-edit">{% school_logo request.school 88 %}
     <form method="post" action="{% url 'accounts:school_logo' %}" enctype="multipart/form-data">{% csrf_token %}
-      <input type="file" name="logo" accept="image/*" required aria-label="Choose the school logo"><button class="btn btn-primary btn-sm">Upload logo</button></form>
+      <input type="file" name="logo" accept="image/*,video/*" required aria-label="Choose the school logo"><button class="btn btn-primary btn-sm">Upload logo</button></form>
     {% if request.school.logo_id %}<form method="post" action="{% url 'accounts:school_logo' %}">{% csrf_token %}<input type="hidden" name="remove" value="1"><button class="btn btn-sm">Remove</button></form>{% endif %}
   </div>
   <p class="small muted">Shown in the menu for everyone in the school and printed on report cards. A square PNG with a transparent background looks best.</p>

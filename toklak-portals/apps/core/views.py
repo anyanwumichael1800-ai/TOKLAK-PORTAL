@@ -36,7 +36,7 @@ def file_view(request, file_id):
     except (FileNotFoundError, OSError) as exc:
         raise Http404 from exc
     resp = FileResponse(fh, content_type=stored.content_type)
-    disposition = "attachment" if request.GET.get("download") else "inline"
+    disposition = "attachment" if request.GET.get("download") or stored.kind == "doc" else "inline"
     resp["Content-Disposition"] = f'{disposition}; filename="{stored.pk}{_ext(stored)}"'
     resp["Cache-Control"] = "private, max-age=300"
     resp["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
@@ -45,7 +45,13 @@ def file_view(request, file_id):
 
 def _ext(stored):
     return {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf",
-            "video/mp4": ".mp4", "video/quicktime": ".mov"}.get(stored.content_type, "")
+            "video/mp4": ".mp4", "video/quicktime": ".mov", "audio/webm": ".webm", "audio/ogg": ".ogg",
+            "audio/mp4": ".m4a", "audio/mpeg": ".mp3", "audio/wav": ".wav",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+            "application/msword": ".doc", "application/vnd.ms-excel": ".xls",
+            "application/vnd.ms-powerpoint": ".ppt"}.get(stored.content_type, "")
 
 
 def _may_view_file(request, stored):

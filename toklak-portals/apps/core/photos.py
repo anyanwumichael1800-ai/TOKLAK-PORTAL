@@ -14,19 +14,67 @@ from .files import FileRejected, _register_heif, storage, store_upload
 SIZES = {"avatar": 512, "student_photo": 512, "logo": 512}
 
 
-def _shrink(upload, purpose):
-    if upload is None or not upload.size:
-        raise FileRejected("Choose a photo.")
-    if upload.size > 15 * 1024 * 1024:
-        raise FileRejected("That photo is too large (limit 15 MB).")
+MAX_PHOTO_BYTES = 15 * 1024 * 1024
+MAX_VIDEO_BYTES = 150 * 1024 * 1024
+
+
+def video_still(upload, timeout=40):
+    """A clear still from a video (or any picture format Pillow can't read), using the ffmpeg that ships with the
+    imageio-ffmpeg package. Local files only, one frame, time-limited. Returns JPEG bytes or None."""
+    import os
+    import subprocess
+    import tempfile
+    try:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:  # noqa: BLE001 - tool missing: the caller explains
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        src, out = os.path.join(tmp, "in"), os.path.join(tmp, "still.jpg")
+        with open(src, "wb") as fh:
+            for chunk in upload.chunks():
+                fh.write(chunk)
+        upload.seek(0)
+        for seek in ("1", "0"):  # 1 s in avoids black first frames; very short clips fall back to the start
+            cmd = [exe, "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file",
+                   "-ss", seek, "-i", src, "-frames:v", "1", "-q:v", "3", "-y", out]
+            try:
+                subprocess.run(cmd, timeout=timeout, check=False, capture_output=True)
+            except (subprocess.TimeoutExpired, OSError):
+                return None
+            if os.path.exists(out) and os.path.getsize(out) > 0:
+                with open(out, "rb") as fh:
+                    return fh.read()
+    return None
+
+
+def _open_image(upload):
     _register_heif()  # iPhone photos are HEIC
     try:
         img = Image.open(upload)
         img.verify()
         upload.seek(0)
-        img = ImageOps.exif_transpose(Image.open(upload))
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
-        raise FileRejected("That file isn't a photo we can read. Use a JPG, PNG, WebP or iPhone (HEIC) photo.") from exc
+        return ImageOps.exif_transpose(Image.open(upload))
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        upload.seek(0)
+        return None
+
+
+def _shrink(upload, purpose):
+    """Any picture (JPG, PNG, WebP, HEIC, AVIF, GIF, BMP, TIFF…) or a video (a still is taken from it)."""
+    if upload is None or not upload.size:
+        raise FileRejected("Choose a photo or video.")
+    if upload.size > MAX_VIDEO_BYTES:
+        raise FileRejected("That file is too large (limit 150 MB for videos, 15 MB for photos).")
+    img = _open_image(upload) if upload.size <= MAX_PHOTO_BYTES else None
+    if img is None:
+        still = video_still(upload)
+        if still:
+            img = _open_image(SimpleUploadedFile("still.jpg", still, content_type="image/jpeg"))
+    if img is None:
+        if upload.size > MAX_PHOTO_BYTES:
+            raise FileRejected("That photo is too large (limit 15 MB). Videos can be up to 150 MB.")
+        raise FileRejected("We couldn't get a picture out of that file. Choose a photo or a video.")
     img.thumbnail((SIZES[purpose], SIZES[purpose]))
     out = io.BytesIO()
     if purpose == "logo" and img.mode in ("RGBA", "LA", "P"):

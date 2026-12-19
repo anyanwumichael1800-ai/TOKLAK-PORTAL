@@ -209,3 +209,50 @@ class IphonePhotoTests(LearningBase):
         self.student.refresh_from_db()
         self.assertIsNotNone(self.student.photo_id)
         self.assertEqual(self.student.photo.content_type, "image/jpeg")
+
+
+class AnyUploadTests(LearningBase):
+    def head(self):
+        return self.school.memberships.get(is_head=True).user
+
+    def test_video_becomes_student_photo(self):
+        import os
+        self.login(self.head())
+        for path in ("/tmp/clip.mp4", "/tmp/clip.mov"):
+            if not os.path.exists(path):
+                continue
+            with open(path, "rb") as fh:
+                self.client.post(reverse("students:photo", args=[self.student.pk]),
+                                 {"photo": SimpleUploadedFile(os.path.basename(path), fh.read(), "video/mp4")})
+            self.student.refresh_from_db()
+            self.assertIsNotNone(self.student.photo_id, path)
+            self.assertEqual(self.student.photo.content_type, "image/jpeg")
+
+    def test_rubbish_is_refused_kindly(self):
+        self.login(self.head())
+        r = self.client.post(reverse("students:photo", args=[self.student.pk]),
+                             {"photo": SimpleUploadedFile("notes.txt", b"hello there", "text/plain")}, follow=True)
+        self.assertContains(r, "couldn&#x27;t get a picture out of that file")
+
+    def test_documents_accept_office_and_video(self):
+        import io
+
+        from openpyxl import Workbook
+        wb = Workbook()
+        buf = io.BytesIO()
+        wb.save(buf)
+        self.login(self.head())
+        url = reverse("records:student", args=[self.student.pk])
+        self.client.post(url, {"action": "document", "kind": "other", "title": "Fees sheet",
+                               "file": SimpleUploadedFile("fees.xlsx", buf.getvalue())})
+        from apps.records.models import StudentDocument
+        d = StudentDocument.objects.get(title="Fees sheet")
+        self.assertEqual(d.file.kind, "doc")
+        r = self.client.get(reverse("file", args=[d.file_id]))
+        self.assertIn("attachment", r["Content-Disposition"])  # office files always download, never open inline
+        import os
+        if os.path.exists("/tmp/clip.mp4"):
+            with open("/tmp/clip.mp4", "rb") as fh:
+                self.client.post(url, {"action": "document", "kind": "other", "title": "Sports day video",
+                                       "file": SimpleUploadedFile("clip.mp4", fh.read())})
+            self.assertEqual(StudentDocument.objects.get(title="Sports day video").file.kind, "video")

@@ -23,7 +23,11 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage, Storage
 
 LIMITS = {"image": 20 * 1024 * 1024, "pdf": 10 * 1024 * 1024, "video": 50 * 1024 * 1024,
-          "audio": 10 * 1024 * 1024}
+          "audio": 10 * 1024 * 1024, "doc": 20 * 1024 * 1024}
+OFFICE = {".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          ".doc": "application/msword", ".xls": "application/vnd.ms-excel", ".ppt": "application/vnd.ms-powerpoint"}
 MAX_IMAGE_EDGE = 2560
 
 # Photo formats phones and computers produce that browsers can't all show. They are
@@ -176,12 +180,19 @@ def store_upload(uploaded, *, school, owner, purpose, allowed_kinds=("image", "p
     head = uploaded.read(32)
     uploaded.seek(0)
     content_type, kind = sniff(head)
+    if kind is None and "doc" in allowed_kinds:
+        ext = os.path.splitext((getattr(uploaded, "name", "") or "").lower())[1]
+        zipped = head.startswith(b"PK\x03\x04") and ext in (".docx", ".xlsx", ".pptx")
+        legacy = head.startswith(b"\xd0\xcf\x11\xe0") and ext in (".doc", ".xls", ".ppt")
+        if zipped or legacy:
+            content_type, kind = OFFICE[ext], "doc"
     if kind is None or kind not in allowed_kinds:
         name = os.path.basename(getattr(uploaded, "name", "") or "")
         raise FileRejected((f"“{name}” can't be uploaded. " if name else "")
                            + "Only photos (JPG, PNG, WebP, HEIC, GIF)" + (", PDFs" if "pdf" in allowed_kinds else "")
                            + (" and videos (MP4, MOV)" if "video" in allowed_kinds else "")
-                           + (" and voice recordings" if "audio" in allowed_kinds else "") + " are accepted.")
+                           + (" and audio recordings" if "audio" in allowed_kinds else "")
+                           + (" and Word, Excel or PowerPoint files" if "doc" in allowed_kinds else "") + " are accepted.")
     if uploaded.size > LIMITS[kind]:
         raise FileRejected(f"That file is too large (limit {LIMITS[kind] // (1024 * 1024)} MB).")
     data = uploaded.read()

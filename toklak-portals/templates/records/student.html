@@ -31,7 +31,7 @@
 {% if can_docs %}<div class="card" style="grid-column:1/-1"><h2 style="margin-top:0">Documents</h2>
 <table class="table"><tbody>{% for d in documents %}<tr><td>{{ d.get_kind_display }}</td><td><a href="{% url 'file' d.file_id %}" target="_blank">{{ d.title }}</a></td><td class="small muted">{{ d.created_at|date:"j M Y" }}</td></tr>{% empty %}<tr><td class="muted small">No documents yet.</td></tr>{% endfor %}</tbody></table>
 <form method="post" enctype="multipart/form-data" class="inline-form" style="margin-top:.6rem">{% csrf_token %}<input type="hidden" name="action" value="document">
-<select name="kind">{% for k, v in doc_kinds %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><input name="title" placeholder="Title (optional)"><input type="file" name="file" accept="image/*,.pdf" required><button class="btn btn-sm btn-primary">Upload</button></form>
-<p class="small muted">Photos or PDFs. Only staff who manage students can open them.</p></div>{% endif %}
+<select name="kind">{% for k, v in doc_kinds %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><input name="title" placeholder="Title (optional)"><input type="file" name="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" required><button class="btn btn-sm btn-primary">Upload</button></form>
+<p class="small muted">Photos, PDFs, videos, audio, or Word, Excel and PowerPoint files. Only staff who manage students can open them.</p></div>{% endif %}
 </div>
 {% endblock %}

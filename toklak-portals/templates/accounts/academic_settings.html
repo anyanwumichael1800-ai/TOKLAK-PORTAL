@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% block page_title %}Academic settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>Academic settings</h1></div></div>
+<div class="grid grid-2">
+<form method="post" class="card">{% csrf_token %}<h2 style="margin-top:0">General</h2>
+<div class="field"><label>Admission number prefix</label><input name="admission_number_prefix" value="{{ request.school.admission_number_prefix }}" maxlength="20" placeholder="e.g. KMC/"><div class="helptext">KMC/ gives KMC/2026/0001. Affects new students only.</div></div>
+<div class="field"><label>Days teachers can still change a register</label><input type="number" name="attendance_edit_days" min="0" max="60" value="{{ request.school.attendance_edit_days }}"><div class="helptext">After this, only administrators can correct it.</div></div>
+<button class="btn btn-primary">Save</button></form>
+<div class="card"><h2 style="margin-top:0">Where the rest lives</h2>
+<p><strong>Session & term:</strong> {% if year %}{{ year.name }}{% if term %} · {{ term.name }}{% endif %}{% else %}not set{% endif %} · <a href="{% url 'academics:setup' %}">Years & terms</a></p>
+<p><strong>Grading & score components:</strong> {% for g in schemes %}{{ g.name }}{% if not forloop.last %}, {% endif %}{% empty %}not set{% endfor %} · <a href="{% url 'results:setup' %}">Change</a></p>
+<p><strong>Attendance method:</strong> {{ att.get_method_display }}{% if att.reason_required %}; absence reason required{% endif %} · <a href="{% url 'attendance:settings' %}">Change</a></p>
+<p><strong>Gate times and student lateness:</strong> <a href="{% url 'clocking:settings' %}">Gate Clocking settings</a></p>
+<p><strong>Classes & subjects:</strong> <a href="{% url 'academics:home' %}">Classes</a> · <a href="{% url 'academics:subjects' %}">Subjects</a> · <a href="{% url 'results:promotion' %}">Promotion</a></p></div>
+</div>
+{% endblock %}

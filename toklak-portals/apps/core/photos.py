@@ -9,7 +9,7 @@ from django.db import transaction
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import audit
-from .files import FileRejected, storage, store_upload
+from .files import FileRejected, _register_heif, storage, store_upload
 
 SIZES = {"avatar": 512, "student_photo": 512, "logo": 512}
 
@@ -17,15 +17,16 @@ SIZES = {"avatar": 512, "student_photo": 512, "logo": 512}
 def _shrink(upload, purpose):
     if upload is None or not upload.size:
         raise FileRejected("Choose a photo.")
-    if upload.size > 10 * 1024 * 1024:
-        raise FileRejected("That photo is too large (limit 10 MB).")
+    if upload.size > 15 * 1024 * 1024:
+        raise FileRejected("That photo is too large (limit 15 MB).")
+    _register_heif()  # iPhone photos are HEIC
     try:
         img = Image.open(upload)
         img.verify()
         upload.seek(0)
         img = ImageOps.exif_transpose(Image.open(upload))
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
-        raise FileRejected("Only photos (JPEG, PNG or WebP) can be uploaded.") from exc
+        raise FileRejected("That file isn't a photo we can read. Use a JPG, PNG, WebP or iPhone (HEIC) photo.") from exc
     img.thumbnail((SIZES[purpose], SIZES[purpose]))
     out = io.BytesIO()
     if purpose == "logo" and img.mode in ("RGBA", "LA", "P"):

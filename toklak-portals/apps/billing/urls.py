@@ -5,6 +5,7 @@ from . import views
 app_name = "billing"
 
 urlpatterns = [
+    path("platform/addons/", views.admin_addon, name="admin_addon"),
     path("", views.home, name="home"),
     path("checkout/<slug:code>/", views.checkout, name="checkout"),
     path("me/", views.me, name="me"),

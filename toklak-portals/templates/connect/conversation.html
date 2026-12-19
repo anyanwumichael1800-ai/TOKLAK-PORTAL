@@ -1,4 +1,5 @@
 {% extends "app_base.html" %}
+{% load static %}
 {% block page_title %}Conversation{% endblock %}
 {% block content %}
 <div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'connect:home' %}">Messages</a></div>
@@ -11,7 +12,8 @@
   {% if can_send %}
   <form method="post" enctype="multipart/form-data" class="composer">{% csrf_token %}
     <div style="flex:1;display:flex;flex-direction:column;gap:.4rem"><textarea name="body" maxlength="4000" placeholder="Write a message…" aria-label="Message"></textarea>
-    <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,application/pdf" aria-label="Attach photos or PDFs" class="small"></div>
+    <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,application/pdf" aria-label="Attach photos or PDFs" class="small">
+    <div class="voice-note" hidden><button type="button" class="btn btn-sm" id="vn-rec">🎙 Hold to record a voice note</button> <span class="small muted" id="vn-status"></span><input type="file" name="voice" id="vn-file" hidden accept="audio/*"></div></div>
     <button class="btn btn-primary">Send</button></form>
   <p class="small muted" style="margin-top:.5rem">Photos and PDFs, up to 4 per message (10 MB each). Location data is removed from photos. New messages appear automatically.</p>
   {% else %}<p class="small muted" style="margin-top:1rem">Only teachers post in this group. To ask something privately, <a href="{% url 'connect:new' %}">message a teacher</a>.</p>{% endif %}
@@ -23,4 +25,6 @@ fetch(t.dataset.poll+'?after='+t.dataset.last,{credentials:'same-origin'}).then(
 if(d&&d.html.trim()){var e=document.getElementById('empty-note');if(e)e.remove();t.insertAdjacentHTML('beforeend',d.html);t.dataset.last=d.last_id;}
 }).catch(function(){}).finally(function(){busy=false;});},10000);})();
 </script>
+{% if group_seen is not None %}<p class="small muted" style="text-align:right">Seen by {{ group_seen }}</p>{% endif %}
+<script defer src="{% static 'js/voice-note.js' %}"></script>
 {% endblock %}

@@ -1,3 +1,5 @@
+from django.utils import timezone
+from django.urls import reverse
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,10 +18,17 @@ def _own(request, pk):
 
 @require_perm("ai_workspace.view")
 def home(request, pk=None):
-    convs = AIConversation.objects.filter(school=request.school, user=request.user)[:30]
+    from .models import AIWorkspace
+    convs = AIConversation.objects.filter(school=request.school, user=request.user)
+    workspaces = AIWorkspace.objects.filter(school=request.school, user=request.user)
+    ws = workspaces.filter(pk=request.GET.get("ws") or 0).first()
     conv = _own(request, pk) if pk else None
+    if conv and conv.workspace_id:
+        ws = conv.workspace
+    if ws:
+        convs = convs.filter(workspace=ws)
     return render(request, "ai/home.html", {
-        "convs": convs, "conv": conv,
+        "convs": convs[:30], "conv": conv, "workspaces": workspaces, "ws": ws,
         "msgs": conv.messages.filter(role__in=["user", "assistant"]) if conv else [],
         "actions": conv.actions.all() if conv else [],
         "configured": llm.enabled(), "credits": credits_status(request.user, request.school),
@@ -32,10 +41,12 @@ def home(request, pk=None):
 @require_perm("ai_workspace.view")
 @require_POST
 def send(request, pk=None):
-    conv = _own(request, pk) if pk else services.new_conversation(request.membership)
+    from .models import AIWorkspace
+    ws = AIWorkspace.objects.filter(school=request.school, user=request.user, pk=request.POST.get("ws") or 0).first()
+    conv = _own(request, pk) if pk else services.new_conversation(request.membership, workspace=ws)
     try:
         services.ask(membership=request.membership, conversation=conv, text=request.POST.get("text", ""),
-                     request=request)
+                     document=request.FILES.get("document"), request=request)
     except services.AIError as exc:
         messages.error(request, str(exc))
     if getattr(conv, "navigate", ""):
@@ -316,3 +327,65 @@ def own_voice_delete(request):
     cloning.delete(membership=request.membership, request=request)
     messages.success(request, "Your copied voice has been deleted.")
     return redirect("ai:voice_settings")
+
+
+
+@require_perm("ai_workspace.view")
+def workspaces(request):
+    from .models import AIWorkspace
+    if request.method == "POST":
+        a = request.POST.get("action")
+        if a == "delete":
+            AIWorkspace.objects.filter(school=request.school, user=request.user, pk=request.POST.get("pk")).delete()
+            messages.success(request, "Workspace deleted (its chats are kept).")
+        else:
+            name = request.POST.get("name", "").strip()[:80]
+            if name:
+                ws, _ = AIWorkspace.objects.update_or_create(
+                    school=request.school, user=request.user, pk=request.POST.get("pk") or None,
+                    defaults={"name": name, "notes": request.POST.get("notes", "")[:1000]})
+                return redirect(f"{reverse('ai:home')}?ws={ws.pk}")
+        return redirect("ai:workspaces")
+    items = AIWorkspace.objects.filter(school=request.school, user=request.user)
+    return render(request, "ai/workspaces.html", {"items": items})
+
+
+@require_perm("ai_workspace.view")
+def tasks(request):
+    from .models import AITask, AITaskList
+    lists = AITaskList.objects.filter(school=request.school, user=request.user).prefetch_related("tasks")
+    if request.method == "POST":
+        a = request.POST.get("action")
+        if a == "from_message":
+            from .models import AIMessage
+            msg = get_object_or_404(AIMessage, pk=request.POST.get("message"), school=request.school,
+                                    conversation__user=request.user, role="assistant")
+            items = services.plan_lines(msg.content)
+            if not items:
+                messages.error(request, "That answer has no list to turn into tasks. Ask Omega for a step-by-step plan.")
+                return redirect("ai:conversation", pk=msg.conversation_id)
+            tl = AITaskList.objects.create(school=request.school, user=request.user,
+                                           title=msg.conversation.title[:160], conversation=msg.conversation)
+            AITask.objects.bulk_create([AITask(school=request.school, task_list=tl, text=t, position=i)
+                                        for i, t in enumerate(items)])
+            messages.success(request, f"Task list made with {len(items)} task(s).")
+        elif a == "new_list":
+            title = request.POST.get("title", "").strip()[:160]
+            if title:
+                AITaskList.objects.create(school=request.school, user=request.user, title=title)
+        elif a == "add":
+            tl = get_object_or_404(AITaskList, pk=request.POST.get("list"), school=request.school, user=request.user)
+            text = request.POST.get("text", "").strip()[:300]
+            if text:
+                due = request.POST.get("due_on") or None
+                AITask.objects.create(school=request.school, task_list=tl, text=text, due_on=due,
+                                      position=tl.tasks.count())
+        elif a == "toggle":
+            t = get_object_or_404(AITask, pk=request.POST.get("task"), school=request.school,
+                                  task_list__user=request.user)
+            t.done_at = None if t.done_at else timezone.now()
+            t.save(update_fields=["done_at", "updated_at"])
+        elif a == "delete_list":
+            AITaskList.objects.filter(pk=request.POST.get("list"), school=request.school, user=request.user).delete()
+        return redirect("ai:tasks")
+    return render(request, "ai/tasks.html", {"lists": lists, "today": timezone.localdate()})

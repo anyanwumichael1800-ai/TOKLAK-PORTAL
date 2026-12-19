@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% block page_title %}Omega workspaces{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ai:home' %}">Omega</a></div><h1>Workspaces</h1><p class="muted small" style="margin:0">Keep related chats together, with notes Omega keeps in mind (who you are, what you're working on, how you like answers).</p></div></div>
+<div class="grid side-layout wide"><div>{% for w in items %}<form method="post" class="card" style="margin-bottom:.6rem">{% csrf_token %}<input type="hidden" name="pk" value="{{ w.pk }}">
+<div class="field"><label>Name</label><input name="name" value="{{ w.name }}" maxlength="80" required></div><div class="field"><label>Notes for Omega</label><textarea name="notes" rows="3" maxlength="1000">{{ w.notes }}</textarea></div>
+<div style="display:flex;gap:.4rem"><button class="btn btn-sm btn-primary">Save & open</button><button class="btn btn-sm" name="action" value="delete" onclick="return confirm('Delete this workspace? Its chats are kept.')">Delete</button></div></form>{% empty %}<div class="card"><p class="muted">No workspaces yet.</p></div>{% endfor %}</div>
+<form method="post" class="card">{% csrf_token %}<h2 style="margin-top:0">New workspace</h2><div class="field"><label>Name</label><input name="name" required maxlength="80" placeholder="e.g. SS2 Chemistry, Admissions 2027"></div>
+<div class="field"><label>Notes for Omega (optional)</label><textarea name="notes" rows="4" maxlength="1000" placeholder="e.g. I teach SS2 Chemistry. Use WAEC style questions. Keep answers short."></textarea></div><button class="btn btn-primary">Create</button></form></div>
+{% endblock %}

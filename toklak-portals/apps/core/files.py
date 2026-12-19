@@ -22,7 +22,8 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage, Storage
 
-LIMITS = {"image": 20 * 1024 * 1024, "pdf": 10 * 1024 * 1024, "video": 50 * 1024 * 1024}
+LIMITS = {"image": 20 * 1024 * 1024, "pdf": 10 * 1024 * 1024, "video": 50 * 1024 * 1024,
+          "audio": 10 * 1024 * 1024}
 MAX_IMAGE_EDGE = 2560
 
 # Photo formats phones and computers produce that browsers can't all show. They are
@@ -53,6 +54,16 @@ def sniff(head: bytes):
         return "video/mp4", "video"
     if head[4:8] == b"ftyp" and head[8:12] == b"qt  ":
         return "video/quicktime", "video"  # iPhone .mov
+    if head.startswith(b"\x1aE\xdf\xa3"):
+        return "audio/webm", "audio"  # voice notes recorded in Chrome / Android
+    if head.startswith(b"OggS"):
+        return "audio/ogg", "audio"
+    if head[4:8] == b"ftyp" and head[8:12] in (b"M4A ", b"M4B "):
+        return "audio/mp4", "audio"
+    if head.startswith(b"ID3") or head[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return "audio/mpeg", "audio"
+    if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+        return "audio/wav", "audio"
     if head[:6] in (b"GIF87a", b"GIF89a") or head[:2] == b"BM" or head[:4] in (b"II*\x00", b"MM\x00*"):
         return _CONVERT, "image"  # GIF, BMP, TIFF
     return None, None
@@ -169,7 +180,8 @@ def store_upload(uploaded, *, school, owner, purpose, allowed_kinds=("image", "p
         name = os.path.basename(getattr(uploaded, "name", "") or "")
         raise FileRejected((f"“{name}” can't be uploaded. " if name else "")
                            + "Only photos (JPG, PNG, WebP, HEIC, GIF)" + (", PDFs" if "pdf" in allowed_kinds else "")
-                           + (" and videos (MP4, MOV)" if "video" in allowed_kinds else "") + " are accepted.")
+                           + (" and videos (MP4, MOV)" if "video" in allowed_kinds else "")
+                           + (" and voice recordings" if "audio" in allowed_kinds else "") + " are accepted.")
     if uploaded.size > LIMITS[kind]:
         raise FileRejected(f"That file is too large (limit {LIMITS[kind] // (1024 * 1024)} MB).")
     data = uploaded.read()

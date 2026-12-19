@@ -1,0 +1,19 @@
+{% extends "app_base.html" %}
+{% block page_title %}Data, export & backups{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'accounts:settings' %}">Settings</a></div><h1>Data, export & backups</h1></div></div>
+<div class="grid grid-2">
+<div class="card"><h2 style="margin-top:0">Backups</h2>
+{% if not backup.configured %}<p>Backup storage isn't set up yet. The platform owner sets up daily encrypted backups (docs/BACKUPS.md).</p>
+{% elif backup.latest %}<p>{% if age <= 1 %}<span class="badge badge-ok">Up to date</span>{% else %}<span class="badge badge-bad">Last backup {{ age }} days ago</span>{% endif %} Latest encrypted database backup: <strong>{{ backup.latest|date:"j F Y" }}</strong> ({{ backup.count }} kept, 30 days).</p>
+{% else %}<p><span class="badge badge-warn">No backups found yet</span> {{ backup.error }}</p>{% endif %}
+<p class="small muted">Backups are made every night for the whole platform, encrypted, and kept for 30 days.</p></div>
+<div class="card"><h2 style="margin-top:0">Data import</h2><p class="small">Import students, parents, staff and classes from a spreadsheet with <a href="{% url 'ai:import_home' %}">Omega → Import a spreadsheet</a>. Payments and expenses: <a href="{% url 'finance:imports' %}">Finance → Imports</a>.</p></div>
+<div class="card"><h2 style="margin-top:0">Export all school data</h2>
+<p class="small">One ZIP file of spreadsheets (CSV): students, parents and links, members, classes, subjects, enrolments, attendance, scores, invoices, payments and expenses. Each module's own pages also have Download CSV.</p>
+{% if can_export %}{% if has_2fa %}<form method="post" action="{% url 'accounts:export_data' %}" onsubmit="return confirm('This file contains everyone\'s personal data. Keep it safe. Download now?')">{% csrf_token %}<button class="btn btn-primary">Download ZIP</button></form>
+{% else %}<p class="small">Turn on <a href="{% url 'accounts:twofactor' %}">two-step sign-in</a> first: the file contains everyone's personal data.</p>{% endif %}
+{% else %}<p class="small muted">Only the Head Admin can download the full export.</p>{% endif %}
+<p class="small muted">Every export is recorded in the audit log.</p></div>
+</div>
+{% endblock %}

@@ -15,7 +15,8 @@ def _common(request):
     m = request.membership
     return {"can_post": m.has_perm("announcements.post"), "can_moderate": m.has_perm("connect.moderate"),
             "open_reports": MessageReport.objects.filter(school=request.school, status=MessageReport.OPEN).count()
-            if m.has_perm("connect.moderate") else 0}
+            if m.has_perm("connect.moderate") else 0,
+            "pending_requests": services.requests_for(request.user, request.school).count()}
 
 
 @school_required
@@ -59,9 +60,17 @@ def _thread_ctx(request, convo, after=0):
     reported = set(MessageReport.objects.filter(message__conversation=convo, reporter=request.user)
                    .values_list("message_id", flat=True))
     others = [p for p in convo.participants.exclude(user=request.user).select_related("user")]
-    seen_at = None if convo.kind == Conversation.CLASS_GROUP else max(
-        (p.last_read_at for p in others if p.last_read_at), default=None)
-    return {"convo": convo, "msgs": msgs, "reported": reported, "seen_at": seen_at,
+    from .models import ConnectSettings
+    no_receipts = set(ConnectSettings.objects.filter(school=request.school, read_receipts=False)
+                      .values_list("user_id", flat=True))
+    receipts_on = request.user.pk not in no_receipts
+    seen_at = None if convo.kind == Conversation.CLASS_GROUP or not receipts_on else max(
+        (p.last_read_at for p in others if p.last_read_at and p.user_id not in no_receipts), default=None)
+    group_seen = None
+    if convo.kind == Conversation.CLASS_GROUP and receipts_on and msgs and msgs[-1].sender_id == request.user.pk:
+        group_seen = sum(1 for p in others if p.last_read_at and p.last_read_at >= msgs[-1].created_at
+                         and p.user_id not in no_receipts)
+    return {"convo": convo, "msgs": msgs, "reported": reported, "seen_at": seen_at, "group_seen": group_seen,
             "others": [p.user for p in others], "last_id": msgs[-1].pk if msgs else after}
 
 
@@ -80,7 +89,8 @@ def conversation(request, pk):
             return redirect("connect:conversation", pk=pk)
         try:
             services.send_message(sender=request.user, conversation=convo, body=request.POST.get("body", ""),
-                                  files=request.FILES.getlist("files"), request=request)
+                                  files=request.FILES.getlist("files"), voice=request.FILES.get("voice"),
+                                  request=request)
         except services.ConnectError as exc:
             messages.error(request, str(exc))
         return redirect("connect:conversation", pk=pk)
@@ -248,3 +258,47 @@ def call_join(request, pk):
                                   'display-capture=(self "https://*.daily.co"), autoplay=(self "https://*.daily.co")')
     resp["Cache-Control"] = "no-store"
     return resp
+
+
+
+@school_required
+def search(request):
+    q = request.GET.get("q", "").strip()
+    return render(request, "connect/search.html", {"q": q, "results": services.search(request.user, request.school, q),
+                                                   "tab": "search", **_common(request)})
+
+
+@school_required
+def requests_view(request):
+    from .models import Participant
+    if request.method == "POST":
+        p = get_object_or_404(Participant, pk=request.POST.get("p"), user=request.user, school=request.school)
+        try:
+            services.decide_request(user=request.user, participant=p, accept=request.POST.get("action") == "accept",
+                                    request=request)
+            if request.POST.get("action") == "accept":
+                return redirect("connect:conversation", pk=p.conversation_id)
+            messages.success(request, "Declined. They can't message you here; they can still contact the office.")
+        except services.ConnectError as exc:
+            messages.error(request, str(exc))
+        return redirect("connect:requests")
+    rows = []
+    for p in services.requests_for(request.user, request.school):
+        c = p.conversation
+        rows.append({"p": p, "c": c, "from": [x.user for x in c.participants.exclude(user=request.user)
+                                              .select_related("user")],
+                     "first": c.messages.order_by("created_at").first()})
+    return render(request, "connect/requests.html", {"rows": rows, "tab": "requests", **_common(request)})
+
+
+@school_required
+def chat_settings(request):
+    st = services.chat_settings(request.user, request.school)
+    staff = services.is_staff_member(request.membership)
+    if request.method == "POST":
+        st.read_receipts = request.POST.get("read_receipts") == "1"
+        st.message_requests = staff and request.POST.get("message_requests") == "1"
+        st.save()
+        messages.success(request, "Chat settings saved.")
+        return redirect("connect:settings")
+    return render(request, "connect/settings.html", {"st": st, "staff": staff, "tab": "settings", **_common(request)})

@@ -1,6 +1,17 @@
 {% extends "app_base.html" %}
 {% block page_title %}Integrations{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Integrations</h1></div>
-{% include "partials/integrations_table.html" %}
+<div class="page-head"><div><h1>Integrations</h1><p class="muted small" style="margin:0">"Configured" means the credentials are on the server. "Verified" only appears after a live connection check succeeds. Secret values are never shown.</p></div></div>
+<div class="card table-wrap" style="margin-bottom:1rem"><table class="table"><thead><tr><th>Provider</th><th>Purpose</th><th>Credentials</th><th>Connection health</th>{% if owner %}<th></th>{% endif %}</tr></thead><tbody>
+{% for p in providers %}<tr><td><strong>{{ p.name }}</strong><div class="small muted">{{ p.level }}</div></td><td class="small">{{ p.purpose }}</td>
+<td>{% if p.status == "Configured" %}<span class="badge badge-ok">Configured</span>{% elif p.status == "Awaiting Credentials" %}<span class="badge badge-warn">Awaiting credentials</span>{% else %}<span class="badge">Not configured</span>{% endif %}{% if p.missing and p.status != "Not Configured" %}<div class="small muted">Missing: {{ p.missing|join:", " }}</div>{% endif %}</td>
+<td class="small">{% if p.last_check %}{% if p.last_check.ok %}<span class="badge badge-ok">Verified</span>{% else %}<span class="badge badge-bad">Failing</span>{% endif %} {{ p.last_check.detail }} <span class="muted">· {{ p.last_check.created_at|timesince }} ago</span>{% elif p.status == "Configured" %}<span class="muted">Configured, not verified</span>{% endif %}{% if p.no_check and p.status == "Configured" %}<div class="muted">{{ p.no_check }}</div>{% endif %}</td>
+{% if owner %}<td>{% if p.checkable and p.status == "Configured" %}<form method="post">{% csrf_token %}<input type="hidden" name="provider" value="{{ p.key }}"><button class="btn btn-sm">Test connection</button></form>{% endif %}</td>{% endif %}</tr>{% endfor %}
+</tbody></table></div>
+<div class="grid grid-2">
+<div class="card"><h2 style="margin-top:0">Usage, last 30 days{% if not owner %} (your school){% endif %}</h2><table class="table"><tbody>{% for key, label, value in usage %}<tr><td class="small">{{ label }}</td><td>{{ value }}</td></tr>{% endfor %}</tbody></table><p class="small muted">Counts from TOKLAK's own records. For costs, check each provider's dashboard; TOKLAK never guesses provider prices.</p></div>
+<div class="card"><h2 style="margin-top:0">Webhook status</h2>{% for p in webhooks %}<div style="margin:.4rem 0"><strong>{{ p.name }}</strong>: {% if p.last_webhook %}{% if p.last_webhook.ok %}<span class="badge badge-ok">Receiving</span>{% else %}<span class="badge badge-bad">Rejected</span>{% endif %} <span class="small muted">last {{ p.last_webhook.created_at|timesince }} ago · {{ p.last_webhook.detail }}</span>{% else %}<span class="small muted">No webhook received yet.</span>{% endif %}</div>{% endfor %}
+<p class="small muted">Webhook addresses: Paystack {{ request.scheme }}://{{ request.get_host }}/webhooks/paystack · WhatsApp {{ request.scheme }}://{{ request.get_host }}/webhooks/whatsapp</p></div>
+</div>
+{% if owner %}<div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Integration log</h2>{% for e in log %}<div class="small" style="border-bottom:1px solid var(--line);padding:.25rem 0">{{ e.created_at|date:"j M H:i" }} · <strong>{{ e.provider }}</strong> · {{ e.get_kind_display }} · {% if e.ok %}✓{% else %}✗{% endif %} {{ e.detail }}{% if e.by %} <span class="muted">· {{ e.by.full_name|default:e.by.email }}</span>{% endif %}</div>{% empty %}<p class="small muted">Nothing logged yet.</p>{% endfor %}</div>{% endif %}
 {% endblock %}

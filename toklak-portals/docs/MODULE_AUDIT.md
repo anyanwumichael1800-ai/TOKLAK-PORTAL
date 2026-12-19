@@ -27,18 +27,20 @@ models. A module is marked **BUILT** only when every feature on its list works; 
 
 Every Operations module now has an **Overview** tab (counts and what needs attention) and **Download CSV** on every list.
 
-## Still Partial (11): exact gaps
+## Built in 0.14 (the last 11)
 
-| Module | Missing |
+| Module | How the previously missing features are covered |
 |---|---|
-| Classroom Activity Centre | Media library view, activity reports |
-| FamilyLink | Family history (timeline of a family's changes) |
-| School Connect | Voice notes, read receipts, message search, message requests, chat settings |
-| Events & Calendar | Event reminders, registration / RSVP, calendar sharing (iCal link) |
-| Attendance | Attendance analytics (trends), configurable methods (choose register / gate / both) |
-| Reports & Analytics | Custom reports, scheduled reports |
-| Omega (AI) | Saved workspaces, task planner, spreadsheet analysis, audio transcription of uploaded files |
-| Notifications | Message templates, notification rules, delivery history page |
-| Subscription | Downgrade flow, add-ons |
-| Integrations | Integration logs, usage monitoring, connection health checks, webhook status |
-| Settings | Data export, academic settings page, backup status |
+| Classroom Activity Centre | Take-a-photo / record-a-video camera buttons, media library (photos and videos you may see, by class), activity reports (by class, by teacher, review time, CSV) |
+| FamilyLink | Family history: every change to a family (guardians, links, verification, access, merges) from the audit log |
+| School Connect | Voice notes (recorded in the browser, real audio checked), read receipts with a privacy switch (and “Seen by N” in groups), message search (only your own conversations), message requests (optional for staff), chat settings |
+| Events & Calendar | Reminders N days before (scheduled jobs), registration/RSVP with places and deadline (CSV), private iCal link for Google/Apple/Outlook calendars |
+| Attendance | Analytics (daily trend, by class, by weekday, chronic absence, common reasons); configurable method (register only, or gate scans fill the register) and “absence reason required” |
+| Reports & Analytics | Custom reports (choose datasets, period; view, print, CSV); scheduled reports (weekly/monthly email and in-app, each person gets only what their role may see) |
+| Omega (AI) | Reads PDFs, spreadsheets (CSV/Excel with column statistics) and audio recordings (transcribed) as well as photos; saved workspaces with notes; task planner (turn an answer into a checklist) |
+| Notifications | Delivery history (sent/failed/skipped per channel), school-wide channel rules per kind of notice, message templates used when writing announcements |
+| Subscription | Downgrade at the end of the paid period (no early cut-off), add-ons (extra Omega credits or one extra module) paid via Paystack |
+| Integrations | Live connection checks (“Verified” only after a successful check), integration log, webhook status (Paystack, WhatsApp), usage monitoring (last 30 days) |
+| Settings | Academic settings page, whole-school data export (ZIP of CSVs; Head Admin with two-step sign-in; audited), data import links, backup status |
+
+**All 30 modules are now Built.**

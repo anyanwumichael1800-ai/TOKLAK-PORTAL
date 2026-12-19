@@ -45,6 +45,8 @@ class Participant(TenantScopedModel):
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="participants")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="conversations")
     last_read_at = models.DateTimeField(null=True, blank=True)
+    # Message requests: "" = normal; "pending" = waiting for this person to accept; "declined"
+    request_status = models.CharField(max_length=10, blank=True, default="")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["conversation", "user"], name="one_participant_row")]
@@ -81,6 +83,7 @@ class MessageReport(TenantScopedModel):
 class MessageAttachment(TenantScopedModel):
     message = models.ForeignKey(Message, on_delete=models.CASCADE, related_name="attachments")
     file = models.OneToOneField("core.StoredFile", on_delete=models.CASCADE, related_name="message_attachment")
+    is_voice = models.BooleanField(default=False)
 
 
 class CallRoom(TenantScopedModel):
@@ -93,3 +96,14 @@ class CallRoom(TenantScopedModel):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class ConnectSettings(TenantScopedModel):
+    """Each person's chat settings in a school."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    read_receipts = models.BooleanField("Show and send read receipts (\u201cSeen\u201d)", default=True)
+    message_requests = models.BooleanField(
+        "Put first messages from parents and students in Requests until I accept", default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["school", "user"], name="one_connect_settings_per_member")]

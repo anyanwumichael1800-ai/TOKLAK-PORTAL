@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% block page_title %}Custom reports{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'reports:home' %}">Reports & Analytics</a></div><h1>Custom reports</h1><p class="muted small" style="margin:0">Put the datasets you need together in one report, open it any time, download it, or have it emailed every week or month.</p></div></div>
+<div class="grid side-layout wide">
+<div>{% if mine %}<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">My reports</h2>{% for r in mine %}<div style="margin:.3rem 0"><a href="{% url 'reports:saved' r.pk %}"><strong>{{ r.name }}</strong></a> <span class="small muted">· {{ r.keys|length }} dataset{{ r.keys|length|pluralize }}{% if r.schedule and r.schedule.active %} · emailed {{ r.schedule.get_frequency_display|lower }}{% endif %}</span></div>{% endfor %}</div>{% endif %}
+{% if shared %}<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">Shared with me</h2>{% for r in shared %}<div><a href="{% url 'reports:saved' r.pk %}">{{ r.name }}</a></div>{% endfor %}</div>{% endif %}
+{% if not mine and not shared %}<div class="card"><p class="muted">No custom reports yet. Build one on the right.</p></div>{% endif %}</div>
+<form method="post" class="card">{% csrf_token %}<h2 style="margin-top:0">New report</h2>
+<div class="field"><label>Name</label><input name="name" required maxlength="120" placeholder="e.g. Monday board summary"></div>
+<div class="field"><label>Period (where it applies)</label><select name="period"><option value="">Default</option>{% for k, v in periods.items %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+{% for g, items in groups.items %}<div class="small" style="margin-top:.5rem"><strong>{{ g }}</strong>{% for k, label in items %}<label style="display:block"><input type="checkbox" name="keys" value="{{ k }}"> {{ label }}</label>{% endfor %}</div>{% endfor %}
+<button class="btn btn-primary" style="margin-top:.6rem">Save report</button></form></div>
+{% endblock %}

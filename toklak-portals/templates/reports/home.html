@@ -2,7 +2,7 @@
 {% block page_title %}Reports & Analytics{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>{% if overview %}Analytics overview{% else %}Reports & Analytics{% endif %}</h1><p class="muted small" style="margin:0">Live figures from your school's records. You only see reports for areas you're allowed to see.</p></div>
-<div class="toolbar">
+<div class="toolbar"><a class="btn btn-sm" href="{% url 'reports:custom' %}">Custom reports</a>
   {% if overview or has_period %}<nav class="period-pick" aria-label="Period">{% for k, lab in periods.items %}<a href="?{% if current %}r={{ current }}&amp;{% endif %}period={{ k }}" {% if k == period %}class="active" aria-current="true"{% endif %}>{{ lab }}</a>{% endfor %}</nav>{% endif %}
   {% if data %}<a class="btn btn-sm" href="{% url 'reports:export' current %}{% if has_period %}?period={{ period }}{% endif %}">Download CSV (Excel)</a>{% endif %}
 </div></div>

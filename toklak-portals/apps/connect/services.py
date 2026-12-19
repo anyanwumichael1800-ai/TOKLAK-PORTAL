@@ -107,8 +107,11 @@ def start_conversation(*, sender, school, recipient, body, subject="", request=N
             break
     if convo is None:
         convo = Conversation.objects.create(school=school, subject=subject.strip()[:160], created_by=sender)
-        for u in (sender, recipient):
-            Participant.objects.create(school=school, conversation=convo, user=u)
+        sm = membership_of(sender, school)
+        screened = (sm is not None and not is_staff_member(sm) and chat_settings(recipient, school).message_requests)
+        Participant.objects.create(school=school, conversation=convo, user=sender)
+        Participant.objects.create(school=school, conversation=convo, user=recipient,
+                                   request_status="pending" if screened else "")
     send_message(sender=sender, conversation=convo, body=body, request=request)
     return convo
 
@@ -118,7 +121,7 @@ def _participant(user, conversation):
 
 
 @transaction.atomic
-def send_message(*, sender, conversation, body, request=None, files=()):
+def send_message(*, sender, conversation, body, request=None, files=(), voice=None):
     if membership_of(sender, conversation.school) is None:
         raise ConnectError("You're no longer a member of this school.")
     if conversation.kind == Conversation.CLASS_GROUP:
@@ -130,14 +133,20 @@ def send_message(*, sender, conversation, body, request=None, files=()):
         me = _participant(sender, conversation)
         if me is None:
             raise ConnectError("You're not in this conversation.")
-        others = [p.user for p in conversation.participants.exclude(user=sender).select_related("user")]
+        other_ps = list(conversation.participants.exclude(user=sender).select_related("user"))
+        others = [p.user for p in other_ps]
         if not any(membership_of(u, conversation.school) for u in others):
             raise ConnectError("The other person is no longer at this school.")
+        if any(p.request_status == "declined" for p in other_ps):
+            raise ConnectError("This person isn't accepting messages from you here. Please contact the school office.")
+        if me.request_status == "pending":  # replying accepts the request
+            me.request_status = ""
+            me.save(update_fields=["request_status", "updated_at"])
     body = (body or "").strip()
     files = [f for f in files if f]
     if len(files) > 4:
         raise ConnectError("Attach up to 4 files per message.")
-    if not body and not files:
+    if not body and not files and not voice:
         raise ConnectError("Write a message.")
     if len(body) > 4000:
         raise ConnectError("Messages can be up to 4,000 characters.")
@@ -150,6 +159,15 @@ def send_message(*, sender, conversation, body, request=None, files=()):
         except FileRejected as exc:
             raise ConnectError(str(exc)) from exc
         MessageAttachment.objects.create(school=conversation.school, message=msg, file=stored)
+    if voice:
+        try:
+            stored = store_upload(voice, school=conversation.school, owner=sender, purpose="message",
+                                  allowed_kinds=("audio", "video"))
+        except FileRejected as exc:
+            raise ConnectError(str(exc)) from exc
+        if stored.size > 10 * 1024 * 1024:
+            raise ConnectError("Voice notes can be up to about 5 minutes.")
+        MessageAttachment.objects.create(school=conversation.school, message=msg, file=stored, is_voice=True)
     now = timezone.now()
     Conversation.objects.filter(pk=conversation.pk).update(last_message_at=now, updated_at=now)
     me.last_read_at = now
@@ -158,6 +176,9 @@ def send_message(*, sender, conversation, body, request=None, files=()):
     from django.urls import reverse
     title = (f"New post in {conversation.school_class.name} class group" if conversation.kind == Conversation.CLASS_GROUP
              else f"New message from {sender.full_name}")
+    if conversation.kind != Conversation.CLASS_GROUP and any(
+            p.request_status == "pending" for p in conversation.participants.exclude(user=sender)):
+        title = f"Message request from {sender.full_name}"
     notify([u for u in others if membership_of(u, conversation.school)], school=conversation.school,
            category="messages", title=title, body=(body or "Sent an attachment")[:140],
            url=reverse("connect:conversation", args=[conversation.pk]),
@@ -186,8 +207,9 @@ def inbox(user, school):
         if p and p.last_read_at:
             unread = unread.filter(created_at__gt=p.last_read_at)
         rows.append({"c": g, "others": [], "group": True, "last": last, "unread": unread.count()})
-    for p in Participant.objects.filter(user=user, school=school, conversation__kind=Conversation.DIRECT) \
-            .select_related("conversation").order_by("-conversation__last_message_at"):
+    for p in Participant.objects.filter(user=user, school=school, conversation__kind=Conversation.DIRECT,
+                                        request_status="").select_related("conversation") \
+            .order_by("-conversation__last_message_at"):
         c = p.conversation
         others = [x.user for x in c.participants.exclude(user=user).select_related("user")]
         last = c.messages.order_by("-created_at").first()
@@ -403,3 +425,43 @@ def can_view_attachment(user, school, stored):
     if att is None or att.message.hidden_at is not None:
         return False
     return can_read(user, att.message.conversation)
+
+
+
+# ================================================================ 0.14: settings, requests, search
+def chat_settings(user, school):
+    from .models import ConnectSettings
+    obj, _ = ConnectSettings.objects.get_or_create(school=school, user=user)
+    return obj
+
+
+def requests_for(user, school):
+    return (Participant.objects.filter(user=user, school=school, request_status="pending",
+                                       conversation__kind=Conversation.DIRECT)
+            .select_related("conversation").order_by("-conversation__last_message_at"))
+
+
+def decide_request(*, user, participant, accept, request=None):
+    if participant.user_id != user.pk or participant.request_status != "pending":
+        raise ConnectError("Nothing to decide.")
+    participant.request_status = "" if accept else "declined"
+    participant.save(update_fields=["request_status", "updated_at"])
+    audit.record("connect.request_" + ("accepted" if accept else "declined"), request=request,
+                 school=participant.school, target=participant.conversation, summary="Message request decided")
+
+
+def search(user, school, q):
+    """Messages matching q in conversations this person can read (newest first)."""
+    q = (q or "").strip()
+    if len(q) < 2:
+        return []
+    direct = Conversation.objects.filter(school=school, participants__user=user, participants__request_status="")
+    groups = [g.pk for g in my_groups(user, school)]
+    return list(Message.objects.filter(school=school, hidden_at__isnull=True, body__icontains=q)
+                .filter(models_q(conversation__in=direct) | models_q(conversation_id__in=groups))
+                .select_related("sender", "conversation__school_class").order_by("-created_at")[:60])
+
+
+def models_q(**kw):
+    from django.db.models import Q
+    return Q(**kw)

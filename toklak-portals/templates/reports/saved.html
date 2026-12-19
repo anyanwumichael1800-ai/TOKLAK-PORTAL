@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ rep.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'reports:custom' %}">Custom reports</a></div><h1>{{ rep.name }}</h1><p class="muted small" style="margin:0">{{ period_label }}{% if missing %} · {{ missing }} dataset{{ missing|pluralize }} hidden (not available to your role){% endif %}</p></div>
+<div style="display:flex;gap:.4rem"><a class="btn btn-sm" href="?export=csv">Download CSV</a><button class="btn btn-sm" onclick="window.print()">Print</button></div></div>
+{% for s in sections %}<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">{{ s.data.title }}</h2>{{ s.chart|safe }}
+<div class="table-wrap"><table class="table"><thead><tr>{% for c in s.data.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in s.data.rows|slice:":25" %}<tr>{% for c in row|slice:":10" %}<td class="small">{{ c }}</td>{% endfor %}</tr>{% empty %}<tr><td class="muted small">No data yet.</td></tr>{% endfor %}</tbody></table></div></div>{% endfor %}
+{% if own %}<div class="grid grid-2 no-print"><form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="schedule"><h2 style="margin-top:0">Email it on a schedule</h2>
+<div class="field"><label>How often</label><select name="frequency"><option value="">Don't email</option><option value="weekly" {% if sch.active and sch.frequency == "weekly" %}selected{% endif %}>Every Monday</option><option value="monthly" {% if sch.active and sch.frequency == "monthly" %}selected{% endif %}>1st of each month</option></select></div>
+<div class="field"><label>Also send to</label><div style="max-height:180px;overflow:auto">{% for u in staff %}<label class="small" style="display:block"><input type="checkbox" name="recipients" value="{{ u.pk }}" {% if u.pk in chosen %}checked{% endif %}> {{ u.full_name|default:u.email }}</label>{% empty %}<span class="small muted">No other staff can see reports.</span>{% endfor %}</div></div>
+<p class="small muted">You always receive it. Each person only gets the parts their role may see. Needs scheduled jobs switched on (docs/SCHEDULED_JOBS.md).</p>
+<button class="btn btn-primary">Save schedule</button>{% if sch.last_sent_on %}<p class="small muted">Last sent {{ sch.last_sent_on|date:"j M Y" }}.</p>{% endif %}</form>
+<form method="post" class="card" onsubmit="return confirm('Delete this report?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><h2 style="margin-top:0">Delete</h2><button class="btn">Delete report</button></form></div>{% endif %}
+{% endblock %}

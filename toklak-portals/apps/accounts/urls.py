@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
-from . import views
+from . import settings_more, views
 
 app_name = "accounts"
 
@@ -50,4 +50,7 @@ urlpatterns = [
     path("settings/members/<int:pk>/restore/", views.member_restore, name="member_restore"),
     path("settings/audit-log/", views.audit_log, name="audit_log"),
     path("integrations/", views.integrations, name="integrations"),
+    path("settings/academic/", settings_more.academic_settings, name="academic_settings"),
+    path("settings/data/", settings_more.data_management, name="data_management"),
+    path("settings/data/export/", settings_more.export_data, name="export_data"),
 ]

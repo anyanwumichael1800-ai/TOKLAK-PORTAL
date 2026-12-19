@@ -19,6 +19,8 @@ def run_all():
     try:
         from apps.events.services import send_reminders
         out["event_reminders"] = send_reminders()
+        from apps.billing.services import apply_plan_changes
+        out["plan_changes"] = apply_plan_changes()
         try:
             from apps.reports.scheduled import send_due_reports
             out["scheduled_reports"] = send_due_reports()

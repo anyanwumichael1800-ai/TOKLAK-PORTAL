@@ -5,11 +5,12 @@
 <div class="toolbar" style="margin:0">{% if can_import %}<a class="btn btn-sm" href="{% url 'ai:import_home' %}">Import students from a spreadsheet</a>{% endif %}<a class="btn btn-sm" href="{% url 'ai:home' %}">New chat</a></div></div>
 {% if not configured %}<div class="alert alert-info">Omega isn't configured on this platform yet (the platform owner needs to add an OpenAI key). {% if can_import %}Spreadsheet import works without it.{% endif %}</div>{% endif %}
 <div class="grid side-layout wide" style="grid-template-columns:240px 1fr">
-  <div class="card"><h2>Chats</h2><ul class="activity">{% for c in convs %}<li><a href="{% url 'ai:conversation' c.pk %}" {% if conv == c %}style="font-weight:700"{% endif %}>{{ c.title }}</a><br><span class="small muted">{{ c.updated_at|timesince }} ago</span></li>{% empty %}<li class="small muted">No chats yet.</li>{% endfor %}</ul>
+  <div class="card"><h2>Workspaces</h2><div class="small"><a href="{% url 'ai:home' %}" {% if not ws %}style="font-weight:700"{% endif %}>All chats</a>{% for w in workspaces %}<br><a href="{% url 'ai:home' %}?ws={{ w.pk }}" {% if ws == w %}style="font-weight:700"{% endif %}>▣ {{ w.name }}</a>{% endfor %}<br><a href="{% url 'ai:workspaces' %}">Manage workspaces</a> · <a href="{% url 'ai:tasks' %}">My tasks</a></div>
+  <h2>Chats{% if ws %} in {{ ws.name }}{% endif %}</h2><ul class="activity">{% for c in convs %}<li><a href="{% url 'ai:conversation' c.pk %}" {% if conv == c %}style="font-weight:700"{% endif %}>{{ c.title }}</a><br><span class="small muted">{{ c.updated_at|timesince }} ago</span></li>{% empty %}<li class="small muted">No chats yet.</li>{% endfor %}</ul>
   <p class="small muted">AI credits left: school {{ credits.school_left }}, personal {{ credits.personal_left }}. <a href="{% url 'billing:me' %}">More</a></p></div>
   <div class="card">
     <div class="thread" style="min-height:240px">
-    {% for m in msgs %}<div class="bubble {% if m.role == 'user' %}mine{% endif %}" style="white-space:pre-wrap;margin-bottom:.6rem;{% if m.role == 'user' %}background:var(--info-bg){% endif %}">{{ m.content }}</div>
+    {% for m in msgs %}<div class="bubble {% if m.role == 'user' %}mine{% endif %}" style="white-space:pre-wrap;margin-bottom:.6rem;{% if m.role == 'user' %}background:var(--info-bg){% endif %}">{{ m.content }}{% if m.role == 'assistant' %}<form method="post" action="{% url 'ai:tasks' %}" style="margin-top:.3rem">{% csrf_token %}<input type="hidden" name="action" value="from_message"><input type="hidden" name="message" value="{{ m.pk }}"><button class="btn btn-sm" title="Turn the steps in this answer into a checklist">☑ Save as task list</button></form>{% endif %}</div>
     {% empty %}<div class="muted small"><p>Try:</p><ul>{% for t in tool_names %}<li>{{ t }}</li>{% empty %}<li>Ask a general question about running your school.</li>{% endfor %}</ul></div>{% endfor %}
     </div>
     {% for a in actions %}<div class="card" style="border-left:4px solid {% if a.status == 'proposed' %}var(--gold){% elif a.status == 'executed' %}var(--ok){% else %}var(--ink-3){% endif %};margin:.6rem 0">
@@ -18,8 +19,9 @@
       {% if a.status == "proposed" %}<form method="post" action="{% url 'ai:action' a.pk %}" class="toolbar" style="margin:.5rem 0 0">{% csrf_token %}<button class="btn btn-primary btn-sm" name="decision" value="confirm">Confirm</button><button class="btn btn-sm" name="decision" value="reject">Cancel</button></form>
       {% elif a.status == "failed" %}<div class="small" style="color:var(--bad)">{{ a.result.error }}</div>{% endif %}
     </div>{% endfor %}
-    {% if configured %}<form method="post" action="{% if conv %}{% url 'ai:send_to' conv.pk %}{% else %}{% url 'ai:send' %}{% endif %}" class="composer" style="margin-top:.75rem">{% csrf_token %}
-      <textarea name="text" rows="3" maxlength="4000" required placeholder="e.g. How many fees are still outstanding this term?" style="width:100%"></textarea>
+    {% if configured %}<form method="post" enctype="multipart/form-data" action="{% if conv %}{% url 'ai:send_to' conv.pk %}{% else %}{% url 'ai:send' %}{% endif %}" class="composer" style="margin-top:.75rem">{% csrf_token %}{% if ws %}<input type="hidden" name="ws" value="{{ ws.pk }}">{% endif %}
+      <textarea name="text" rows="3" maxlength="4000" placeholder="e.g. How many fees are still outstanding this term?" style="width:100%"></textarea>
+      <label class="small">📎 Attach a file (photo, PDF, spreadsheet or recording): <input type="file" name="document" accept="image/*,.pdf,.csv,.tsv,.txt,.xlsx,audio/*,.m4a,.mp3,.wav"></label>
       <button class="btn btn-primary" style="margin-top:.4rem">Send</button>
     </form>{% endif %}
     {% if conv %}<form method="post" action="{% url 'ai:delete' conv.pk %}" onsubmit="return confirm('Delete this chat?')" style="margin-top:.5rem">{% csrf_token %}<button class="btn btn-sm">Delete chat</button></form>{% endif %}

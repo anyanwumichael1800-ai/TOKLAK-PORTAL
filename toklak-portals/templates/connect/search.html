@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% block page_title %}Search messages{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>School Connect</h1></div></div>
+{% include "connect/_tabs.html" %}
+<form method="get" class="inline-form" style="margin-bottom:1rem"><input name="q" value="{{ q }}" placeholder="Search your messages" minlength="2" autofocus style="min-width:260px"><button class="btn btn-sm btn-primary">Search</button></form>
+{% if q %}<div class="card">{% for m in results %}<a href="{% url 'connect:conversation' m.conversation_id %}" style="display:block;border-bottom:1px solid var(--line);padding:.5rem 0;text-decoration:none;color:inherit">
+<div class="small muted">{{ m.created_at|date:"j M Y, H:i" }} · {% if m.conversation.school_class %}{{ m.conversation.school_class.name }} group{% else %}{{ m.sender.full_name }}{% endif %}</div><div>{{ m.body|truncatechars:200 }}</div></a>
+{% empty %}<p class="muted">No messages match “{{ q }}”.</p>{% endfor %}</div>{% endif %}
+{% endblock %}

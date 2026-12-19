@@ -1,0 +1,12 @@
+{% extends "app_base.html" %}
+{% block page_title %}Chat settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>School Connect</h1></div></div>
+{% include "connect/_tabs.html" %}
+<form method="post" class="card" style="max-width:640px">{% csrf_token %}<h2 style="margin-top:0">Chat settings</h2>
+<label><input type="checkbox" name="read_receipts" value="1" {% if st.read_receipts %}checked{% endif %}> Read receipts: show “Seen” when people read my messages, and let them see when I've read theirs</label>
+<p class="small muted">If you switch this off, you won't see other people's read receipts either.</p>
+{% if staff %}<label><input type="checkbox" name="message_requests" value="1" {% if st.message_requests %}checked{% endif %}> Message requests: put first messages from parents and students in Requests until I accept</label>{% endif %}
+<p class="small muted">Message notifications by email, SMS or WhatsApp are set in <a href="{% url 'notifications:preferences' %}">Notification preferences</a>.</p>
+<button class="btn btn-primary">Save</button></form>
+{% endblock %}

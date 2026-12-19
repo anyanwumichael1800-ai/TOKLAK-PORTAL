@@ -4,9 +4,25 @@ from django.db import models
 from apps.core.models import TenantScopedModel
 
 
+class AIWorkspace(TenantScopedModel):
+    """A saved workspace: a named place for related chats, with notes Omega keeps in mind (e.g. "I teach SS2
+    Chemistry; keep answers short"). The notes are the user's preferences, never rules that override safety."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ai_workspaces")
+    name = models.CharField(max_length=80)
+    notes = models.TextField(blank=True, max_length=1000)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class AIConversation(TenantScopedModel):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ai_conversations")
     title = models.CharField(max_length=120, default="New chat")
+    workspace = models.ForeignKey(AIWorkspace, null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name="conversations")
 
     class Meta:
         ordering = ["-updated_at"]
@@ -90,3 +106,24 @@ class VoiceProfile(models.Model):
     consent_text = models.TextField(blank=True)                   # what they said aloud when creating it
     use_own = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class AITaskList(TenantScopedModel):
+    """Task planner: a checklist made from one of Omega's plans (or typed in)."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    title = models.CharField(max_length=160)
+    conversation = models.ForeignKey(AIConversation, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class AITask(TenantScopedModel):
+    task_list = models.ForeignKey(AITaskList, on_delete=models.CASCADE, related_name="tasks")
+    text = models.CharField(max_length=300)
+    due_on = models.DateField(null=True, blank=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "pk"]

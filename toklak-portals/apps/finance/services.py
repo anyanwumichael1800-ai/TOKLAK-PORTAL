@@ -254,7 +254,7 @@ def settle(reference):
         audit.record("finance.paystack_mismatch", school=txn.school,
                      summary=f"Paystack amount/currency mismatch on {reference}")
         return txn
-    if txn.purpose not in ("subscription", "individual"):
+    if txn.purpose not in ("subscription", "individual", "addon"):
         # School fees are never paid online in TOKLAK (client decision): nothing to apply.
         txn.status = "rejected"
         txn.save(update_fields=["status", "gateway_response"])
@@ -271,7 +271,9 @@ def handle_webhook(raw_body, signature):
     """Returns True if accepted. Never trusts the payload's amount: re-verifies."""
     import hashlib
     import json
+    from apps.core.integration_health import log_webhook
     if not paystack.valid_signature(raw_body, signature):
+        log_webhook("paystack", False, "Bad signature: refused")
         return False
     digest = hashlib.sha256(raw_body).hexdigest()
     try:
@@ -283,7 +285,9 @@ def handle_webhook(raw_body, signature):
             evt = WebhookEvent.objects.create(event=str(payload.get("event", ""))[:60], payload_hash=digest,
                                               reference=str((payload.get("data") or {}).get("reference", ""))[:100])
     except IntegrityError:
+        log_webhook("paystack", True, "Repeat delivery (already handled)")
         return True  # replayed delivery: already handled
+    log_webhook("paystack", True, f"Event {evt.event}")
     if evt.event == "charge.success" and evt.reference:
         try:
             settle(evt.reference)

@@ -6,6 +6,9 @@ app_name = "connect"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("search/", views.search, name="search"),
+    path("requests/", views.requests_view, name="requests"),
+    path("settings/", views.chat_settings, name="settings"),
     path("new/", views.new_conversation, name="new"),
     path("c/<int:pk>/", views.conversation, name="conversation"),
     path("c/<int:pk>/call/", views.call_start, name="call_start"),

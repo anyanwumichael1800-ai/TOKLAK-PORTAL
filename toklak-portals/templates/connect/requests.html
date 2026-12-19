@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% block page_title %}Message requests{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>School Connect</h1><p class="muted small" style="margin:0">First messages from parents and students wait here until you accept (switch this on or off in Settings). Replying also accepts.</p></div></div>
+{% include "connect/_tabs.html" %}
+{% for r in rows %}<div class="card" style="margin-bottom:.6rem"><strong>{% for u in r.from %}{{ u.full_name|default:u.email }}{% endfor %}</strong> <span class="small muted">· {{ r.c.last_message_at|date:"j M H:i" }}</span>
+<div class="small" style="white-space:pre-wrap;margin:.3rem 0">{{ r.first.body|truncatechars:300 }}</div>
+<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="p" value="{{ r.p.pk }}"><button class="btn btn-sm btn-primary" name="action" value="accept">Accept and reply</button><button class="btn btn-sm" name="action" value="decline" onclick="return confirm('Decline? They won\'t be able to message you here.')">Decline</button></form></div>
+{% empty %}<div class="card"><p class="muted">No message requests.</p></div>{% endfor %}
+{% endblock %}

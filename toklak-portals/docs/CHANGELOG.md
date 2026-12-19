@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.14.0 — 2026-12-19 — Every module completed
+- **Fix:** iPhone (HEIC) photos were refused for student photos, profile pictures and school logos ("Only photos (JPEG, PNG or WebP) can be uploaded"). HEIC is now read and converted to JPG; the photo size limit is 15 MB.
+- **Scheduled jobs** (`apps/core/scheduled.py`): event reminders, scheduled reports and planned plan changes. Run hourly by `.github/workflows/scheduled.yml` calling `/internal/run-scheduled/` with `CRON_SECRET`, or `python manage.py run_scheduled`. Set-up guide: `docs/SCHEDULED_JOBS.md`.
+- **Classroom Activity:** camera buttons, media library, reports.
+- **FamilyLink:** family history.
+- **School Connect:** voice notes, read-receipt privacy switch, “Seen by N” in groups, search, message requests, settings.
+- **Events:** reminders, RSVP with capacity and deadline, private iCal calendar link.
+- **Attendance:** analytics; method setting (gate scans can fill the register); absence reason can be required.
+- **Notifications:** delivery history, school channel rules, message templates.
+- **Reports:** custom reports and scheduled report emails.
+- **Omega:** reads PDFs, spreadsheets and audio recordings; workspaces; task planner.
+- **Subscription:** downgrade at period end; add-ons (Omega credits, extra module) via Paystack.
+- **Integrations:** live connection checks, integration log, webhook status, usage.
+- **Settings:** academic settings, data export ZIP (Head Admin with two-step sign-in), backup status.
+- New requirement: `pypdf==7.4.2` (checked on PyPI). New env: `CRON_SECRET`, optional `SITE_URL`.
+- All 30 modules are marked Built (`docs/MODULE_AUDIT.md`).
+- Migrations: events 0002, attendance 0003, notifications 0007, connect 0005, reports 0001, ai 0005, billing 0003, core 0004.
+
 ## 0.13.0 — 2026-12-19 — Finance, Campus Store and Academics completed
 - **Finance:**
   - **Verify payments:** parents report a bank or transfer payment (reference, optional teller photo) and the bursar confirms it, which records the payment and sends the receipt, or rejects it with a reason. Fees are still never paid through TOKLAK.

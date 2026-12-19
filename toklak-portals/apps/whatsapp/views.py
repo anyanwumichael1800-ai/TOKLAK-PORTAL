@@ -42,8 +42,11 @@ def webhook(request):
         return HttpResponseForbidden("Verification failed")
     if request.method != "POST":
         return HttpResponse(status=405)
+    from apps.core.integration_health import log_webhook
     if not bot.enabled() or not _signature_ok(request):
+        log_webhook("whatsapp", False, "Refused: feature off or bad signature")
         return HttpResponseForbidden("Bad signature")
+    log_webhook("whatsapp", True, "Messages received")
     try:
         payload = json.loads(request.body or b"{}")
     except ValueError:

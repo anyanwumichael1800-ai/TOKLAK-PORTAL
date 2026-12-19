@@ -12,6 +12,9 @@
   <a class="card door" href="{% url 'accounts:invitations' %}"><strong>Invitations</strong><span>Invite parents and staff by email.</span></a>{% endif %}
   {% if "join.teacher_code" in m.permission_codes or "join.staff_codes" in m.permission_codes or "join.admin_link" in m.permission_codes %}<a class="card door" href="{% url 'accounts:join_codes' %}"><strong>Join codes</strong><span>Codes for teachers, drivers, nurses and other staff to join.</span></a>{% endif %}
   {% if "roles.view" in m.permission_codes %}<a class="card door" href="{% url 'accounts:roles' %}"><strong>Roles & permissions</strong><span>What each role can open.</span></a>{% endif %}
+  {% if "school.settings" in m.permission_codes %}<a class="card door" href="{% url 'accounts:academic_settings' %}"><strong>Academic settings</strong><span>Admission numbers, register edits, terms, grading.</span></a>
+  <a class="card door" href="{% url 'accounts:data_management' %}"><strong>Data, export & backups</strong><span>Download everything, import, backup status.</span></a>{% endif %}
+  {% if "users.manage" in m.permission_codes or "connect.announce" in m.permission_codes %}<a class="card door" href="{% url 'notifications:deliveries' %}"><strong>Notifications</strong><span>Delivery history, rules, message templates.</span></a>{% endif %}
   {% if "audit.view" in m.permission_codes %}<a class="card door" href="{% url 'accounts:audit_log' %}"><strong>Audit log</strong><span>Every important action, recorded.</span></a>{% endif %}
 </div>
 {% endwith %}

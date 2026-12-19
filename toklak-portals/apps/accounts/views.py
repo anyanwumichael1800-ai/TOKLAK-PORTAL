@@ -735,4 +735,25 @@ def audit_log(request):
 
 @require_perm("integrations.view")
 def integrations(request):
-    return render(request, "accounts/integrations.html", {"providers": all_statuses()})
+    from apps.core import integration_health as ih
+    from apps.core.models import IntegrationEvent
+    owner = request.user.is_platform_admin
+    if request.method == "POST":
+        if not owner:
+            raise PermissionDenied
+        key = request.POST.get("provider", "")
+        if key in ih.CHECKS:
+            e = ih.check(key, request.user)
+            (messages.success if e.ok else messages.error)(request, f"{key}: {e.detail}")
+        return redirect("accounts:integrations")
+    h = ih.health()
+    providers = all_statuses()
+    for p in providers:
+        slot = h.get(p["key"], {})
+        p["last_check"], p["last_webhook"] = slot.get("check"), slot.get("webhook")
+        p["checkable"] = p["key"] in ih.CHECKS
+        p["no_check"] = ih.NO_FREE_CHECK.get(p["key"], "")
+    return render(request, "accounts/integrations.html", {
+        "providers": providers, "owner": owner, "usage": ih.usage(None if owner else request.school),
+        "log": IntegrationEvent.objects.select_related("by")[:60] if owner else [],
+        "webhooks": [p for p in providers if p["key"] in ("paystack", "whatsapp")]})

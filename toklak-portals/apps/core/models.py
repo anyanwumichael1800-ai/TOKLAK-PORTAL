@@ -96,3 +96,17 @@ class StoredFile(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["school", "purpose"])]
+
+
+class IntegrationEvent(models.Model):
+    """Integration log: connection checks and incoming webhooks. Never holds secrets or personal data."""
+    CHECK, WEBHOOK = "check", "webhook"
+    provider = models.CharField(max_length=30, db_index=True)
+    kind = models.CharField(max_length=8, choices=[(CHECK, "Connection check"), (WEBHOOK, "Webhook received")])
+    ok = models.BooleanField()
+    detail = models.CharField(max_length=200, blank=True)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]

@@ -68,7 +68,7 @@ class PhotoTests(Base):
         self.client.force_login(self.head)
         r = self.client.post(reverse("accounts:profile_photo"),
                              {"photo": SimpleUploadedFile("x.jpg", b"<script>alert(1)</script>")}, follow=True)
-        self.assertContains(r, "Only photos")
+        self.assertContains(r, "isn&#x27;t a photo we can read")
         self.head.refresh_from_db()
         self.assertIsNone(self.head.photo_id)
 

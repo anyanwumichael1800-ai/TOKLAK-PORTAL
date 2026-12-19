@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}
+{% block page_title %}My tasks{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ai:home' %}">Omega</a></div><h1>Task planner</h1><p class="muted small" style="margin:0">Ask Omega for a step-by-step plan, then press “Save as task list” under the answer, or make a list here.</p></div></div>
+<div class="grid side-layout wide"><div>{% for l in lists %}<div class="card" style="margin-bottom:.8rem"><div style="display:flex;justify-content:space-between"><h3 style="margin:0">{{ l.title }}</h3><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_list"><input type="hidden" name="list" value="{{ l.pk }}"><button class="btn btn-sm" onclick="return confirm('Delete this list?')">Delete</button></form></div>
+{% if l.conversation %}<p class="small"><a href="{% url 'ai:conversation' l.conversation_id %}">Open the chat</a></p>{% endif %}
+{% for t in l.tasks.all %}<form method="post" style="margin:.25rem 0">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="task" value="{{ t.pk }}"><button class="btn btn-sm" style="min-width:2rem">{% if t.done_at %}✓{% else %}○{% endif %}</button> <span {% if t.done_at %}style="text-decoration:line-through;opacity:.6"{% endif %}>{{ t.text }}</span>{% if t.due_on %} <span class="small {% if not t.done_at and t.due_on < today %}badge badge-bad{% else %}muted{% endif %}">{{ t.due_on|date:"j M" }}</span>{% endif %}</form>{% endfor %}
+<form method="post" class="inline-form" style="margin-top:.4rem">{% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="list" value="{{ l.pk }}"><input name="text" placeholder="Add a task" maxlength="300" required><input type="date" name="due_on"><button class="btn btn-sm">Add</button></form></div>
+{% empty %}<div class="card"><p class="muted">No task lists yet.</p></div>{% endfor %}</div>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="new_list"><h2 style="margin-top:0">New list</h2><div class="field"><label>Title</label><input name="title" required maxlength="160"></div><button class="btn btn-primary">Create</button></form></div>
+{% endblock %}

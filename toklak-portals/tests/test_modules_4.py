@@ -1,0 +1,211 @@
+"""0.14: School Connect (voice notes, requests, search, settings), custom & scheduled reports, Omega files /
+workspaces / tasks, subscription downgrades & add-ons, integrations health, academic settings & data export."""
+import datetime
+import io
+import zipfile
+from unittest import mock
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts import twofactor
+from apps.connect.models import ConnectSettings, Conversation, Message, MessageAttachment, Participant
+from apps.core.models import AuditLog, IntegrationEvent
+from apps.notifications.models import Notification
+from apps.reports.models import ReportSchedule, SavedReport
+
+from .test_learning import LearningBase
+
+WEBM = b"\x1aE\xdf\xa3" + b"\x00" * 600
+
+
+class Modules4Tests(LearningBase):
+    def head(self):
+        return self.school.memberships.get(is_head=True).user
+
+    def test_connect_requests_voice_search_settings(self):
+        # teacher screens first messages from parents
+        self.login(self.teacher)
+        self.client.post(reverse("connect:settings"), {"read_receipts": "1", "message_requests": "1"})
+        self.assertTrue(ConnectSettings.objects.get(user=self.teacher).message_requests)
+        self.login(self.parent)
+        self.client.post(reverse("connect:new"), {"to": self.teacher.pk, "body": "Good morning, about homework"})
+        convo = Conversation.objects.filter(participants__user=self.parent).filter(participants__user=self.teacher).get()
+        self.assertEqual(Participant.objects.get(conversation=convo, user=self.teacher).request_status, "pending")
+        self.assertTrue(Notification.objects.filter(user=self.teacher, title__startswith="Message request").exists())
+        # voice note
+        self.client.post(reverse("connect:conversation", args=[convo.pk]),
+                         {"body": "", "voice": SimpleUploadedFile("voice-note.webm", WEBM, "audio/webm")})
+        att = MessageAttachment.objects.get(message__conversation=convo, is_voice=True)
+        self.assertEqual(att.file.kind, "audio")
+        self.assertEqual(self.client.get(reverse("file", args=[att.file_id])).status_code, 200)
+        self.login(self.teacher)
+        self.assertNotContains(self.client.get(reverse("connect:home")), "about homework")
+        self.assertContains(self.client.get(reverse("connect:requests")), "about homework")
+        p = Participant.objects.get(conversation=convo, user=self.teacher)
+        self.client.post(reverse("connect:requests"), {"p": p.pk, "action": "accept"})
+        self.assertEqual(Participant.objects.get(pk=p.pk).request_status, "")
+        self.assertContains(self.client.get(reverse("connect:search") + "?q=homework"), "about homework")
+        # someone else can't find it
+        self.login(self.student_user)
+        self.assertNotContains(self.client.get(reverse("connect:search") + "?q=homework"), "about homework")
+
+    def test_declined_request_blocks_sender(self):
+        self.login(self.teacher)
+        self.client.post(reverse("connect:settings"), {"message_requests": "1"})
+        self.login(self.parent)
+        self.client.post(reverse("connect:new"), {"to": self.teacher.pk, "body": "Hello"})
+        convo = Conversation.objects.filter(participants__user=self.parent).filter(participants__user=self.teacher).get()
+        self.login(self.teacher)
+        p = Participant.objects.get(conversation=convo, user=self.teacher)
+        self.client.post(reverse("connect:requests"), {"p": p.pk, "action": "decline"})
+        self.login(self.parent)
+        self.client.post(reverse("connect:conversation", args=[convo.pk]), {"body": "Hello again"})
+        self.assertFalse(Message.objects.filter(body="Hello again").exists())
+
+    def test_custom_and_scheduled_reports(self):
+        head = self.head()
+        self.login(head)
+        self.client.post(reverse("reports:custom"), {"name": "Board pack", "keys": ["students", "attendance", "nope"]})
+        rep = SavedReport.objects.get(name="Board pack")
+        self.assertEqual(rep.keys, ["students", "attendance"])
+        page = self.client.get(reverse("reports:saved", args=[rep.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("text/csv", self.client.get(reverse("reports:saved", args=[rep.pk]) + "?export=csv")["Content-Type"])
+        self.client.post(reverse("reports:saved", args=[rep.pk]), {"action": "schedule", "frequency": "weekly",
+                                                                    "recipients": [self.teacher.pk]})
+        sch = ReportSchedule.objects.get(report=rep)
+        from apps.reports.scheduled import send_due_reports
+        monday = timezone.localdate() - datetime.timedelta(days=timezone.localdate().weekday())
+        with mock.patch("apps.core.email.send_email", return_value=True) as send:
+            n = send_due_reports(today=monday)
+            self.assertEqual(send_due_reports(today=monday), 0)  # once per day
+        self.assertGreaterEqual(n, 1)
+        self.assertIn(head.email, [c.args[0] for c in send.call_args_list])
+        # a parent can't open it
+        self.login(self.parent)
+        self.assertNotEqual(self.client.get(reverse("reports:saved", args=[rep.pk])).status_code, 200)
+
+    def test_omega_reads_spreadsheets_and_pdfs_and_plans(self):
+        from apps.ai import files_reader
+        csv_up = SimpleUploadedFile("fees.csv", b"Name,Paid\nAda,5000\nTobi,7000\n", "text/csv")
+        text, engine = files_reader.read_any(csv_up)
+        self.assertIn("2 data rows", text)
+        self.assertIn("total 12,000.00", text)
+        from pypdf import PdfWriter
+        w = PdfWriter()
+        w.add_blank_page(200, 200)
+        buf = io.BytesIO()
+        w.write(buf)
+        with self.assertRaises(files_reader.ReadError):  # a blank page has no text
+            files_reader.read_any(SimpleUploadedFile("scan.pdf", buf.getvalue(), "application/pdf"))
+        from apps.ai.services import plan_lines
+        self.assertEqual(plan_lines("Plan:\n1. Book the hall\n2. **Send** invites\n- Buy chairs\nThanks"),
+                         ["Book the hall", "Send invites", "Buy chairs"])
+        self.login(self.teacher)
+        self.client.post(reverse("ai:workspaces"), {"name": "SS2 Chemistry", "notes": "Keep answers short"})
+        from apps.ai.models import AIConversation, AIMessage, AITaskList, AIWorkspace
+        ws = AIWorkspace.objects.get(user=self.teacher)
+        conv = AIConversation.objects.create(school=self.school, user=self.teacher, workspace=ws, title="Plan")
+        msg = AIMessage.objects.create(school=self.school, conversation=conv, role="assistant",
+                                       content="1. Prepare questions\n2. Book the lab")
+        self.client.post(reverse("ai:tasks"), {"action": "from_message", "message": msg.pk})
+        tl = AITaskList.objects.get(user=self.teacher)
+        self.assertEqual(tl.tasks.count(), 2)
+        t = tl.tasks.first()
+        self.client.post(reverse("ai:tasks"), {"action": "toggle", "task": t.pk})
+        self.assertIsNotNone(tl.tasks.get(pk=t.pk).done_at)
+        self.assertContains(self.client.get(reverse("ai:home") + f"?ws={ws.pk}"), "SS2 Chemistry")
+
+    def test_downgrade_at_period_end_and_addon_credits(self):
+        from apps.billing import services as billing
+        from apps.billing.models import AddOn, Plan, SchoolAddOn, SchoolSubscription
+        sub = billing.subscription(self.school)
+        top = sub.plan
+        cheap = Plan.objects.create(code="basic-x", name="Basic X", scope=Plan.SCHOOL, price_monthly_kobo=0,
+                                    modules=["students"], ai_credits_monthly=5)
+        if top.price_monthly_kobo == 0:
+            Plan.objects.filter(pk=top.pk).update(price_monthly_kobo=1000000)
+        self.login(self.head())
+        self.client.post(reverse("billing:home"), {"action": "downgrade", "plan": cheap.code})
+        sub.refresh_from_db()
+        self.assertEqual(sub.next_plan, cheap)
+        self.assertEqual(sub.plan, top)  # nothing changes before the period ends
+        SchoolSubscription.objects.filter(pk=sub.pk).update(period_end=timezone.localdate() - datetime.timedelta(days=1))
+        self.assertEqual(billing.apply_plan_changes(), 1)
+        sub.refresh_from_db()
+        self.assertEqual((sub.plan, sub.next_plan), (cheap, None))
+        a = AddOn.objects.create(code="cr-100", name="100 credits", kind="ai_credits", value=100, price_kobo=500000)
+        before = billing.credits_status(self.head(), self.school)["school_allow"]
+        SchoolAddOn.objects.create(school=self.school, addon=a, starts_on=timezone.localdate(),
+                                   ends_on=timezone.localdate() + datetime.timedelta(days=29))
+        self.assertEqual(billing.credits_status(self.head(), self.school)["school_allow"], before + 100)
+
+    def test_integrations_health_and_settings_export(self):
+        head = self.head()
+        self.login(head)
+        page = self.client.get(reverse("accounts:integrations"))
+        self.assertContains(page, "Usage, last 30 days")
+        head.is_platform_admin = True
+        head.save(update_fields=["is_platform_admin"])
+        import os
+        with mock.patch.dict(os.environ, {"DATABASE_URL": "postgres://x"}):
+            self.client.post(reverse("accounts:integrations"), {"provider": "supabase_db"})
+        e = IntegrationEvent.objects.get(provider="supabase_db")
+        self.assertTrue(e.ok)
+        self.assertContains(self.client.get(reverse("accounts:integrations")), "Verified")
+        head.is_platform_admin = False
+        head.save(update_fields=["is_platform_admin"])
+        # academic settings
+        self.client.post(reverse("accounts:academic_settings"), {"attendance_edit_days": "5",
+                                                                 "admission_number_prefix": "BFA/"})
+        self.school.refresh_from_db()
+        self.assertEqual((self.school.attendance_edit_days, self.school.admission_number_prefix), (5, "BFA/"))
+        # export needs two-step sign-in
+        self.assertContains(self.client.get(reverse("accounts:data_management")), "two-step sign-in")
+        r = self.client.post(reverse("accounts:export_data"))
+        self.assertEqual(r.status_code, 302)
+        twofactor.enable(head, twofactor.new_secret())
+        r = self.client.post(reverse("accounts:export_data"))
+        self.assertEqual(r["Content-Type"], "application/zip")
+        names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+        self.assertIn("students.csv", names)
+        self.assertIn("payments.csv", names)
+        self.assertTrue(AuditLog.objects.filter(action="settings.data_exported").exists())
+        self.login(self.teacher)
+        self.assertEqual(self.client.post(reverse("accounts:export_data")).status_code, 403)
+
+
+class EveryRoleLoadsAllNewPagesTests(LearningBase):
+    def test_no_page_crashes_for_any_role(self):
+        from apps.growth.models import DemoLogin
+        names = ["activities:media", "activities:reports", "events:calendar", "attendance:analytics",
+                 "attendance:settings", "notifications:deliveries", "notifications:rules", "notifications:templates",
+                 "connect:search", "connect:requests", "connect:settings", "reports:custom", "ai:workspaces",
+                 "ai:tasks", "billing:home", "accounts:integrations", "accounts:academic_settings",
+                 "accounts:data_management", "finance:claims", "finance:ledger", "finance:reconcile",
+                 "store:shop", "store:orders", "store:reports", "learning:curriculum", "learning:materials",
+                 "learning:lessons", "learning:my_progress", "learning:analytics"]
+        for d in DemoLogin.objects.filter(school=self.school):
+            self.login(d.user)
+            for n in names:
+                code = self.client.get(reverse(n)).status_code
+                self.assertIn(code, (200, 302, 403, 404), f"{d.role_label} → {n} gave {code}")
+
+
+class IphonePhotoTests(LearningBase):
+    def test_heic_student_photo_uploads(self):
+        import io
+
+        import pillow_heif
+        from PIL import Image
+        pillow_heif.register_heif_opener()
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 64), "red").save(buf, format="HEIF")
+        self.login(self.school.memberships.get(is_head=True).user)
+        self.client.post(reverse("students:photo", args=[self.student.pk]),
+                         {"photo": SimpleUploadedFile("IMG_0001.HEIC", buf.getvalue(), "image/heic")})
+        self.student.refresh_from_db()
+        self.assertIsNotNone(self.student.photo_id)
+        self.assertEqual(self.student.photo.content_type, "image/jpeg")

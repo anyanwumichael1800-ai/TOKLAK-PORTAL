@@ -9,6 +9,7 @@ import requests
 from django.db import connection
 from django.utils import timezone
 
+from .files import supabase_headers
 from .integrations import is_configured
 from .models import IntegrationEvent
 
@@ -30,7 +31,7 @@ def _db():
 def _supabase():
     base = os.environ["SUPABASE_URL"].rstrip("/")
     key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
-    return _get(f"{base}/storage/v1/bucket", {"Authorization": f"Bearer {key}", "apikey": key})
+    return _get(f"{base}/storage/v1/bucket", supabase_headers(key))
 
 
 def _openai():

@@ -6,6 +6,8 @@ import os
 import zipfile
 
 import requests
+
+from apps.core.files import supabase_headers
 from django.contrib import messages
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
@@ -50,7 +52,7 @@ def backup_status():
     if out["configured"]:
         try:
             r = requests.post(f"{base}/storage/v1/object/list/{os.environ.get('BACKUP_BUCKET', 'toklak-backups')}",
-                              headers={"Authorization": f"Bearer {key}", "apikey": key},
+                              headers=supabase_headers(key),
                               json={"prefix": "daily/", "limit": 100, "sortBy": {"column": "name", "order": "desc"}},
                               timeout=10)
             items = r.json() if r.status_code < 300 else []

@@ -256,3 +256,25 @@ class AnyUploadTests(LearningBase):
                 self.client.post(url, {"action": "document", "kind": "other", "title": "Sports day video",
                                        "file": SimpleUploadedFile("clip.mp4", fh.read())})
             self.assertEqual(StudentDocument.objects.get(title="Sports day video").file.kind, "video")
+
+
+class SupabaseKeyTests(LearningBase):
+    def test_new_secret_key_goes_on_apikey_only(self):
+        from apps.core.files import supabase_headers
+        self.assertEqual(supabase_headers("sb_secret_abc"), {"apikey": "sb_secret_abc"})
+        self.assertEqual(supabase_headers("eyJhbGc.x.y")["Authorization"], "Bearer eyJhbGc.x.y")
+
+    def test_supabase_reason_is_shown(self):
+        from unittest import mock
+
+        from apps.core.files import FileRejected, SupabaseStorage
+        resp = mock.Mock(status_code=400, text='{"statusCode":"403","error":"Unauthorized","message":"Invalid JWT"}')
+        resp.json.return_value = {"statusCode": "403", "error": "Unauthorized", "message": "Invalid JWT"}
+        env = {"SUPABASE_URL": "https://x.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "sb_secret_abc"}
+        with mock.patch.dict("os.environ", env), mock.patch("apps.core.files.requests.post", return_value=resp) as post:
+            with self.assertRaises(FileRejected) as cm:
+                SupabaseStorage()._save("a/b.jpg", SimpleUploadedFile("b.jpg", b"x", "image/jpeg"))
+        self.assertIn("refused the storage key", str(cm.exception))
+        self.assertIn("Invalid JWT", str(cm.exception))
+        self.assertNotIn("Authorization", post.call_args.kwargs["headers"])
+        self.assertEqual(post.call_args.kwargs["headers"]["Content-Type"], "image/jpeg")

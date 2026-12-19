@@ -114,33 +114,64 @@ def _clean_image(data, content_type):
 
 # ---------------------------------------------------------------- backends
 
+def supabase_headers(key, extra=None):
+    """New Supabase keys (sb_secret_…) go on the apikey header ONLY: putting them in Authorization: Bearer makes
+    Supabase reject the request ("Invalid JWT"). Legacy service_role JWTs still go on both."""
+    key = (key or "").strip()
+    h = {"apikey": key}
+    if not key.startswith("sb_"):
+        h["Authorization"] = f"Bearer {key}"
+    h.update(extra or {})
+    return h
+
+
+def supabase_reason(resp):
+    try:
+        data = resp.json()
+        msg = data.get("message") or data.get("error") or ""
+    except ValueError:
+        msg = resp.text
+    return f"{resp.status_code} {str(msg)[:120]}".strip()
+
+
 class SupabaseStorage(Storage):
     """Minimal Supabase Storage backend (private bucket, service-role key)."""
 
     def __init__(self):
         self.base = os.environ["SUPABASE_URL"].rstrip("/") + "/storage/v1"
         self.bucket = os.environ.get("SUPABASE_STORAGE_BUCKET", "toklak-private")
-        self.key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+        self.key = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
 
     def _headers(self, extra=None):
-        h = {"Authorization": f"Bearer {self.key}", "apikey": self.key}
-        h.update(extra or {})
-        return h
+        return supabase_headers(self.key, extra)
 
     def _save(self, name, content):
         content.seek(0)
-        resp = requests.post(f"{self.base}/object/{self.bucket}/{name}", data=content.read(), timeout=60,
-                             headers=self._headers({"Content-Type": "application/octet-stream", "x-upsert": "false"}))
+        ctype = getattr(content, "content_type", None) or "application/octet-stream"
+        resp = requests.post(f"{self.base}/object/{self.bucket}/{name}", data=content.read(), timeout=120,
+                             headers=self._headers({"Content-Type": ctype, "x-upsert": "false"}))
         if resp.status_code >= 300:
             import logging
-            logging.getLogger(__name__).error("Supabase upload failed (%s): %s", resp.status_code, resp.text[:300])
-            if resp.status_code in (400, 404) and "bucket" in resp.text.lower():
+            reason = supabase_reason(resp)
+            text = reason.lower()
+            logging.getLogger(__name__).error("Supabase upload failed: %s", resp.text[:300])
+            if "bucket" in text and ("not found" in text or "exist" in text):
                 raise FileRejected(f"The file couldn't be saved: the storage bucket “{self.bucket}” doesn't exist "
                                    "in Supabase. Create it (private) in Supabase → Storage.")
-            if resp.status_code in (401, 403):
-                raise FileRejected("The file couldn't be saved: Supabase refused the storage key. "
-                                   "Check SUPABASE_SERVICE_ROLE_KEY on Render.")
-            raise FileRejected("The file couldn't be stored right now. Please try again.")
+            if resp.status_code in (401, 403) or "jwt" in text or "unauthorized" in text or "signature" in text \
+                    or "row-level security" in text:
+                raise FileRejected("The file couldn't be saved: Supabase refused the storage key. On Render, set "
+                                   "SUPABASE_SERVICE_ROLE_KEY to the secret key (sb_secret_… or service_role), not "
+                                   f"the publishable/anon key. (Supabase said: {reason})")
+            if resp.status_code == 413 or "size" in text or "too large" in text:
+                raise FileRejected("The file couldn't be saved: it's bigger than the Supabase bucket allows. In "
+                                   f"Supabase → Storage → {self.bucket} → Edit bucket, raise the file size limit. "
+                                   f"(Supabase said: {reason})")
+            if resp.status_code == 415 or "mime" in text:
+                raise FileRejected("The file couldn't be saved: the Supabase bucket only allows some file types. In "
+                                   f"Supabase → Storage → {self.bucket} → Edit bucket, clear “Allowed MIME types”. "
+                                   f"(Supabase said: {reason})")
+            raise FileRejected(f"The file couldn't be stored right now. (Supabase said: {reason})")
         return name
 
     def _open(self, name, mode="rb"):

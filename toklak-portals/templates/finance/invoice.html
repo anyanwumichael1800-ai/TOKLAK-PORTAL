@@ -22,6 +22,18 @@
 {% for p in payments %}<tr><td><a class="mono" href="{% url 'finance:receipt' p.pk %}">{{ p.receipt_number }}</a></td><td class="small">{{ p.created_at|date:"j M Y" }}</td><td>{{ p.get_method_display }}</td><td class="mono small">{{ p.reference }}</td><td>{{ p.amount_kobo|naira }}{% if p.status == "reversed" %} <span class="badge badge-bad">Reversed</span>{% endif %}</td>
 {% if manage %}<td>{% if p.status == "confirmed" %}<form method="post" class="inline-form" onsubmit="return confirm('Reverse this payment? The receipt stays on record, marked reversed.')">{% csrf_token %}<input type="hidden" name="action" value="reverse"><input type="hidden" name="payment" value="{{ p.pk }}"><input name="reason" placeholder="Reason" required style="width:8rem"><button class="btn btn-sm btn-danger">Reverse</button></form>{% endif %}</td>{% endif %}</tr>
 {% empty %}<tr><td colspan="6" class="muted small">No payments yet.</td></tr>{% endfor %}</tbody></table></div>
+{% if plan %}<div class="card" style="max-width:760px;margin-bottom:1rem"><h2>Payment plan</h2><table class="table"><thead><tr><th>Due</th><th>Instalment</th><th>Still to pay</th></tr></thead><tbody>
+{% for r in plan %}<tr><td>{{ r.i.due_on|date:"j M Y" }}</td><td>{{ r.i.amount_kobo|naira }}</td><td>{% if r.due %}{{ r.due|naira }}{% if r.late %} <span class="badge badge-bad">Late</span>{% endif %}{% else %}<span class="badge badge-ok">Paid</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if claims %}<div class="card no-print" style="max-width:760px;margin-bottom:1rem"><h2>Payments reported by parents</h2>{% for c in claims %}<div class="small">{{ c.paid_on|date:"j M" }} · {{ c.amount_kobo|naira }} · {{ c.get_method_display }} · ref <span class="mono">{{ c.reference }}</span> · {% if c.status == "pending" %}<span class="badge badge-warn">Waiting for the school to check</span>{% elif c.status == "verified" %}<span class="badge badge-ok">Confirmed</span>{% else %}<span class="badge badge-bad">Not confirmed</span> {{ c.decision_note }}{% endif %}</div>{% endfor %}{% if manage %}<p class="small"><a href="{% url 'finance:claims' %}">Verify payments</a></p>{% endif %}</div>{% endif %}
+{% if not manage and inv.status != "void" and inv.balance_kobo > 0 %}
+<form method="post" enctype="multipart/form-data" class="card no-print" style="max-width:760px">{% csrf_token %}<input type="hidden" name="action" value="claim"><h2>I've paid at the bank or by transfer</h2>
+  <p class="small muted">Fees are paid to the school's bank account{% if fs.bank_details %} ({{ fs.bank_details }}){% endif %}, not through TOKLAK. Tell the school here and they'll confirm it and send a receipt.</p>
+  <div class="grid grid-2"><div class="field"><label>Amount (₦)</label><input name="amount" inputmode="decimal" required></div>
+  <div class="field"><label>How you paid</label><select name="method"><option value="transfer">Bank transfer</option><option value="bank">Bank deposit (teller)</option><option value="pos">POS card at school</option></select></div>
+  <div class="field"><label>Reference</label><input name="reference" required placeholder="Transfer or teller number"></div>
+  <div class="field"><label>Date paid</label><input type="date" name="paid_on" value="{{ today|date:'Y-m-d' }}" required></div></div>
+  <div class="field"><label>Photo of teller or transfer receipt (optional)</label><input type="file" name="proof" accept="image/*,.pdf"></div>
+  <button class="btn btn-primary">Send to the school</button></form>{% endif %}
 {% if manage and inv.status != "void" %}<div class="grid grid-3 no-print" style="max-width:1100px">
   {% if inv.balance_kobo > 0 %}<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="payment"><h2>Record payment</h2>
     <div class="field"><label>Amount (₦)</label><input name="amount" inputmode="decimal" required placeholder="{% widthratio inv.balance_kobo 100 1 %}"></div>
@@ -34,6 +46,10 @@
     <div class="field"><label>Amount (₦)</label><input name="amount" inputmode="decimal" required></div>
     <label class="small"><input type="radio" name="sign" value="plus" checked> Add to bill</label> <label class="small"><input type="radio" name="sign" value="minus"> Reduce bill</label>
     <div><button class="btn" style="margin-top:.5rem">Add line</button></div><p class="small muted">Discounts and scholarships always reduce the bill.</p></form>
+  {% if inv.balance_kobo > 0 %}<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="plan"><h2>Payment plan</h2>
+    <p class="small muted">Split the balance ({{ inv.balance_kobo|naira }}) into 2 to 6 instalments. They must add up to the balance.</p>
+    {% for i in plan_slots %}<div class="grid grid-2" style="gap:.4rem"><input type="date" name="due{{ i }}" aria-label="Instalment {{ i }} date"><input name="amt{{ i }}" inputmode="decimal" placeholder="₦" aria-label="Instalment {{ i }} amount"></div>{% endfor %}
+    <button class="btn" style="margin-top:.5rem">Save plan</button></form>{% endif %}
   {% if not inv.paid_kobo %}<form method="post" class="card" onsubmit="return confirm('Void this invoice?')">{% csrf_token %}<input type="hidden" name="action" value="void"><h2>Void invoice</h2>
     <div class="field"><label>Reason</label><input name="reason" required></div><button class="btn btn-danger">Void</button><p class="small muted">Only invoices with no payments can be voided.</p></form>{% endif %}
 </div>{% endif %}

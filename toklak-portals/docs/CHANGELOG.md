@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.13.0 — 2026-12-19 — Finance, Campus Store and Academics completed
+- **Finance:**
+  - **Verify payments:** parents report a bank or transfer payment (reference, optional teller photo) and the bursar confirms it, which records the payment and sends the receipt, or rejects it with a reason. Fees are still never paid through TOKLAK.
+  - **Payment plans** on invoices: 2–6 instalments that must add up to the balance, with late flags; parents are told.
+  - **Other income** (donations, PTA, hire, grants).
+  - **Budgets** per expense category per term (budget vs spent).
+  - **Ledger:** every money movement with a running balance, journal entries for anything else, CSV.
+  - **Bank reconciliation:** upload a statement CSV; credits are matched by reference, or by the same amount within 3 days; shows what's in the bank but not in TOKLAK, and the reverse.
+  - **Imports:** payments and expenses from CSV, recorded exactly like typed entries.
+- **Campus Store:** suppliers; purchase orders, which add stock as goods arrive (capped at what was ordered); **parent orders** (parents order for their child and pay at the store when collecting, which makes a normal sale; switch on in Settings); customer accounts; low-stock alerts to managers; reports (by item, method, day, stock value, CSV); settings (online orders, collection point, receipt note, alerts).
+- **Academics** (`apps/learning`): curriculum (scheme of work per class subject per term, weeks marked taught, coverage overview); learning materials (private files or links, for the class and their parents); online lessons (meeting links, class and parents told, cancel, add recordings); academic progress across terms (chart and per-subject table, for staff, the student or parents); academic analytics (class × subject averages, pass rate, strongest subject, curriculum coverage).
+- Marked Built: Finance, Campus Store, Academics.
+- Migrations: `finance.0002`, `store.0002`, `learning.0001`. Tests: `tests/test_finance_more.py`, `tests/test_store_more.py`, `tests/test_academics_more.py`.
+
 ## 0.12.0 — 2026-12-19 — 13 modules completed (Partial → Built)
 - Full audit of every module's promised features: `docs/MODULE_AUDIT.md` lists what is now covered and the exact gaps left in the 14 modules still marked Partial.
 - **Operations modules:** every module has an **Overview** tab (record counts and what needs attention: overdue loans, due maintenance, late exeats, unsafe inspections, ending contracts…) and **Download CSV** on every list (same columns and rows the viewer may see; audited).

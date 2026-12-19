@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}School store{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>School store</h1><p class="muted small" style="margin:0">Order uniforms, books and supplies. You pay at {{ settings.collection_point|default:"the school store" }} when you collect: nothing is paid online.</p></div><a class="btn btn-sm" href="{% url 'finance:family' %}">Past purchases</a></div>
+{% if orders %}<div class="card" style="margin-bottom:1rem"><h3 style="margin-top:0">Your orders</h3>{% for o in orders %}<div class="small" style="margin:.25rem 0">{{ o.created_at|date:"j M" }} · {{ o.student.first_name }} · {% for l in o.lines.all %}{{ l.quantity }} × {{ l.variant }}{% if not forloop.last %}, {% endif %}{% endfor %} · {{ o.total_kobo|naira }} · <span class="badge {% if o.status == 'ready' %}badge-ok{% elif o.status == 'placed' %}badge-warn{% endif %}">{% if o.status == "ready" %}Ready to collect{% else %}{{ o.status|capfirst }}{% endif %}</span>
+{% if o.status == "placed" %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="order" value="{{ o.pk }}"><button class="btn btn-sm" name="action" value="cancel">Cancel</button></form>{% endif %}</div>{% endfor %}</div>{% endif %}
+{% if not enabled %}<div class="card"><p>The school isn't taking online orders right now. Please buy at the store.</p></div>{% else %}
+<form method="post" class="card">{% csrf_token %}
+<div class="field"><label>For</label><select name="student">{% for c in children %}<option value="{{ c.pk }}">{{ c.full_name }}</option>{% endfor %}</select></div>
+<table class="table"><thead><tr><th>Item</th><th>Price</th><th>In stock</th><th>How many</th></tr></thead><tbody>
+{% for p in products %}{% for v in p.variants.all %}<tr><td>{{ p.name }}{% if v.label != "Standard" %} · {{ v.label }}{% endif %}<div class="small muted">{{ p.get_category_display }}</div></td><td>{{ v.price_kobo|naira }}</td><td>{% if v.stock > 0 %}{{ v.stock }}{% else %}<span class="muted">Out of stock</span>{% endif %}</td><td>{% if v.stock > 0 %}<input type="number" name="q{{ v.pk }}" min="0" max="{{ v.stock }}" style="width:5rem">{% endif %}</td></tr>{% endfor %}{% endfor %}
+</tbody></table>
+<div class="field"><label>Note for the store (e.g. sizes)</label><input name="note" maxlength="200"></div><button class="btn btn-primary">Send order</button></form>{% endif %}
+{% endblock %}

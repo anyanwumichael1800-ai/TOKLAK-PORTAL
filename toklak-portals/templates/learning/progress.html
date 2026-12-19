@@ -1,0 +1,12 @@
+{% extends "app_base.html" %}
+{% block page_title %}Progress: {{ s.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ s.full_name }}: academic progress</h1><p class="muted small" style="margin:0">Average score and attendance for every term with published results.</p></div></div>
+{% if rows %}<div class="card" style="margin-bottom:1rem">{{ chart|safe }}</div>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Subject</th>{% for r in rows %}<th>{{ r.term.name }}<div class="small muted">{{ r.term.academic_year.name }}</div></th>{% endfor %}</tr></thead><tbody>
+{% for subj in subjects %}<tr><td>{{ subj }}</td>{% for r in rows %}<td>{% for k, v in r.subjects.items %}{% if k == subj %}{{ v }}%{% endif %}{% endfor %}</td>{% endfor %}</tr>{% endfor %}
+<tr><td><strong>Average</strong></td>{% for r in rows %}<td><strong>{{ r.average|default:"—" }}{% if r.average %}%{% endif %}</strong>{% if r.position %}<div class="small muted">{{ r.position }} of {{ r.class_size }}</div>{% endif %}</td>{% endfor %}</tr>
+<tr><td>Attendance</td>{% for r in rows %}<td>{% if r.attendance is not None %}{{ r.attendance }}%{% else %}—{% endif %}</td>{% endfor %}</tr>
+</tbody></table></div>
+{% else %}<div class="card"><p class="muted">No published results yet.</p></div>{% endif %}
+{% endblock %}

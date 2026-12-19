@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Purchase orders{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Purchase orders</h1><p class="muted small" style="margin:0">Order stock from suppliers; receiving an order adds it to stock.</p></div></div>
+{% include "store/_nav.html" %}
+<div class="grid side-layout wide"><div class="card"><table class="table"><thead><tr><th>Order</th><th>Supplier</th><th>Expected</th><th>Total</th><th>Status</th></tr></thead><tbody>
+{% for o in orders %}<tr><td><a class="mono" href="{% url 'store:purchase_order' o.pk %}">{{ o.number }}</a></td><td>{{ o.supplier.name }}</td><td>{{ o.expected_on|date:"j M"|default:"—" }}</td><td>{{ o.total_kobo|naira }}</td><td><span class="badge {% if o.status == 'received' %}badge-ok{% elif o.status == 'cancelled' %}{% else %}badge-info{% endif %}">{{ o.status|capfirst }}</span></td></tr>
+{% empty %}<tr><td colspan="5" class="muted small">No purchase orders yet.</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" class="card">{% csrf_token %}<h2>New purchase order</h2>
+{% if suppliers %}<div class="field"><label>Supplier</label><select name="supplier">{% for s in suppliers %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></div>
+{% for i in slots %}<div class="grid" style="grid-template-columns:2fr 1fr 1fr;gap:.3rem;margin-bottom:.3rem"><select name="v{{ i }}" aria-label="Item {{ i }}"><option value="">Item…</option>{% for v in variants %}<option value="{{ v.pk }}">{{ v }}</option>{% endfor %}</select><input name="q{{ i }}" type="number" min="0" placeholder="Qty"><input name="c{{ i }}" inputmode="decimal" placeholder="Cost ₦ each"></div>{% endfor %}
+<div class="field"><label>Expected (optional)</label><input type="date" name="expected_on"></div><div class="field"><label>Note</label><input name="note"></div>
+<button class="btn btn-primary">Create order</button>{% else %}<p class="small">Add a supplier first.</p>{% endif %}</form></div>
+{% endblock %}

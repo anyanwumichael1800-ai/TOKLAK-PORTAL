@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import views, views_more
 
 app_name = "finance"
 
@@ -13,4 +13,10 @@ urlpatterns = [
     path("family/", views.family, name="family"),
     path("expenses/", views.expenses, name="expenses"),
     path("paystack/callback/", views.callback, name="callback"),
+    path("verify/", views_more.claims, name="claims"),
+    path("income/", views_more.income, name="income"),
+    path("budgets/", views_more.budgets, name="budgets"),
+    path("ledger/", views_more.ledger, name="ledger"),
+    path("reconcile/", views_more.reconcile, name="reconcile"),
+    path("imports/", views_more.imports, name="imports"),
 ]

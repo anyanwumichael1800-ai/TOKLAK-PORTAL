@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Parent orders{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Parent orders</h1><p class="muted small" style="margin:0">Parents order online and pay here when collecting (cash, transfer or POS).{% if not enabled %} Online ordering is <strong>off</strong>: switch it on in Settings.{% endif %}</p></div></div>
+{% include "store/_nav.html" %}
+{% for o in open %}<div class="card" style="margin-bottom:.7rem"><div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap"><div><strong>{{ o.student.full_name }}</strong> <span class="badge {% if o.status == 'ready' %}badge-ok{% else %}badge-warn{% endif %}">{{ o.status|capfirst }}</span>
+<div class="small">{% for l in o.lines.all %}{{ l.quantity }} × {{ l.variant }}{% if not forloop.last %}, {% endif %}{% endfor %} · <strong>{{ o.total_kobo|naira }}</strong></div><div class="small muted">{{ o.created_at|date:"j M H:i" }} by {{ o.placed_by.full_name|default:"parent" }}{% if o.note %} · “{{ o.note }}”{% endif %}</div></div>
+<div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:start">{% if o.status == "placed" %}<form method="post">{% csrf_token %}<input type="hidden" name="order" value="{{ o.pk }}"><button class="btn btn-sm" name="action" value="ready">Ready to collect</button></form>{% endif %}
+<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="order" value="{{ o.pk }}"><select name="method">{% for k, v in methods %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><input name="reference" placeholder="Ref (transfer/POS)"><button class="btn btn-sm btn-primary" name="action" value="collected">Paid & collected</button></form>
+<form method="post">{% csrf_token %}<input type="hidden" name="order" value="{{ o.pk }}"><button class="btn btn-sm" name="action" value="cancel" onclick="return confirm('Cancel this order?')">Cancel</button></form></div></div></div>
+{% empty %}<div class="card"><p class="muted">No open orders.</p></div>{% endfor %}
+{% if closed %}<div class="card"><h3 style="margin-top:0">Recent</h3>{% for o in closed %}<div class="small">{{ o.updated_at|date:"j M" }} · {{ o.student.full_name }} · {{ o.status }}{% if o.sale %} · <a href="{% url 'store:sale' o.sale_id %}">{{ o.sale.number }}</a>{% endif %}</div>{% endfor %}</div>{% endif %}
+{% endblock %}

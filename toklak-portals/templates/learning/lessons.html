@@ -1,0 +1,21 @@
+{% extends "app_base.html" %}
+{% block page_title %}Online lessons{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Online lessons</h1><p class="muted small" style="margin:0">Live lessons on Google Meet, Zoom, Teams or YouTube Live, and their recordings.</p></div></div>
+{% if pairs %}{% include "academics/_tabs.html" %}{% endif %}
+<div class="grid {% if pairs %}side-layout wide{% endif %}">
+<div><div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">Coming up</h2>
+{% for l in upcoming %}<div style="border-bottom:1px solid var(--line);padding:.5rem 0"><strong>{{ l.starts_at|date:"D j M, H:i" }}</strong> · {{ l.subject.name }} · {{ l.school_class.name }}<div>{{ l.title }}{% if l.notes %} <span class="small muted">· {{ l.notes }}</span>{% endif %}</div>
+<a class="btn btn-sm btn-primary" href="{{ l.join_link }}" target="_blank" rel="noopener">Join lesson</a>
+{% if pairs %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="lesson" value="{{ l.pk }}"><button class="btn btn-sm" name="action" value="cancel" onclick="return confirm('Cancel this lesson?')">Cancel</button></form>{% endif %}</div>
+{% empty %}<p class="small muted">No lessons scheduled.</p>{% endfor %}</div>
+<div class="card"><h2 style="margin-top:0">Past lessons & recordings</h2>{% for l in past %}<div class="small" style="margin:.3rem 0">{{ l.starts_at|date:"j M" }} · {{ l.subject.name }} · {{ l.title }}{% if l.cancelled_at %} <span class="badge">Cancelled</span>{% endif %} {% if l.recording_link %}<a href="{{ l.recording_link }}" target="_blank" rel="noopener">Watch recording</a>{% elif pairs %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="lesson" value="{{ l.pk }}"><input name="recording_link" type="url" placeholder="Recording link"><button class="btn btn-sm" name="action" value="recording">Add</button></form>{% endif %}</div>{% empty %}<p class="small muted">None yet.</p>{% endfor %}</div></div>
+{% if pairs %}<form method="post" class="card">{% csrf_token %}<h2 style="margin-top:0">Schedule a lesson</h2>
+<div class="field"><label>Class and subject</label><select required onchange="var v=this.value.split(':');this.form.school_class.value=v[0];this.form.subject.value=v[1]"><option value="">Choose…</option>{% for p in pairs %}<option value="{{ p.school_class_id }}:{{ p.subject_id }}">{{ p.school_class.name }} · {{ p.subject.name }}</option>{% endfor %}</select><input type="hidden" name="school_class"><input type="hidden" name="subject"></div>
+<div class="field"><label>Title</label><input name="title" maxlength="200" placeholder="e.g. Quadratic equations revision"></div>
+<div class="grid grid-2"><div class="field"><label>Starts</label><input type="datetime-local" name="starts_at" required value="{{ default_start|date:'Y-m-d\TH:i' }}"></div><div class="field"><label>Minutes</label><input type="number" name="minutes" value="40" min="10" max="240"></div></div>
+<div class="field"><label>Meeting link</label><input name="join_link" type="url" required placeholder="https://meet.google.com/…"></div>
+<div class="field"><label>Notes</label><input name="notes" maxlength="300" placeholder="What to bring or read first"></div>
+<button class="btn btn-primary">Schedule & tell the class</button></form>{% endif %}
+</div>
+{% endblock %}

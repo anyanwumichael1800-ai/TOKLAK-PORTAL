@@ -48,6 +48,7 @@ urlpatterns = [
     path("app/academics/plan/", include("apps.planning.urls")),
     path("app/academics/cbt/", include("apps.cbt.urls")),
     path("app/academics/practice/", include("apps.practice.urls")),
+    path("app/academics/learning/", include("apps.learning.urls")),
     path("app/academics/homework/", include("apps.homework.urls")),
     path("app/academics/early-warning/", include("apps.earlywarning.urls")),
     path("webhooks/paystack", finance_views.webhook, name="paystack_webhook"),

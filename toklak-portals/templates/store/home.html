@@ -4,6 +4,7 @@
 {% block content %}
 <div class="page-head"><div><h1>Campus Store</h1><p class="muted small" style="margin:0">Uniforms, books and supplies. Stock only changes through sales, receipts, refunds and counted adjustments.</p></div>
 <div class="toolbar" style="margin:0"><a class="btn btn-primary btn-sm" href="{% url 'store:pos' %}">New sale</a><a class="btn btn-sm" href="{% url 'store:sales' %}">Sales</a></div></div>
+{% include "store/_nav.html" with tab="home" %}
 {% if low %}<div class="alert alert-warning"><strong>Low stock:</strong> {% for v in low %}<a href="{% url 'store:product' v.product_id %}">{{ v.product.name }} ({{ v.label }}): {{ v.stock }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
 <div class="grid side-layout wide">
 <div class="card">

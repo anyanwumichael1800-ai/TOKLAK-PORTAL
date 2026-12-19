@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Budgets{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Budgets</h1><p class="muted small" style="margin:0">Plan spending per category for a term and compare it with what was actually spent.</p></div></div>
+{% include "finance/_nav.html" with tab=tab %}
+<form method="get" class="inline-form" style="margin-bottom:1rem"><label>Term <select name="term" onchange="this.form.submit()">{% for t in terms %}<option value="{{ t.pk }}" {% if t == term %}selected{% endif %}>{{ t.academic_year.name }} · {{ t.name }}</option>{% endfor %}</select></label></form>
+{% if term %}<div class="grid side-layout wide">
+<div class="card table-wrap"><table class="table"><thead><tr><th>Category</th><th>Budget</th><th>Spent</th><th>Left</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.label }}</td><td>{{ r.budget|naira }}</td><td>{{ r.spent|naira }}{% if r.pct is not None %} <span class="small muted">({{ r.pct }}%)</span>{% endif %}</td><td>{% if r.left < 0 %}<span class="badge badge-bad">Over by {{ r.left|naira }}</span>{% else %}{{ r.left|naira }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="muted small">No budget or spending for this term yet.</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="term" value="{{ term.pk }}"><h2>Set a budget</h2>
+  <div class="field"><label>Category</label><select name="category">{% for k, v in categories %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Amount for {{ term.name }} (₦)</label><input name="amount" inputmode="decimal" required></div>
+  <button class="btn btn-primary">Save</button></form></div>
+{% else %}<div class="card"><p>Set up a term first.</p></div>{% endif %}
+{% endblock %}

@@ -21,19 +21,20 @@ models. A module is marked **BUILT** only when every feature on its list works; 
 | HR | Recruitment (vacancies → applicants by stage), contracts (ending-soon alerts), benefits, performance reviews, training, staff documents |
 | Certificates | Printable branded certificate template with verification code, graduation records and alumni directory, alumni events, email to alumni who agreed |
 
+| Finance (0.13) | Payment verification (parents report bank/transfer payments; bursar confirms, which creates the receipt), payment plans (instalments with late flags), other income, budgets per category per term, ledger with journal entries and running balance (CSV), bank reconciliation (statement CSV matched by reference or amount/date), imports (payments, expenses) |
+| Campus Store (0.13) | Suppliers, purchase orders that add stock on receipt, parent orders (pay at the store when collecting), customer accounts, low-stock alerts to managers, store reports (by item, method, day, stock value; CSV), store settings |
+| Academics (0.13) | Curriculum (scheme of work per class subject per term, weeks marked taught, coverage), learning materials (private files or links), online lessons (meeting links, class and parents told, recordings), academic progress across terms (chart), academic analytics (class × subject averages, pass rate, coverage) |
+
 Every Operations module now has an **Overview** tab (counts and what needs attention) and **Download CSV** on every list.
 
-## Still Partial: exact gaps
+## Still Partial (11): exact gaps
 
 | Module | Missing |
 |---|---|
-| Academics | Curriculum / scheme of work, learning materials library, online learning (live/recorded lessons), academic progress over terms, academic analytics page |
 | Classroom Activity Centre | Media library view, activity reports |
 | FamilyLink | Family history (timeline of a family's changes) |
 | School Connect | Voice notes, read receipts, message search, message requests, chat settings |
 | Events & Calendar | Event reminders, registration / RSVP, calendar sharing (iCal link) |
-| Finance | Payment plans (instalments), other income, budgets, accounting entries (journal), bank reconciliation, imports |
-| Campus Store | Categories, suppliers, purchase orders, customer accounts, stock alerts page, store reports, store settings |
 | Attendance | Attendance analytics (trends), configurable methods (choose register / gate / both) |
 | Reports & Analytics | Custom reports, scheduled reports |
 | Omega (AI) | Saved workspaces, task planner, spreadsheet analysis, audio transcription of uploaded files |

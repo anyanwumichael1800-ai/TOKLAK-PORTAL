@@ -1,0 +1,9 @@
+{% extends "app_base.html" %}
+{% block page_title %}Store suppliers{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Suppliers</h1></div></div>
+{% include "store/_nav.html" %}
+<div class="grid side-layout wide"><div class="card"><table class="table"><thead><tr><th>Supplier</th><th>Phone</th><th>Email</th><th>Supplies</th></tr></thead><tbody>
+{% for s in items %}<tr><td>{{ s.name }}</td><td>{{ s.phone }}</td><td>{{ s.email }}</td><td class="small">{{ s.supplies }}</td></tr>{% empty %}<tr><td colspan="4" class="muted small">No suppliers yet.</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" class="card">{% csrf_token %}<h2>Add supplier</h2><div class="field"><label>Name</label><input name="name" required></div><div class="field"><label>Phone</label><input name="phone"></div><div class="field"><label>Email</label><input name="email" type="email"></div><div class="field"><label>What they supply</label><input name="supplies"></div><button class="btn btn-primary">Add</button></form></div>
+{% endblock %}

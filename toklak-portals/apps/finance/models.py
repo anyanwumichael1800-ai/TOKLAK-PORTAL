@@ -139,3 +139,97 @@ class WebhookEvent(models.Model):
     payload_hash = models.CharField(max_length=64, unique=True)
     received_at = models.DateTimeField(auto_now_add=True)
     processed = models.BooleanField(default=False)
+
+
+# ================================================================ 0.13: completing Finance
+class PaymentClaim(TenantScopedModel):
+    """A parent says "I paid by transfer/at the bank"; the bursar checks the bank and verifies (or rejects) it.
+    Fees are still paid to the school's bank, never through TOKLAK."""
+    PENDING, VERIFIED, REJECTED = "pending", "verified", "rejected"
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="claims")
+    amount_kobo = models.BigIntegerField()
+    method = models.CharField(max_length=10, choices=[("transfer", "Bank transfer"), ("bank", "Bank deposit (teller)"),
+                                                     ("pos", "POS card")])
+    reference = models.CharField(max_length=100)
+    paid_on = models.DateField()
+    proof = models.ForeignKey("core.StoredFile", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    note = models.CharField(max_length=200, blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    status = models.CharField(max_length=10, default=PENDING, db_index=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    decision_note = models.CharField(max_length=200, blank=True)
+    payment = models.OneToOneField(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name="claim")
+
+    class Meta:
+        ordering = ["status", "-created_at"]
+
+
+class Instalment(TenantScopedModel):
+    """A payment plan: the invoice split into dated instalments (paid ones are worked out from payments)."""
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="instalments")
+    due_on = models.DateField()
+    amount_kobo = models.BigIntegerField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["due_on"]
+
+
+class Income(TenantScopedModel):
+    """Money in that isn't school fees: donations, PTA levies, hall hire, grants, sales of old items…"""
+    CATEGORIES = [("donation", "Donation"), ("pta", "PTA / levy"), ("rent", "Hall or facility hire"),
+                  ("grant", "Grant"), ("event", "Event / fundraiser"), ("sales", "Sales"), ("interest", "Bank interest"),
+                  ("other", "Other")]
+    category = models.CharField(max_length=10, choices=CATEGORIES)
+    description = models.CharField(max_length=200)
+    amount_kobo = models.BigIntegerField()
+    received_on = models.DateField()
+    reference = models.CharField(max_length=100, blank=True)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    reversed_at = models.DateTimeField(null=True, blank=True)
+    reversal_reason = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["-received_on", "-created_at"]
+
+
+class ExpenseBudget(TenantScopedModel):
+    """How much the school plans to spend per expense category in a term."""
+    term = models.ForeignKey("academics.Term", on_delete=models.CASCADE, related_name="+")
+    category = models.CharField(max_length=12, choices=Expense.CATEGORIES)
+    amount_kobo = models.BigIntegerField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["term", "category"], name="one_budget_per_category_term")]
+
+
+class JournalEntry(TenantScopedModel):
+    """A manual accounting entry (opening balance, bank charges, transfer between accounts, correction).
+    Fees, payments, income and expenses post to the ledger automatically; this is for everything else."""
+    IN, OUT = "in", "out"
+    entry_date = models.DateField()
+    direction = models.CharField(max_length=3, choices=[(IN, "Money in"), (OUT, "Money out")])
+    account = models.CharField(max_length=60, default="Bank", help_text="e.g. Bank, Cash, Petty cash")
+    description = models.CharField(max_length=200)
+    amount_kobo = models.BigIntegerField()
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-entry_date", "-created_at"]
+
+
+class StatementLine(TenantScopedModel):
+    """One credit line from an uploaded bank statement, matched (or not) to a recorded payment or income."""
+    batch = models.CharField(max_length=40, db_index=True)
+    line_date = models.DateField()
+    description = models.CharField(max_length=300)
+    reference = models.CharField(max_length=120, blank=True)
+    amount_kobo = models.BigIntegerField()
+    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    income = models.ForeignKey(Income, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    ignored = models.BooleanField(default=False)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["line_date"]

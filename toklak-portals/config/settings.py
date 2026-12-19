@@ -81,6 +81,7 @@ INSTALLED_APPS = [
     "apps.consent",
     "apps.merits",
     "apps.records",
+    "apps.learning",
     "apps.help",
     "apps.navigation",
     "apps.dashboard",

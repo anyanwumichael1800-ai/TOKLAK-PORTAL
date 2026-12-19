@@ -116,11 +116,40 @@ def invoice(request, pk):
         raise Http404
     manage = request.membership.has_perm("finance.manage")
     if request.method == "POST":
+        a = request.POST.get("action")
+        if a == "claim" and not manage:
+            from . import more
+            from apps.core.files import FileRejected, store_upload
+            try:
+                proof = None
+                if request.FILES.get("proof"):
+                    proof = store_upload(request.FILES["proof"], school=request.school, owner=request.user,
+                                         purpose="payment_proof", allowed_kinds=("image", "pdf"))
+                import datetime
+                more.submit_claim(user=request.user, school=request.school, invoice=inv,
+                                  amount_kobo=to_kobo(request.POST.get("amount", "")),
+                                  method=request.POST.get("method", ""), reference=request.POST.get("reference", ""),
+                                  paid_on=datetime.date.fromisoformat(request.POST.get("paid_on")),
+                                  proof=proof, note=request.POST.get("note", ""), request=request)
+                messages.success(request, "Thank you. The school will check its bank and confirm the payment.")
+            except (services.FinanceError, MoneyError, FileRejected, ValueError, TypeError) as exc:
+                messages.error(request, str(exc) or "Check the date and amount.")
+            return redirect("finance:invoice", pk=pk)
         if not manage:
             raise PermissionDenied
-        a = request.POST.get("action")
         try:
-            if a == "payment":
+            if a == "plan":
+                import datetime
+
+                from . import more
+                rows = []
+                for i in range(1, 7):
+                    d, amt = request.POST.get(f"due{i}"), request.POST.get(f"amt{i}")
+                    if d and amt:
+                        rows.append((datetime.date.fromisoformat(d), to_kobo(amt)))
+                more.set_plan(membership=request.membership, invoice=inv, rows=rows, request=request)
+                messages.success(request, "Payment plan saved. Parents have been told.")
+            elif a == "payment":
                 p = services.record_payment(membership=request.membership, invoice=inv,
                                             amount_kobo=to_kobo(request.POST.get("amount", "")),
                                             method=request.POST.get("method", ""),
@@ -141,11 +170,14 @@ def invoice(request, pk):
                 services.void_invoice(membership=request.membership, invoice=inv, reason=request.POST.get("reason", ""),
                                       request=request)
                 messages.success(request, "Invoice voided.")
-        except (services.FinanceError, MoneyError) as exc:
-            messages.error(request, str(exc))
+        except (services.FinanceError, MoneyError, ValueError) as exc:
+            messages.error(request, str(exc) or "Check the dates and amounts.")
         return redirect("finance:invoice", pk=pk)
+    from . import more
     return render(request, "finance/invoice.html", {
         "inv": inv, "lines": inv.lines.all(), "payments": inv.payments.all(), "manage": manage,
+        "plan": more.plan_status(inv) if inv.instalments.exists() else [], "claims": inv.claims.all()[:10],
+        "today": timezone.localdate(), "plan_slots": range(1, 7),
         "methods": [m for m in Payment.METHODS if m[0] != "paystack"], "kinds": InvoiceLine.KINDS,
         "fs": services.settings_for(request.school),
     })

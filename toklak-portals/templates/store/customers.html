@@ -1,0 +1,12 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Store customers{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Customers</h1><p class="muted small" style="margin:0">Each student's purchases and orders.</p></div></div>
+{% include "store/_nav.html" %}
+<div class="grid side-layout wide"><div class="card"><form method="get" class="inline-form" style="margin-bottom:.6rem"><input name="q" value="{{ q }}" placeholder="Search name or admission no."><button class="btn btn-sm">Search</button></form>
+<table class="table"><thead><tr><th>Student</th><th>Admission no.</th><th>Total bought</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="?student={{ r.student_id }}">{{ r.student__first_name }} {{ r.student__last_name }}</a></td><td class="mono small">{{ r.student__admission_number }}</td><td>{{ r.total|naira }}</td></tr>{% empty %}<tr><td colspan="3" class="muted small">No sales to students yet.</td></tr>{% endfor %}</tbody></table></div>
+<div class="card">{% if detail %}<h2 style="margin-top:0">{{ detail.s.full_name }}</h2>{% for s in detail.sales %}<div class="small" style="margin:.25rem 0"><a href="{% url 'store:sale' s.pk %}">{{ s.number }}</a> · {{ s.created_at|date:"j M Y" }} · {{ s.total_kobo|naira }}{% if s.status == "refunded" %} <span class="badge">Refunded</span>{% endif %}</div>{% empty %}<p class="small muted">No purchases.</p>{% endfor %}
+{% if detail.orders %}<h3>Orders</h3>{% for o in detail.orders %}<div class="small">{{ o.created_at|date:"j M" }} · {{ o.status }}</div>{% endfor %}{% endif %}{% else %}<p class="muted small">Choose a student to see their account.</p>{% endif %}</div></div>
+{% endblock %}

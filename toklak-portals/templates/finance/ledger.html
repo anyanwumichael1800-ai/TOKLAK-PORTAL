@@ -1,0 +1,22 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Ledger{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Ledger</h1><p class="muted small" style="margin:0">Every money movement in date order: fee payments, other income, expenses, reversals and journal entries, with a running balance.</p></div></div>
+{% include "finance/_nav.html" with tab=tab %}
+<form method="get" class="inline-form" style="margin-bottom:1rem"><label>From <input type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label><label>To <input type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label><button class="btn btn-sm">Show</button><a class="btn btn-sm" href="?from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}&export=csv">Download CSV</a></form>
+<div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem"><div class="card kpi"><div class="label">Money in</div><div class="value">{{ total_in|naira }}</div></div><div class="card kpi"><div class="label">Money out</div><div class="value">{{ total_out|naira }}</div></div></div>
+<div class="grid side-layout wide">
+<div class="card table-wrap"><table class="table"><thead><tr><th>Date</th><th>Description</th><th>In</th><th>Out</th><th>Balance</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="small">{{ r.date|date:"j M Y" }}</td><td class="small">{{ r.description }}{% if r.account %} <span class="muted">· {{ r.account }}</span>{% endif %}</td><td>{% if r.in %}{{ r.in|naira }}{% endif %}</td><td>{% if r.out %}{{ r.out|naira }}{% endif %}</td><td class="small">{{ r.balance|naira }}</td></tr>
+{% empty %}<tr><td colspan="5" class="muted small">No money movements in these dates.</td></tr>{% endfor %}</tbody></table>
+{% if months %}<h3>By month</h3>{% for k, v in months %}<div class="small">{{ k }}: in {{ v.0|naira }} · out {{ v.1|naira }}</div>{% endfor %}{% endif %}</div>
+<form method="post" class="card">{% csrf_token %}<h2>Journal entry</h2><p class="small muted">For anything not recorded elsewhere: opening balance, bank charges, moving cash to the bank, corrections.</p>
+  <div class="field"><label>Date</label><input type="date" name="entry_date" value="{{ today|date:'Y-m-d' }}"></div>
+  <div class="field"><label>Direction</label><select name="direction"><option value="in">Money in</option><option value="out">Money out</option></select></div>
+  <div class="field"><label>Account</label><input name="account" value="Bank" maxlength="60"></div>
+  <div class="field"><label>Description</label><input name="description" required></div>
+  <div class="field"><label>Amount (₦)</label><input name="amount" inputmode="decimal" required></div>
+  <button class="btn btn-primary">Save</button></form>
+</div>
+{% endblock %}

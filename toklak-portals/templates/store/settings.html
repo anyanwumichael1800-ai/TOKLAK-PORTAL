@@ -1,0 +1,12 @@
+{% extends "app_base.html" %}
+{% block page_title %}Store settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Store settings</h1></div></div>
+{% include "store/_nav.html" %}
+<form method="post" class="card" style="max-width:640px">{% csrf_token %}
+<label><input type="checkbox" name="parent_orders" value="1" {% if st.parent_orders %}checked{% endif %}> Let parents order online and collect at the store (they pay when collecting; nothing is paid online)</label><br>
+<label><input type="checkbox" name="low_stock_alerts" value="1" {% if st.low_stock_alerts %}checked{% endif %}> Tell store managers when an item reaches its reorder level</label>
+<div class="field" style="margin-top:.6rem"><label>Where parents collect orders</label><input name="collection_point" value="{{ st.collection_point }}" maxlength="120" placeholder="e.g. Store room beside the admin block"></div>
+<div class="field"><label>Note printed on store receipts</label><input name="receipt_note" value="{{ st.receipt_note }}" maxlength="200" placeholder="e.g. Items can be exchanged within 7 days with this receipt"></div>
+<button class="btn btn-primary">Save</button></form>
+{% endblock %}

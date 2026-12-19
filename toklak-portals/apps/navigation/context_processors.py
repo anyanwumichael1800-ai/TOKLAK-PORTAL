@@ -50,6 +50,12 @@ def _personal_items(request, group, current):
         url = reverse("consent:home")
         out.append({"module": SimpleNamespace(icon="✎", name=_("Forms & consent"), phase=""), "url": url,
                     "ready": True, "active": current.startswith(url) and not current.startswith(url + "mine/")})
+    if group == "Community" and guardian_record(request.user, request.school) and not m.has_perm("store.manage"):
+        from apps.store.models import StoreSettings
+        if StoreSettings.objects.filter(school=request.school, parent_orders=True).exists():
+            url = reverse("store:shop")
+            out.append({"module": SimpleNamespace(icon="🛍", name=_("School store"), phase=""), "url": url,
+                        "ready": True, "active": current.startswith(url)})
     if group == "Community" and guardian_record(request.user, request.school):
         url = reverse("consent:parent_home")
         out.append({"module": SimpleNamespace(icon="✍", name=_("Forms to sign"), phase=""), "url": url,
@@ -71,6 +77,13 @@ def _personal_items(request, group, current):
             url = reverse("practice:home")
             out.append({"module": SimpleNamespace(icon="✓", name=_("Exam practice"), phase=""), "url": url,
                         "ready": True, "active": current.startswith(url)})
+        if is_student or is_parent:
+            for name, icon, label in (("learning:materials", "▤", _("Learning materials")),
+                                      ("learning:lessons", "▶", _("Online lessons")),
+                                      ("learning:my_progress", "↗", _("Progress"))):
+                url = reverse(name)
+                out.append({"module": SimpleNamespace(icon=icon, name=label, phase=""), "url": url, "ready": True,
+                            "active": current.startswith(url)})
         if is_student or is_parent or m.has_perm("merits.award"):
             url = reverse("merits:home")
             out.append({"module": SimpleNamespace(icon="★", name=_("Merit points"), phase=""), "url": url,

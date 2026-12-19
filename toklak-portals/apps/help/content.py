@@ -1049,6 +1049,20 @@ _add("tutorial-merit-points", "Give merit points and run house points", "tutoria
      Open Leaderboard screen on the projector at assembly to show house totals and the top students this term. Students and parents see their points, recent awards and the house table.
      """)
 
+_add("faq-report-bank-payment", "I paid fees at the bank. How does the school know?", "faq", "finance", ("parent",),
+     "Report it on the invoice; the bursar confirms it and you get a receipt.",
+     """
+     Fees are paid to the school's bank account or at the school office, never through TOKLAK. After paying, open My children, then See invoices and receipts, open the invoice and fill in I've paid at the bank or by transfer: the amount, how you paid, the reference and the date (and a photo of the teller if you have one).
+
+     The bursar checks the school's bank and confirms it. You then get a receipt in TOKLAK. If they can't find it, they tell you why. Each reference can be reported once.
+     """)
+
+_add("faq-store-orders", "Can I order uniforms or books for my child?", "faq", "campus_store", ("parent",),
+     "Yes, if the school has switched on online orders. You pay when you collect.",
+     """
+     If your school takes online orders, School store appears in your menu. Choose your child, the items and how many, add a note (for example the sizes) and press Send order. You're told when it's ready, then you pay at the store (cash, transfer or POS) when collecting. Nothing is paid online. You can cancel an order until it's ready.
+     """)
+
 _add("faq-parent-join", "How does a parent join? Can parents sign up by themselves?", "faq", "familylink", (),
      "Parents join only from the school's invitation.",
      """

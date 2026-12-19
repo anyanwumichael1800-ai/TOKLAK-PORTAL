@@ -1,0 +1,16 @@
+{% extends "app_base.html" %}
+{% block page_title %}Academic analytics{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Academic analytics</h1><p class="muted small" style="margin:0">Averages from approved and published results, by class and subject.</p></div></div>
+{% include "academics/_tabs.html" %}
+<form method="get" class="inline-form" style="margin-bottom:1rem"><label>Term <select name="term" onchange="this.form.submit()">{% for t in terms %}<option value="{{ t.pk }}" {% if t == term %}selected{% endif %}>{{ t.academic_year.name }} · {{ t.name }}</option>{% endfor %}</select></label></form>
+{% if data and data.scores %}
+<div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem"><div class="card kpi"><div class="label">Pass rate (50%+)</div><div class="value">{{ data.pass_rate }}%</div><div class="small muted">{{ data.scores }} subject results</div></div>
+<div class="card kpi"><div class="label">Curriculum covered</div><div class="value">{% if coverage is not None %}{{ coverage }}%{% else %}—{% endif %}</div></div>
+{% if data.subject_avgs %}<div class="card kpi"><div class="label">Strongest subject</div><div class="value" style="font-size:1.2rem">{{ data.subject_avgs.0.0 }}</div></div>{% endif %}</div>
+<div class="card" style="margin-bottom:1rem">{{ chart|safe }}</div>
+<div class="card table-wrap"><table class="table"><thead><tr><th>Class</th>{% for s in data.subjects %}<th class="small">{{ s }}</th>{% endfor %}</tr></thead><tbody>
+{% for cls, row in data.table.items %}<tr><td>{{ cls }}</td>{% for s in data.subjects %}<td>{% for k, v in row.items %}{% if k == s %}<span {% if v < 50 %}style="color:var(--bad)"{% endif %}>{{ v }}</span>{% endif %}{% endfor %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table><p class="small muted">Red: class average under 50%.</p></div>
+{% else %}<div class="card"><p class="muted">No approved results for this term yet.</p></div>{% endif %}
+{% endblock %}

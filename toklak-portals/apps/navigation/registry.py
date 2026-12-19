@@ -40,7 +40,7 @@ MODULES = (
             "Upcoming events", "Tasks", "Reminders", "Subscription info", "AI assistance"),
            url_name="dashboard:home", icon="◧"),
     # Learning
-    Module("academics", _("Academics"), "Learning", "C", PARTIAL,
+    Module("academics", _("Academics"), "Learning", "C", BUILT,
            ("Academic years", "Terms", "Classes", "Subjects", "Curriculum", "Lesson plans", "Timetable",
             "Assignments", "Homework", "Learning materials", "Online learning", "Exams", "Assessments",
             "Grading", "Results", "Report cards", "Academic progress", "Academic analytics"),
@@ -77,11 +77,11 @@ MODULES = (
            ("Clubs", "Sports", "Teams", "Memberships", "Coaches", "Training", "Competitions",
             "Achievements", "Schedules", "Reports"), url_name="ops:clubs", icon="⚑"),
     # Operations
-    Module("finance", _("Finance"), "Operations", "F", PARTIAL,
+    Module("finance", _("Finance"), "Operations", "F", BUILT,
            ("Dashboard", "Fee structures", "Student fees", "Invoices", "Payments", "Payment verification",
             "Payment plans", "Discounts", "Scholarships", "Balances", "Receipts", "Expenses", "Income",
             "Budgets", "Accounting entries", "Reconciliation", "Imports", "Reports", "Audit history"), url_name="finance:home", icon="₦"),
-    Module("campus_store", _("Campus Store"), "Operations", "F", PARTIAL,
+    Module("campus_store", _("Campus Store"), "Operations", "F", BUILT,
            ("Dashboard", "Products", "Categories", "Variants", "Inventory", "Stock movements", "Suppliers",
             "Purchase orders", "POS", "Orders", "Sales", "Receipts", "Refunds", "Customer accounts",
             "Stock alerts", "Reports", "Settings"), url_name="store:home", icon="⛁"),

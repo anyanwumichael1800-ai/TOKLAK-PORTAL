@@ -61,6 +61,14 @@ def _may_view_file(request, stored):
         if p is None:
             return False
         return is_gate_staff(request.membership) or parent_links(request.user, request.school, p.student).exists()
+    if stored.purpose == "material":
+        from apps.learning.services import may_view_material_file
+        return may_view_material_file(request, stored)
+    if stored.purpose == "payment_proof":
+        from apps.finance.models import PaymentClaim
+        c = PaymentClaim.objects.filter(proof=stored).first()
+        m = getattr(request, "membership", None)
+        return c is not None and ((m is not None and m.has_perm("finance.manage")) or c.submitted_by_id == request.user.pk)
     if stored.purpose in ("student_doc", "staff_doc"):
         from apps.records.services import may_view_file as records_may_view
         return records_may_view(getattr(request, "membership", None), request.user, stored)

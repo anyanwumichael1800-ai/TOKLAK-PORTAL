@@ -114,6 +114,8 @@ def sell(*, membership, items, method, student=None, customer_name="", reference
                                      by=membership.user)
     audit.record("store.sale", request=request, target=sale, school=sale.school,
                  summary=f"{sale.number}: ₦{total / 100:,.2f} ({sale.get_method_display()})")
+    from .more import alert_low_stock
+    alert_low_stock(sale.school, [v for v, _ in lines])
     return sale
 
 

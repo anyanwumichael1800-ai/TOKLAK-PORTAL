@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Store reports{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Store reports</h1></div></div>
+{% include "store/_nav.html" %}
+<form method="get" class="inline-form" style="margin-bottom:1rem"><label>From <input type="date" name="from" value="{{ start|date:'Y-m-d' }}"></label><label>To <input type="date" name="to" value="{{ end|date:'Y-m-d' }}"></label><button class="btn btn-sm">Show</button><a class="btn btn-sm" href="?from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}&export=csv">Download CSV</a></form>
+<div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem"><div class="card kpi"><div class="label">Sales</div><div class="value">{{ r.total|naira }}</div><div class="small muted">{{ r.count }} sale{{ r.count|pluralize }}</div></div><div class="card kpi"><div class="label">Refunds</div><div class="value">{{ r.refunds|naira }}</div></div><div class="card kpi"><div class="label">Stock value (at selling price)</div><div class="value">{{ r.stock_value|naira }}</div></div></div>
+<div class="grid grid-2"><div class="card"><h3 style="margin-top:0">By item</h3><table class="table"><thead><tr><th>Item</th><th>Sold</th><th>Sales</th></tr></thead><tbody>{% for name, q, t in r.by_product %}<tr><td class="small">{{ name }}</td><td>{{ q }}</td><td>{{ t|naira }}</td></tr>{% empty %}<tr><td colspan="3" class="muted small">No sales in these dates.</td></tr>{% endfor %}</tbody></table></div>
+<div class="card"><h3 style="margin-top:0">By payment method</h3>{% for k, v in r.by_method %}<div class="small">{{ k }}: {{ v|naira }}</div>{% empty %}<p class="small muted">—</p>{% endfor %}<h3>By day</h3>{% for d, v in r.by_day %}<div class="small">{{ d|date:"D j M" }}: {{ v|naira }}</div>{% empty %}<p class="small muted">—</p>{% endfor %}</div></div>
+{% endblock %}

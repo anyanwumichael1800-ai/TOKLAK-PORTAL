@@ -1,0 +1,18 @@
+{% extends "app_base.html" %}
+{% block page_title %}Learning materials{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Learning materials</h1><p class="muted small" style="margin:0">Notes, slides, worksheets, videos and past questions for each class.</p></div></div>
+{% if pairs %}{% include "academics/_tabs.html" %}{% endif %}
+<div class="grid {% if pairs %}side-layout wide{% endif %}">
+<div class="card"><table class="table"><thead><tr><th>Subject</th><th>Title</th><th>Type</th><th>Class</th><th>Shared</th></tr></thead><tbody>
+{% for i in items %}<tr><td>{{ i.subject.name }}</td><td>{% if i.file %}<a href="{% url 'file' i.file_id %}" target="_blank">{{ i.title }}</a>{% elif i.link %}<a href="{{ i.link }}" target="_blank" rel="noopener">{{ i.title }}</a>{% else %}{{ i.title }}{% endif %}{% if i.description %}<div class="small muted">{{ i.description }}</div>{% endif %}</td><td class="small">{{ i.get_kind_display }}</td><td class="small">{{ i.school_class.name }}</td><td class="small muted">{{ i.created_at|date:"j M" }} · {{ i.shared_by.full_name|default:"" }}</td></tr>
+{% empty %}<tr><td colspan="5" class="muted small">Nothing shared yet.</td></tr>{% endfor %}</tbody></table></div>
+{% if pairs %}<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<h2 style="margin-top:0">Share material</h2>
+<div class="field"><label>Class and subject</label><select required onchange="var v=this.value.split(':');this.form.school_class.value=v[0];this.form.subject.value=v[1]"><option value="">Choose…</option>{% for p in pairs %}<option value="{{ p.school_class_id }}:{{ p.subject_id }}">{{ p.school_class.name }} · {{ p.subject.name }}</option>{% endfor %}</select><input type="hidden" name="school_class"><input type="hidden" name="subject"></div>
+<div class="field"><label>Title</label><input name="title" required maxlength="200"></div>
+<div class="field"><label>Type</label><select name="kind">{% for k, v in kinds %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+<div class="field"><label>File (PDF, photo or short video)</label><input type="file" name="file" accept="image/*,.pdf,video/mp4"></div>
+<div class="field"><label>Or a link</label><input name="link" type="url" placeholder="https://"></div>
+<div class="field"><label>Description</label><input name="description" maxlength="300"></div><button class="btn btn-primary">Share</button></form>{% endif %}
+</div>
+{% endblock %}

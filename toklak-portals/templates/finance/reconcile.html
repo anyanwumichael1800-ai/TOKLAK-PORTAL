@@ -1,0 +1,19 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}Bank reconciliation{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Bank reconciliation</h1><p class="muted small" style="margin:0">Download your bank statement as CSV, upload it here, and TOKLAK matches each credit to a recorded payment (by reference, or the same amount within 3 days) or other income.</p></div></div>
+{% include "finance/_nav.html" with tab=tab %}
+<form method="post" enctype="multipart/form-data" class="card" style="margin-bottom:1rem">{% csrf_token %}<input type="hidden" name="action" value="upload">
+<strong>Upload statement (CSV)</strong> <input type="file" name="file" accept=".csv" required> <button class="btn btn-sm btn-primary">Upload and match</button>
+<p class="small muted" style="margin:.3rem 0 0">Needs a Date column and a Credit (or Amount) column; Narration/Description and Reference help matching. Debits are ignored.</p></form>
+<div class="grid grid-2">
+<div class="card"><h2 style="margin-top:0">In the bank, not in TOKLAK ({{ unmatched_lines|length }})</h2><p class="small muted">Money that arrived but has no matching payment or income. Record it (or ask the parent which child it's for).</p>
+{% for l in unmatched_lines %}<div class="small" style="border-bottom:1px solid var(--line);padding:.3rem 0">{{ l.line_date|date:"j M" }} · <strong>{{ l.amount_kobo|naira }}</strong> · {{ l.description|truncatechars:60 }} {% if l.reference %}<span class="mono">{{ l.reference }}</span>{% endif %}
+<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="line" value="{{ l.pk }}"><button class="btn btn-sm" name="action" value="ignore">Not fees (ignore)</button></form></div>{% empty %}<p class="small muted">Everything uploaded is matched. ✅</p>{% endfor %}</div>
+<div class="card"><h2 style="margin-top:0">In TOKLAK, not seen in the bank ({{ missing|length }})</h2><p class="small muted">Transfer and POS payments recorded in the last 60 days that no uploaded statement line matched. Check these with the bank.</p>
+{% for p in missing %}<div class="small">{{ p.created_at|date:"j M" }} · {{ p.amount_kobo|naira }} · {{ p.invoice.student.full_name }} · {{ p.get_method_display }} <span class="mono">{{ p.reference }}</span></div>{% empty %}<p class="small muted">None. ✅</p>{% endfor %}</div>
+</div>
+<div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Matched</h2>{% for l in lines %}{% if l.payment or l.income %}<div class="small">{{ l.line_date|date:"j M" }} · {{ l.amount_kobo|naira }} → {% if l.payment %}{{ l.payment.receipt_number }} ({{ l.payment.invoice.student.full_name }}){% else %}Income: {{ l.income.description }}{% endif %}
+<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="line" value="{{ l.pk }}"><button class="btn btn-sm" name="action" value="unmatch">Wrong match</button></form></div>{% endif %}{% endfor %}</div>
+{% endblock %}

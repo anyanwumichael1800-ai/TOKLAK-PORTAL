@@ -1,0 +1,23 @@
+{% extends "app_base.html" %}
+{% block page_title %}Curriculum{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Curriculum: scheme of work</h1><p class="muted small" style="margin:0">Plan each class subject's topics week by week, and tick them off as they're taught.</p></div></div>
+{% include "academics/_tabs.html" %}
+<form method="get" class="inline-form" style="margin-bottom:1rem"><label>Term <select name="term" onchange="this.form.submit()">{% for t in terms %}<option value="{{ t.pk }}" {% if t == term %}selected{% endif %}>{{ t.academic_year.name }} · {{ t.name }}</option>{% endfor %}</select></label>
+{% if pairs %}<label>Class & subject <select onchange="if(this.value){var v=this.value.split(':');location.search='?term={{ term.pk }}&class='+v[0]+'&subject='+v[1]}"><option value="">Overview</option>{% for p in pairs %}<option value="{{ p.school_class_id }}:{{ p.subject_id }}" {% if cls.pk == p.school_class_id and subj.pk == p.subject_id %}selected{% endif %}>{{ p.school_class.name }} · {{ p.subject.name }}</option>{% endfor %}</select></label>{% endif %}</form>
+{% if not term %}<div class="card"><p>Set a current term first.</p></div>
+{% elif cls %}
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="save"><input type="hidden" name="term" value="{{ term.pk }}"><input type="hidden" name="school_class" value="{{ cls.pk }}"><input type="hidden" name="subject" value="{{ subj.pk }}">
+<h2 style="margin-top:0">{{ cls.name }} · {{ subj.name }} · {{ term.name }}</h2>
+<table class="table"><thead><tr><th>Week</th><th>Topic</th><th>Objectives</th><th>Resources</th><th>Taught</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.n }}</td>
+{% if can_edit %}<td><input name="topic{{ r.n }}" value="{{ r.w.topic|default:'' }}" maxlength="200"></td><td><input name="obj{{ r.n }}" value="{{ r.w.objectives|default:'' }}"></td><td><input name="res{{ r.n }}" value="{{ r.w.resources|default:'' }}" maxlength="300"></td>
+{% else %}<td>{{ r.w.topic|default:"" }}</td><td class="small">{{ r.w.objectives|default:"" }}</td><td class="small">{{ r.w.resources|default:"" }}</td>{% endif %}
+<td>{% if r.w %}{% if r.w.covered_on %}<span class="badge badge-ok">✓ {{ r.w.covered_on|date:"j M" }}</span>{% if can_edit %} <button class="btn btn-sm" form="u{{ r.w.pk }}">Undo</button>{% endif %}{% elif can_edit %}<button class="btn btn-sm" form="c{{ r.w.pk }}">Mark taught</button>{% endif %}{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% if can_edit %}<button class="btn btn-primary">Save scheme</button>{% endif %}</form>
+{% for r in rows %}{% if r.w %}<form id="c{{ r.w.pk }}" method="post">{% csrf_token %}<input type="hidden" name="action" value="covered"><input type="hidden" name="week" value="{{ r.w.pk }}"><input type="hidden" name="term" value="{{ term.pk }}"><input type="hidden" name="school_class" value="{{ cls.pk }}"><input type="hidden" name="subject" value="{{ subj.pk }}"></form><form id="u{{ r.w.pk }}" method="post">{% csrf_token %}<input type="hidden" name="action" value="uncovered"><input type="hidden" name="week" value="{{ r.w.pk }}"><input type="hidden" name="term" value="{{ term.pk }}"><input type="hidden" name="school_class" value="{{ cls.pk }}"><input type="hidden" name="subject" value="{{ subj.pk }}"></form>{% endif %}{% endfor %}
+{% else %}
+<div class="card"><h2 style="margin-top:0">Coverage this term</h2><table class="table"><thead><tr><th>Class</th><th>Subject</th><th>Teacher</th><th>Weeks taught</th></tr></thead><tbody>
+{% for o in overview %}<tr><td>{{ o.cs.school_class.name }}</td><td><a href="?term={{ term.pk }}&class={{ o.cs.school_class_id }}&subject={{ o.cs.subject_id }}">{{ o.cs.subject.name }}</a></td><td class="small">{{ o.cs.teacher.full_name|default:"—" }}</td><td>{% if o.planned %}{{ o.covered }} of {{ o.planned }}{% else %}<span class="muted small">No scheme yet</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="4" class="muted small">No class subjects yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

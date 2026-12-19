@@ -1,0 +1,16 @@
+{% extends "app_base.html" %}
+{% block page_title %}Imports{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Imports</h1><p class="muted small" style="margin:0">Bring in payments or expenses from a spreadsheet (save it as CSV). Each row is recorded exactly as if typed in, with receipts, checks and audit.</p></div></div>
+{% include "finance/_nav.html" with tab=tab %}
+{% if result %}<div class="card" style="margin-bottom:1rem"><strong>{{ result.done }}</strong> {{ result.kind }} recorded.{% if result.errors %}<ul class="small">{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+<div class="grid grid-2">
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<input type="hidden" name="kind" value="payments"><h2 style="margin-top:0">Payments received</h2>
+<p class="small muted">Columns: <strong>Invoice</strong> (number), <strong>Amount</strong>, <strong>Reference</strong>, Method (cash / transfer / pos; default transfer). Each reference can be used once, so importing twice won't double-count.</p>
+<input type="file" name="file" accept=".csv" required> <button class="btn btn-primary btn-sm">Import payments</button></form>
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<input type="hidden" name="kind" value="expenses"><h2 style="margin-top:0">Expenses</h2>
+<p class="small muted">Columns: <strong>Date</strong>, <strong>Description</strong>, <strong>Amount</strong>, Category (salaries, utilities, supplies, maintenance, transport, events, other), Reference.</p>
+<input type="file" name="file" accept=".csv" required> <button class="btn btn-primary btn-sm">Import expenses</button></form>
+</div>
+<p class="small muted" style="margin-top:1rem">To import students, staff or classes, use Omega → Import a spreadsheet.</p>
+{% endblock %}

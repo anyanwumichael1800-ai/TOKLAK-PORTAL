@@ -13,6 +13,7 @@
   <tr><td colspan="3"><strong>Total</strong></td><td><strong>{{ s.total_kobo|naira }}</strong></td></tr></tbody></table>
   <p class="small">Paid by {{ s.get_method_display }}{% if s.reference %} · Ref {{ s.reference }}{% endif %} · Served by {{ s.sold_by.full_name|default:s.sold_by.email }}</p>
   {% if s.status == "refunded" %}<p class="small">Refunded {{ s.refunded_at|date:"j M Y" }}: {{ s.refund_reason }}</p>{% endif %}
+  {% if request.school.store_settings.receipt_note %}<p class="small muted">{{ request.school.store_settings.receipt_note }}</p>{% endif %}
 </div>
 {% if manage and s.status == "paid" %}<form method="post" action="{% url 'store:refund' s.pk %}" class="card inline-form no-print" style="max-width:620px;margin-top:1rem" onsubmit="return confirm('Refund this sale and return the items to stock?')">{% csrf_token %}
 <input name="reason" placeholder="Reason for refund" required style="flex:1"><button class="btn btn-danger btn-sm">Refund</button></form>{% endif %}

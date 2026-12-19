@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% block page_title %}{{ po.number }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'store:purchase_orders' %}">Purchase orders</a></div><h1>{{ po.number }}</h1><p class="muted small" style="margin:0">{{ po.supplier.name }} · {{ po.status|capfirst }}{% if po.expected_on %} · expected {{ po.expected_on|date:"j M Y" }}{% endif %}{% if po.note %} · {{ po.note }}{% endif %}</p></div>
+<div style="display:flex;gap:.4rem">{% if po.status == "draft" %}<form method="post">{% csrf_token %}<button class="btn" name="action" value="sent">Mark sent</button></form>{% endif %}{% if po.status == "draft" or po.status == "sent" %}<form method="post">{% csrf_token %}<button class="btn" name="action" value="cancel" onclick="return confirm('Cancel this order?')">Cancel</button></form>{% endif %}<button class="btn" onclick="window.print()">Print</button></div></div>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="receive"><table class="table"><thead><tr><th>Item</th><th>Ordered</th><th>Cost each</th><th>Received</th>{% if po.status != "received" and po.status != "cancelled" %}<th class="no-print">Arrived now</th>{% endif %}</tr></thead><tbody>
+{% for l in lines %}<tr><td>{{ l.variant }}</td><td>{{ l.quantity }}</td><td>{{ l.unit_cost_kobo|naira }}</td><td>{{ l.received_quantity }}</td>{% if po.status != "received" and po.status != "cancelled" %}<td class="no-print"><input type="number" min="0" max="{{ l.quantity }}" name="r{{ l.pk }}" style="width:6rem"></td>{% endif %}</tr>{% endfor %}
+</tbody></table><p><strong>Total {{ po.total_kobo|naira }}</strong></p>{% if po.status != "received" and po.status != "cancelled" %}<button class="btn btn-primary no-print">Add to stock</button>{% endif %}</form>
+{% endblock %}

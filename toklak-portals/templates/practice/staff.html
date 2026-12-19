@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}
+{% block page_title %}Exam practice{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Exam practice</h1>
+<p class="muted" style="margin:0">How your students are practising, and the topics they find hardest (last 60 days). To add practice questions, open a question bank in <a href="{% url 'cbt:home' %}">CBT</a> and switch on exam practice.</p></div></div>
+<form method="get" class="inline-form" style="margin-bottom:1rem"><label>Class <select name="class" onchange="this.form.submit()">{% for c in classes %}<option value="{{ c.pk }}" {% if c == cls %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label></form>
+<div class="grid side-layout wide">
+<div class="card"><table class="table"><thead><tr><th>Student</th><th>Sessions</th><th>Average</th><th>Weakest topic</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.student.full_name }}</td><td>{{ r.sessions }}</td><td>{% if r.average is not None %}{{ r.average }}%{% else %}<span class="muted">Not started</span>{% endif %}</td><td>{% if r.weak %}{{ r.weak.subject }}: {{ r.weak.topic }} ({{ r.weak.rate }}%){% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="muted">No students in this class.</td></tr>{% endfor %}</tbody></table></div>
+<div>
+<div class="card" style="margin-bottom:1rem"><h3 style="margin-top:0">Hardest topics in this class</h3>{% for w in weak %}<div class="small">{{ w.subject }}: <strong>{{ w.topic }}</strong> {{ w.rate }}% right <span class="muted">({{ w.total }} answers)</span></div>{% empty %}<p class="small muted">Not enough practice yet.</p>{% endfor %}</div>
+<div class="card"><h3 style="margin-top:0">Open for practice</h3>{% for b in open_banks %}<div class="small">{{ b.subject.name }}: {{ b.name }} <span class="muted">({{ b.n }}{% if b.practice_exam %}, {{ b.get_practice_exam_display }}{% endif %})</span></div>{% empty %}<p class="small muted">None yet.</p>{% endfor %}</div>
+</div></div>
+{% endblock %}

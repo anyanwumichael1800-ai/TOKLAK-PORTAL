@@ -1,0 +1,38 @@
+{% extends "app_base.html" %}
+{% block page_title %}Exam practice{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Exam practice</h1>
+<p class="muted" style="margin:0">Practise WAEC, NECO, BECE, JAMB and school questions as often as you like. You see corrections at the end, and Omega can explain any question.</p></div></div>
+{% if weak %}
+<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">Topics to work on</h2>
+<table class="table"><thead><tr><th>Subject</th><th>Topic</th><th>Right</th><th></th></tr></thead><tbody>
+{% for w in weak %}<tr><td>{{ w.subject }}</td><td>{{ w.topic }}</td><td>{{ w.right }} of {{ w.total }} ({{ w.rate }}%)</td>
+<td>{% for sid, b in weak_banks.items %}{% if sid == w.subject_id %}<form method="post" action="{% url 'practice:start' %}">{% csrf_token %}<input type="hidden" name="bank" value="{{ b.pk }}"><input type="hidden" name="weak" value="1"><input type="hidden" name="count" value="10"><button class="btn btn-sm btn-primary">Practise weak topics</button></form>{% endif %}{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% for exam, banks in groups.items %}
+<h2>{{ exam }}</h2>
+<div class="sales-grid" style="margin-top:.5rem">
+{% for b in banks %}
+<form method="post" action="{% url 'practice:start' %}" class="card">{% csrf_token %}<input type="hidden" name="bank" value="{{ b.pk }}">
+  <h3 style="margin:0">{{ b.subject.name }}</h3><p class="small muted" style="margin:.2rem 0 .6rem">{{ b.name }} · {{ b.n }} question{{ b.n|pluralize }}</p>
+  <div class="grid grid-2">
+    <div class="field"><label>Questions</label><select name="count">{% for c in counts %}<option {% if c == 20 %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Time</label><select name="minutes"><option value="0">No timer</option><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="60">1 hour</option></select></div>
+  </div>
+  <button class="btn btn-primary">Start practice</button>
+</form>
+{% endfor %}
+</div>
+{% empty %}
+<div class="card"><p>No practice questions yet. Ask your teachers to open a question bank for practice.</p></div>
+{% endfor %}
+{% if recent %}
+<div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Your recent practice</h2>
+<table class="table"><thead><tr><th>When</th><th>Subject</th><th>Score</th><th></th></tr></thead><tbody>
+{% for s in recent %}<tr><td>{{ s.started_at|date:"j M, H:i" }}</td><td>{{ s.bank.subject.name }}{% if s.topic %} <span class="small muted">· {{ s.topic }}</span>{% endif %}</td>
+<td>{% if s.finished_at %}{{ s.score }} / {{ s.max_score }} ({{ s.percent }}%){% else %}<span class="muted">Not finished</span>{% endif %}</td>
+<td><a class="btn btn-sm" href="{% if s.finished_at %}{% url 'practice:result' s.pk %}{% else %}{% url 'practice:take' s.pk %}{% endif %}">{% if s.finished_at %}Corrections{% else %}Continue{% endif %}</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% endblock %}

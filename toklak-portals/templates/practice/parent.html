@@ -1,0 +1,10 @@
+{% extends "app_base.html" %}
+{% block page_title %}Exam practice{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ child.first_name }}'s exam practice</h1>
+<p class="muted" style="margin:0">Practice sessions {{ child.first_name }} has done on TOKLAK, and the topics to work on.</p></div></div>
+<div class="grid grid-2">
+<div class="card"><h3 style="margin-top:0">Recent practice</h3>{% for s in recent %}<div class="small"><a href="{% url 'practice:result' s.pk %}">{{ s.finished_at|date:"j M" }} · {{ s.bank.subject.name }}</a>: {{ s.percent }}%</div>{% empty %}<p class="small muted">No practice yet.</p>{% endfor %}</div>
+<div class="card"><h3 style="margin-top:0">Topics to work on</h3>{% for w in weak %}<div class="small">{{ w.subject }}: <strong>{{ w.topic }}</strong> ({{ w.rate }}% right)</div>{% empty %}<p class="small muted">Nothing stands out yet.</p>{% endfor %}</div>
+</div>
+{% endblock %}

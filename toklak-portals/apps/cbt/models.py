@@ -13,6 +13,11 @@ class QuestionBank(TenantScopedModel):
     subject = models.ForeignKey("academics.Subject", on_delete=models.CASCADE, related_name="question_banks")
     name = models.CharField(max_length=120, help_text='e.g. "JSS 1 Mathematics" or "WAEC Biology practice"')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    # Exam practice: students may practise on this bank any time, with corrections.
+    EXAMS = [("", "School practice"), ("waec", "WAEC (SSCE)"), ("neco", "NECO"), ("bece", "BECE (Junior WAEC)"),
+             ("jamb", "JAMB (UTME)")]
+    practice_open = models.BooleanField(default=False)
+    practice_exam = models.CharField(max_length=6, choices=EXAMS, blank=True)
 
     class Meta:
         ordering = ["subject__name", "name"]

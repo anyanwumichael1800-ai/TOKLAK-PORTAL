@@ -16,6 +16,11 @@
   <div class="grid grid-2"><div class="field"><label>Correct</label><select name="correct">{% for L in letters %}<option>{{ L }}</option>{% endfor %}</select></div><div class="field"><label>Marks</label><input type="number" name="marks" value="1" min="1" max="20"></div></div>
   <div class="field"><label>Topic</label><input name="topic"></div><div class="field"><label>Explanation (shown in corrections)</label><input name="explanation"></div>
   <button class="btn btn-primary">Add</button></form>
+<form method="post" action="{% url 'practice:bank_settings' b.pk %}" class="card" style="margin-bottom:1rem">{% csrf_token %}<h2>Exam practice</h2>
+  <p class="small muted">Let students practise on this bank any time, with corrections. Don't use a bank you'll use for a real test or exam: students will see the answers.</p>
+  <div class="field"><label>Exam style</label><select name="exam">{% for k, v in b.EXAMS %}<option value="{{ k }}" {% if b.practice_exam == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+  <label class="small"><input type="checkbox" name="open" value="1" {% if b.practice_open %}checked{% endif %}> Open for practice</label>
+  <div style="margin-top:.5rem"><button class="btn btn-sm">Save</button>{% if b.practice_open %} <span class="badge badge-info">Open</span>{% endif %}</div></form>
 <form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<input type="hidden" name="action" value="import"><h2>Import from CSV</h2>
   <p class="small muted">Columns: question, A, B, C, D, E (optional), answer (letter), marks, topic, explanation.</p>
   <input type="file" name="file" accept=".csv" required> <button class="btn btn-sm">Import</button></form>

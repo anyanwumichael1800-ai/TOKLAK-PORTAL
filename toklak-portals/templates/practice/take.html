@@ -1,0 +1,16 @@
+{% extends "app_base.html" %}
+{% load static %}
+{% block page_title %}Practice: {{ s.bank.subject.name }}{% endblock %}
+{% block content %}
+<div class="cbt-bar" id="prac" data-seconds="{% if seconds_left is not None %}{{ seconds_left }}{% endif %}">
+  <strong>{{ s.bank.subject.name }} practice</strong><span class="spacer"></span><span id="prac-answered">0</span>/{{ paper|length }} answered{% if seconds_left is not None %} · <span class="cbt-timer" id="prac-timer">--:--</span>{% endif %}
+</div>
+{% if s.topic %}<p class="small muted">{{ s.topic }}</p>{% endif %}
+<form method="post" id="prac-form">{% csrf_token %}
+{% for q in paper %}<div class="card cbt-q" style="margin-bottom:.8rem"><div><strong>{{ q.n }}.</strong> <span style="white-space:pre-wrap">{{ q.text }}</span></div>
+  {% for o in q.options %}<label class="cbt-opt"><input type="radio" name="q{{ q.id }}" value="{{ o.pos }}"> <b>{{ o.letter }}.</b> {{ o.text }}</label>{% endfor %}
+</div>{% endfor %}
+<button class="btn btn-primary" onclick="return confirm('Finish and see your corrections?')">Finish and see corrections</button>
+</form>
+<script defer src="{% static 'js/practice.js' %}"></script>
+{% endblock %}

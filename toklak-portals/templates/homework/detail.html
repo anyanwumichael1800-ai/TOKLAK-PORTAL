@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ hw.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'homework:home' %}">Homework</a></div><h1>{{ hw.title }}</h1>
+<p class="muted small" style="margin:0">{{ hw.school_class.name }} · {{ hw.subject.name }} · due {{ hw.due_at|date:"D j M Y, H:i" }}{% if hw.max_score %} · out of {{ hw.max_score }}{% endif %} · {{ handed }} of {{ rows|length }} handed in</p></div>
+<div style="display:flex;gap:.5rem">{% if not hw.cancelled_at %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="remind"><button class="btn">Remind those who haven't handed in</button></form>
+<form method="post" onsubmit="return confirm('Cancel this homework?')">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="btn">Cancel</button></form>{% endif %}</div></div>
+{% if hw.instructions or hw.attachment %}<div class="card" style="margin-bottom:1rem">{% if hw.instructions %}<div style="white-space:pre-wrap">{{ hw.instructions }}</div>{% endif %}{% if hw.attachment %}<p><a href="{% url 'file' hw.attachment_id %}" target="_blank">Worksheet: {{ hw.attachment.original_name }}</a></p>{% endif %}</div>{% endif %}
+{% for r in rows %}<div class="card" style="margin-bottom:.6rem">
+  <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap"><strong>{{ r.student.full_name }}</strong>
+  <span class="small">{% if r.sub %}Handed in {{ r.sub.submitted_at|date:"j M H:i" }}{% if r.sub.is_late %} <span class="badge badge-warn">Late</span>{% endif %}{% if r.sub.marked_at %} · <span class="badge badge-ok">Marked{% if r.sub.score is not None %} {{ r.sub.score }}{% if hw.max_score %}/{{ hw.max_score }}{% endif %}{% endif %}</span>{% endif %}{% elif past_due %}<span class="badge badge-bad">Not handed in</span>{% else %}<span class="muted">Not yet</span>{% endif %}</span></div>
+  {% if r.sub %}{% if r.sub.text %}<div class="small" style="white-space:pre-wrap;margin:.4rem 0">{{ r.sub.text }}</div>{% endif %}{% if r.sub.file %}<p class="small"><a href="{% url 'file' r.sub.file_id %}" target="_blank">Attachment: {{ r.sub.file.original_name }}</a></p>{% endif %}
+  <form method="post" class="inline-form" style="margin-top:.4rem">{% csrf_token %}<input type="hidden" name="action" value="mark"><input type="hidden" name="submission" value="{{ r.sub.pk }}">
+    {% if hw.max_score %}<input type="number" name="score" min="0" max="{{ hw.max_score }}" value="{{ r.sub.score|default_if_none:'' }}" style="width:5.5rem" placeholder="Score">{% endif %}
+    <input name="feedback" value="{{ r.sub.feedback }}" placeholder="Feedback for the student" style="flex:1;min-width:200px"><button class="btn btn-sm btn-primary">{% if r.sub.marked_at %}Update{% else %}Mark{% endif %}</button></form>{% endif %}
+</div>{% endfor %}
+{% endblock %}

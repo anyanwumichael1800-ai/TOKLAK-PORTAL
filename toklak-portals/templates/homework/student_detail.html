@@ -1,0 +1,21 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ hw.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'homework:home' %}">My homework</a></div><h1>{{ hw.title }}</h1>
+<p class="muted small" style="margin:0">{{ hw.subject.name }} · due {{ hw.due_at|date:"D j M Y, H:i" }}{% if hw.max_score %} · out of {{ hw.max_score }}{% endif %}</p></div></div>
+<div class="card" style="margin-bottom:1rem">{% if hw.instructions %}<div style="white-space:pre-wrap">{{ hw.instructions }}</div>{% else %}<p class="muted">No extra instructions.</p>{% endif %}
+{% if hw.attachment %}<p><a class="btn btn-sm" href="{% url 'file' hw.attachment_id %}" target="_blank">Open worksheet</a></p>{% endif %}</div>
+{% if sub.marked_at %}
+<div class="card" style="border-left:4px solid var(--ok)"><h2 style="margin-top:0">Marked{% if sub.score is not None %}: {{ sub.score }}{% if hw.max_score %}/{{ hw.max_score }}{% endif %}{% endif %}</h2>
+{% if sub.feedback %}<p style="white-space:pre-wrap"><strong>Teacher's feedback:</strong> {{ sub.feedback }}</p>{% endif %}
+{% if sub.text %}<div class="small muted" style="white-space:pre-wrap">{{ sub.text }}</div>{% endif %}</div>
+{% else %}
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<h2 style="margin-top:0">{% if sub %}Change your answer{% else %}Hand in{% endif %}</h2>
+  {% if sub %}<p class="small muted">Handed in {{ sub.submitted_at|date:"j M H:i" }}{% if sub.is_late %} (late){% endif %}.{% if sub.file %} Attached: {{ sub.file.original_name }}.{% endif %}</p>{% endif %}
+  {% if now > hw.due_at %}<p class="small" style="color:var(--bad)">The due date has passed.{% if hw.allow_late %} You can still hand in; it will show as late.{% endif %}</p>{% endif %}
+  <div class="field"><label>Your answer</label><textarea name="text" rows="8">{{ sub.text|default:"" }}</textarea></div>
+  <div class="field"><label>Photo of your work or a PDF (optional)</label><input type="file" name="file" accept="image/*,.pdf" capture="environment"></div>
+  <button class="btn btn-primary">{% if sub %}Update{% else %}Hand in{% endif %}</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -989,6 +989,36 @@ _add("faq-whatsapp-omega", "Can I ask Omega about my child on WhatsApp?", "faq",
      Omega only reads your own children's information, and only what the school shares with you. It can't change anything, and fees are still paid to the school directly. Messages are not stored. Send UNLINK to stop, or press Unlink WhatsApp on the same page.
      """)
 
+_add("tutorial-homework", "Set, collect and mark homework", "tutorial", "academics", ("teacher", "principal", "head_admin", "admin", "student", "parent"),
+     "Teachers set homework, students hand in text or a photo, teachers mark with feedback.",
+     """
+     Teachers: open Learning, then Homework. Choose the class and subject (only the ones you teach), write a title and instructions, set the due date, and optionally a score ("out of") and a worksheet photo or PDF. Tick Tell parents too if you want parents told. Students are notified at once.
+
+     Open a homework to see who has handed in. Type a score and feedback and press Mark; the student and parents are told. Press Remind those who haven't handed in to nudge students and their parents (once a day).
+
+     Students: open My homework, open the homework, write your answer or take a photo of your work, and press Hand in. You can change it until your teacher marks it. Late work is allowed unless your teacher switched it off.
+
+     Parents: open Homework to see what is due, what was handed in, and the marks and feedback (where the school shares results with you).
+     """)
+
+_add("tutorial-exam-practice", "Exam practice for WAEC, NECO, BECE and JAMB", "tutorial", "academics", ("teacher", "principal", "head_admin", "admin", "student", "parent"),
+     "Teachers open a question bank for practice; students practise with corrections and Omega explanations.",
+     """
+     Teachers: in CBT, open a question bank (you can ask Omega to write questions into it), choose the exam style (WAEC, NECO, BECE, JAMB or school practice) and tick Open for practice. Use a separate bank from your real tests and exams, because students see the answers after practising. A bank used in a published test or exam can't be opened until that test is closed.
+
+     Students: open Exam practice, choose a subject, how many questions and whether to use a timer, then Start practice. At the end you see your score, your score by topic, and corrections. Press Explain with Omega on any question you got wrong. Topics to work on lists your weakest topics; press Practise weak topics to drill them.
+
+     Teachers see each class's practice and the hardest topics on the Exam practice page. Parents see their child's recent practice and topics to work on.
+     """)
+
+_add("tutorial-early-warning", "Use the early-warning list", "tutorial", "academics", ("teacher", "principal", "head_admin", "admin"),
+     "See students who may need support, and record your follow-up.",
+     """
+     Open Learning, then Early warning. It lists students in your classes who may need support this term: attendance under 90% (serious under 80%), 3 or more absences in two weeks, an average under 50% (serious under 40%) or 10+ points down on last term, or 3 or more homework not handed in over 30 days. Students with three or more of these are serious.
+
+     Treat it as a prompt for a conversation, not a judgement. After you act, write a short note (for example "called mother, extra lessons on Tuesdays") and press Save. Tick Ask parents to contact the school to send the parents a polite message. Notes are shared with other staff who can see that student.
+     """)
+
 _add("faq-parent-join", "How does a parent join? Can parents sign up by themselves?", "faq", "familylink", (),
      "Parents join only from the school's invitation.",
      """

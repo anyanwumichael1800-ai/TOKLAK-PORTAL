@@ -1,0 +1,18 @@
+{% extends "app_base.html" %}
+{% block page_title %}Practice result{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'practice:home' %}">Exam practice</a></div><h1>{{ s.bank.subject.name }}</h1>
+<p class="muted small" style="margin:0">{{ s.student.full_name }} · {{ s.bank.name }}{% if s.topic %} · {{ s.topic }}{% endif %} · {{ s.finished_at|date:"j M Y H:i" }}</p></div>
+{% if own %}<form method="post" action="{% url 'practice:start' %}">{% csrf_token %}<input type="hidden" name="bank" value="{{ s.bank.pk }}"><input type="hidden" name="count" value="{{ review|length }}"><button class="btn btn-primary">Practise again</button></form>{% endif %}</div>
+<div class="grid grid-2" style="margin-bottom:1rem">
+<div class="card kpi"><div class="label">Score</div><div class="value">{{ s.score }} / {{ s.max_score }}</div><div class="small muted">{{ s.percent }}%</div></div>
+<div class="card"><h3 style="margin-top:0">By topic</h3>{% for t in topics %}<div class="small">{{ t.topic }}: {{ t.right }}/{{ t.total }} <span class="muted">({{ t.rate }}%)</span></div>{% endfor %}</div>
+</div>
+{% for r in review %}<div class="card" id="q{{ r.id }}" style="margin-bottom:.6rem;border-left:4px solid {% if r.right %}var(--ok){% else %}var(--bad){% endif %}"><div><strong>{{ r.n }}.</strong> <span style="white-space:pre-wrap">{{ r.text }}</span>{% if r.topic %} <span class="small muted">· {{ r.topic }}</span>{% endif %}</div>
+<ol type="A" class="small" style="margin:.3rem 0 .2rem 1.2rem">{% for o in r.options %}<li style="{% if forloop.counter0 == r.correct %}font-weight:700;color:var(--ok){% elif forloop.counter0 == r.chosen %}color:var(--bad);text-decoration:line-through{% endif %}">{{ o }}</li>{% endfor %}</ol>
+{% if r.chosen is None %}<div class="small muted">Not answered.</div>{% endif %}
+{% if r.explanation %}<div class="small"><strong>Teacher's note:</strong> {{ r.explanation }}</div>{% endif %}
+{% if r.omega %}<div class="small" style="white-space:pre-wrap;margin-top:.3rem"><strong>✦ Omega:</strong> {{ r.omega }}</div>
+{% elif own and not r.right %}<form method="post" action="{% url 'practice:explain' s.pk r.id %}" style="margin-top:.4rem">{% csrf_token %}<button class="btn btn-sm">✦ Explain with Omega</button></form>{% endif %}
+</div>{% endfor %}
+{% endblock %}

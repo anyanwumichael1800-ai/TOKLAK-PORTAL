@@ -1,0 +1,27 @@
+{% extends "app_base.html" %}
+{% block page_title %}Early warning{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Early warning</h1>
+<p class="muted" style="margin:0">Students who may need support this term, because of attendance, results or missed homework. These are prompts for a conversation, not judgements.</p></div></div>
+<div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">
+  <div class="card kpi" style="min-width:180px"><div class="label">Need attention</div><div class="value">{{ rows|length }}</div><div class="small muted">{{ high }} serious</div></div>
+  <form method="get"><label>Class <select name="class" onchange="this.form.submit()"><option value="">All my classes</option>{% for pk, name in classes %}<option value="{{ pk }}" {% if cls == pk|stringformat:'s' %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></form>
+</div>
+{% for r in rows %}
+<div class="card" style="margin-bottom:.7rem;border-left:4px solid {% if r.level == 'high' %}var(--bad){% else %}var(--warn, #F59E0B){% endif %}">
+  <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+    <div><strong><a href="{% url 'students:detail' r.student.pk %}">{{ r.student.full_name }}</a></strong> <span class="small muted">· {{ r.school_class.name }}</span>
+      {% if r.level == 'high' %}<span class="badge badge-bad">Serious</span>{% else %}<span class="badge badge-warn">Watch</span>{% endif %}
+      <ul class="small" style="margin:.3rem 0 0 1.1rem">{% for reason in r.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+      {% if r.followup %}<p class="small muted" style="margin:.3rem 0 0">Last follow-up {{ r.followup.created_at|date:"j M" }} by {{ r.followup.by.full_name|default:"staff" }}: {{ r.followup.note }}</p>{% endif %}
+    </div>
+    <form method="post" action="{% url 'earlywarning:followup' r.student.pk %}" style="min-width:260px;flex:1;max-width:420px">{% csrf_token %}
+      <input name="note" placeholder="Follow-up note (e.g. called mother, extra lessons)" style="width:100%">
+      <div style="display:flex;gap:.5rem;align-items:center;margin-top:.3rem"><label class="small"><input type="checkbox" name="ask_parents" value="1"> Ask parents to contact the school</label><button class="btn btn-sm btn-primary">Save</button></div>
+    </form>
+  </div>
+</div>
+{% empty %}
+<div class="card"><p>✅ No students flagged right now in your classes.</p></div>
+{% endfor %}
+{% endblock %}

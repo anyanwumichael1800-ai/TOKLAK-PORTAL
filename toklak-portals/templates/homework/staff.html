@@ -1,0 +1,25 @@
+{% extends "app_base.html" %}
+{% block page_title %}Homework{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Homework</h1><p class="muted" style="margin:0">Set homework, see who handed in, mark it and send feedback.</p></div></div>
+<div class="grid side-layout wide">
+<div class="card"><table class="table"><thead><tr><th>Due</th><th>Class · Subject</th><th>Title</th><th>Handed in</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.hw.due_at|date:"D j M, H:i" }}</td><td>{{ r.hw.school_class.name }} · {{ r.hw.subject.name }}</td>
+<td><a href="{% url 'homework:detail' r.hw.pk %}">{{ r.hw.title }}</a>{% if r.hw.cancelled_at %} <span class="badge">Cancelled</span>{% endif %}</td><td>{{ r.handed }}</td></tr>
+{% empty %}<tr><td colspan="4" class="muted">No homework yet.</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<h2 style="margin-top:0">Set homework</h2>
+{% if pairs %}
+  <div class="field"><label>Class and subject</label><select name="pair" required onchange="var v=this.value.split(':');this.form.school_class.value=v[0];this.form.subject.value=v[1]">
+    <option value="">Choose…</option>{% for p in pairs %}<option value="{{ p.school_class_id }}:{{ p.subject_id }}">{{ p.school_class.name }} · {{ p.subject.name }}</option>{% endfor %}</select>
+    <input type="hidden" name="school_class"><input type="hidden" name="subject"></div>
+  <div class="field"><label>Title</label><input name="title" required maxlength="160" placeholder="e.g. Exercise 4.2, questions 1–10"></div>
+  <div class="field"><label>Instructions</label><textarea name="instructions" rows="4"></textarea></div>
+  <div class="grid grid-2"><div class="field"><label>Due</label><input type="datetime-local" name="due_at" required value="{{ default_due|date:'Y-m-d\TH:i' }}"></div>
+  <div class="field"><label>Out of (optional)</label><input type="number" name="max_score" min="1" max="100"></div></div>
+  <div class="field"><label>Worksheet (photo or PDF, optional)</label><input type="file" name="attachment" accept="image/*,.pdf"></div>
+  <label class="small"><input type="checkbox" name="allow_late" value="1" checked> Accept late work</label><br>
+  <label class="small"><input type="checkbox" name="tell_parents" value="1"> Tell parents too</label>
+  <div style="margin-top:.6rem"><button class="btn btn-primary">Set homework</button></div>
+{% else %}<p class="small muted">You aren't assigned to teach any class subjects yet. Ask your school to assign you in Academics.</p>{% endif %}
+</form></div>
+{% endblock %}

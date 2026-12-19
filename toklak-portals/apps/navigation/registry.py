@@ -178,6 +178,8 @@ ACTION_PERMISSIONS = {
     "attendance.take": "Take registers for classes you lead or teach",
     "attendance.manage": "Take and correct any class's register; view all attendance",
     "results.enter": "Enter scores for subjects you teach",
+    "homework.set": "Set and mark homework for subjects you teach",
+    "earlywarning.view": "See the early-warning list for classes you lead or teach (all classes with academics.manage)",
     "results.manage": "Set up grading and assessment components; enter any scores",
     "results.approve": "Approve, return, publish and reopen results",
     "results.view_all": "View every class's results and report cards",
@@ -243,7 +245,8 @@ ROLE_TEMPLATES = {
                                                        "attendance.manage", "results.manage",
                                                        "results.approve", "results.view_all",
                                                        "announcements.post", "connect.moderate",
-                                                       "events.manage", "activities.review", "lessonnotes.review")
+                                                       "events.manage", "activities.review", "lessonnotes.review",
+                                                       "homework.set", "earlywarning.view")
         + _views("library", "clubs", "certificates", "facilities", "procurement", "security", "transport",
                  "boarding", "hr", "clocking") + ("clubs.manage", "complaints.manage", "certificates.manage",
                                                  "procurement.manage", "facilities.manage", "clocking.manage"),
@@ -253,7 +256,7 @@ ROLE_TEMPLATES = {
         "permissions": _BASE + _views("academics", "students", "attendance", "classroom_activity",
                                       "school_connect", "events", "ai_workspace", "library", "clubs", "hr",
                                       "facilities")
-        + ("attendance.take", "results.enter", "activities.post"),
+        + ("attendance.take", "results.enter", "activities.post", "homework.set", "earlywarning.view"),
     },
     "parent": {
         "name": "Parent / Guardian",

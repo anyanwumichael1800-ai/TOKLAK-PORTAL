@@ -50,6 +50,23 @@ def _personal_items(request, group, current):
         url = reverse("familylink:bus_pass")
         out.append({"module": SimpleNamespace(icon="⛟", name=_("My bus pass"), phase=""), "url": url,
                     "ready": True, "active": current.startswith(url)})
+    if group == "Learning" and m.has_perm("academics.view"):
+        is_student = own_student_record(request.user, request.school) is not None
+        is_parent = guardian_record(request.user, request.school) is not None
+        staff = m.has_perm("homework.set") or m.has_perm("academics.manage")
+        if is_student or staff or is_parent:
+            url = reverse("homework:home")
+            out.append({"module": SimpleNamespace(icon="✍", name=_("My homework") if is_student else _("Homework"),
+                                                  phase=""), "url": url, "ready": True,
+                        "active": current.startswith(url)})
+        if is_student or staff or is_parent:
+            url = reverse("practice:home")
+            out.append({"module": SimpleNamespace(icon="✓", name=_("Exam practice"), phase=""), "url": url,
+                        "ready": True, "active": current.startswith(url)})
+        if m.has_perm("earlywarning.view"):
+            url = reverse("earlywarning:home")
+            out.append({"module": SimpleNamespace(icon="⚑", name=_("Early warning"), phase=""), "url": url,
+                        "ready": True, "active": current.startswith(url)})
     if group == "Operations" and m.has_perm("transport.trips"):
         url = reverse("ops:bus_trips")
         out.append({"module": SimpleNamespace(icon="⛟", name=_("Bus trips"), phase=""), "url": url,

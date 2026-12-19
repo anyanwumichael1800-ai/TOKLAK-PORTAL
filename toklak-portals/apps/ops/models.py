@@ -269,6 +269,8 @@ class PurchaseRequest(TenantScopedModel):
     status = models.CharField(max_length=10, default=SUBMITTED)
     decided_by = models.ForeignKey(USER, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     note = models.CharField(max_length=300, blank=True)
+    budget = models.ForeignKey("Budget", null=True, blank=True, on_delete=models.SET_NULL, related_name="requests",
+                               help_text="Which budget pays for it (optional)")
 
     class Meta:
         ordering = ["-created_at"]
@@ -367,6 +369,456 @@ class Complaint(TenantScopedModel):
     response = models.TextField(blank=True)
     handled_by = models.ForeignKey(USER, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     resolved_at = models.DateTimeField(null=True, blank=True)
+    assigned_to = models.ForeignKey(USER, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    escalated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["status", "-created_at"]
+
+
+# ================================================================ 0.12: completing the operations modules
+def _tag():
+    return secrets.token_hex(3).upper()
+
+
+# ---------------------------------------------------------------- Library
+class Reservation(TenantScopedModel):
+    WAITING, READY, COLLECTED, CANCELLED = "waiting", "ready", "collected", "cancelled"
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="reservations")
+    student = models.ForeignKey(STUDENT, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    reserved_by = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+    status = models.CharField(max_length=10, default=WAITING)
+
+    class Meta:
+        ordering = ["status", "created_at"]
+
+
+class DigitalResource(TenantScopedModel):
+    KINDS = [("ebook", "E-book / PDF"), ("video", "Video"), ("website", "Website"), ("past", "Past questions"),
+             ("audio", "Audio"), ("other", "Other")]
+    title = models.CharField(max_length=200)
+    kind = models.CharField(max_length=8, choices=KINDS, default="ebook")
+    link = models.URLField(max_length=500)
+    subject = models.CharField(max_length=80, blank=True)
+    for_classes = models.CharField("For classes", max_length=120, blank=True, help_text="e.g. SS 1–SS 3")
+    description = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["subject", "title"]
+
+
+class LibraryCard(TenantScopedModel):
+    student = models.ForeignKey(STUDENT, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    staff = models.ForeignKey(USER, null=True, blank=True, on_delete=models.CASCADE, related_name="+",
+                              help_text="A staff member (leave empty for a student)")
+    number = models.CharField(max_length=12, default=_tag, editable=False)
+    max_loans = models.PositiveSmallIntegerField("Books at a time", default=3)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["school", "number"], name="uniq_library_card")]
+
+
+# ---------------------------------------------------------------- Transport
+class VehicleService(TenantScopedModel):
+    KINDS = [("service", "Routine service"), ("repair", "Repair"), ("inspection", "Inspection / roadworthiness"),
+             ("licence", "Licence / insurance renewal"), ("tyres", "Tyres"), ("other", "Other")]
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="services")
+    kind = models.CharField(max_length=10, choices=KINDS)
+    done_on = models.DateField()
+    next_due = models.DateField(null=True, blank=True)
+    garage = models.CharField(max_length=120, blank=True)
+    cost_kobo = models.BigIntegerField(default=0)
+    notes = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-done_on"]
+
+
+class TransportFee(TenantScopedModel):
+    route = models.OneToOneField(Route, on_delete=models.CASCADE, related_name="fee")
+    amount_kobo = models.BigIntegerField("Fee per term (₦)")
+    last_billed_term = models.ForeignKey("academics.Term", null=True, blank=True, on_delete=models.SET_NULL,
+                                         related_name="+", editable=False)
+
+
+# ---------------------------------------------------------------- Boarding
+class Exeat(TenantScopedModel):
+    REQUESTED, APPROVED, OUT, RETURNED, REJECTED = "requested", "approved", "out", "returned", "rejected"
+    student = models.ForeignKey(STUDENT, on_delete=models.CASCADE, related_name="+")
+    leaving_on = models.DateField()
+    returning_on = models.DateField()
+    reason = models.CharField(max_length=200)
+    collected_by = models.CharField("Who is collecting", max_length=120, blank=True)
+    status = models.CharField(max_length=10, default=REQUESTED)
+    left_at = models.DateTimeField(null=True, blank=True)
+    returned_at = models.DateTimeField(null=True, blank=True)
+    recorded_by = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-leaving_on"]
+
+
+class BoardingVisit(TenantScopedModel):
+    student = models.ForeignKey(STUDENT, on_delete=models.CASCADE, related_name="+")
+    visitor_name = models.CharField(max_length=120)
+    relationship = models.CharField(max_length=60, blank=True)
+    phone = models.CharField(max_length=20, blank=True)
+    arrived_at = models.DateTimeField(null=True, blank=True)
+    left_at = models.DateTimeField(null=True, blank=True)
+    recorded_by = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["left_at", "-arrived_at"]
+
+
+class BoardingWelfare(TenantScopedModel):
+    student = models.ForeignKey(STUDENT, on_delete=models.CASCADE, related_name="+")
+    concern = models.CharField(max_length=300)
+    action = models.CharField("Action taken", max_length=300, blank=True)
+    follow_up_on = models.DateField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    recorded_by = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["closed_at", "-created_at"]
+
+
+class BoardingFee(TenantScopedModel):
+    house = models.OneToOneField(House, on_delete=models.CASCADE, related_name="fee")
+    amount_kobo = models.BigIntegerField("Fee per term (₦)")
+    last_billed_term = models.ForeignKey("academics.Term", null=True, blank=True, on_delete=models.SET_NULL,
+                                         related_name="+", editable=False)
+
+
+# ---------------------------------------------------------------- Facilities
+class Building(TenantScopedModel):
+    KINDS = [("classroom", "Classroom block"), ("lab", "Laboratory"), ("hostel", "Hostel"), ("office", "Offices"),
+             ("hall", "Hall"), ("library", "Library"), ("sports", "Sports"), ("other", "Other")]
+    name = models.CharField(max_length=100)
+    kind = models.CharField(max_length=10, choices=KINDS, default="classroom")
+    floors = models.PositiveSmallIntegerField(default=1)
+    notes = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Space(TenantScopedModel):
+    KINDS = [("classroom", "Classroom"), ("lab", "Laboratory"), ("office", "Office"), ("store", "Store room"),
+             ("toilet", "Toilet"), ("other", "Other")]
+    building = models.ForeignKey(Building, on_delete=models.CASCADE, related_name="spaces")
+    name = models.CharField(max_length=80)
+    kind = models.CharField(max_length=10, choices=KINDS, default="classroom")
+    capacity = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["building__name", "name"]
+
+    def __str__(self):
+        return f"{self.building.name} · {self.name}"
+
+
+class Asset(TenantScopedModel):
+    CATEGORIES = [("equipment", "Equipment"), ("furniture", "Furniture"), ("ict", "Computers & ICT"),
+                  ("lab", "Lab equipment"), ("sports", "Sports equipment"), ("generator", "Generator / power"),
+                  ("vehicle", "Vehicle"), ("other", "Other")]
+    CONDITIONS = [("good", "Good"), ("fair", "Fair"), ("poor", "Poor"), ("broken", "Broken"),
+                  ("disposed", "Disposed")]
+    name = models.CharField(max_length=120)
+    tag = models.CharField("Asset tag", max_length=12, default=_tag, editable=False)
+    category = models.CharField(max_length=10, choices=CATEGORIES, default="equipment")
+    location = models.ForeignKey(Space, null=True, blank=True, on_delete=models.SET_NULL, related_name="assets")
+    quantity = models.PositiveIntegerField(default=1)
+    condition = models.CharField(max_length=9, choices=CONDITIONS, default="good")
+    purchased_on = models.DateField(null=True, blank=True)
+    cost_kobo = models.BigIntegerField(default=0)
+    custodian = models.ForeignKey(USER, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["category", "name"]
+        constraints = [models.UniqueConstraint(fields=["school", "tag"], name="uniq_asset_tag")]
+
+    def __str__(self):
+        return f"{self.name} ({self.tag})"
+
+
+class PreventiveTask(TenantScopedModel):
+    title = models.CharField(max_length=160, help_text="e.g. Service the generator")
+    asset = models.ForeignKey(Asset, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    every_days = models.PositiveSmallIntegerField("Every (days)", default=90)
+    next_due = models.DateField()
+    last_done = models.DateField(null=True, blank=True, editable=False)
+    assigned_to = models.ForeignKey(USER, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["next_due"]
+
+
+class Inspection(TenantScopedModel):
+    RATINGS = [("good", "Good"), ("attention", "Needs attention"), ("unsafe", "Unsafe")]
+    area = models.CharField(max_length=160, help_text="e.g. Science lab, fire extinguishers, kitchen")
+    inspected_on = models.DateField()
+    rating = models.CharField(max_length=10, choices=RATINGS, default="good")
+    findings = models.TextField(blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    inspector = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-inspected_on"]
+
+
+# ---------------------------------------------------------------- Health (restricted)
+class MedicationGiven(TenantScopedModel):
+    student = models.ForeignKey(STUDENT, on_delete=models.CASCADE, related_name="+")
+    medicine = models.CharField(max_length=120)
+    dose = models.CharField(max_length=60)
+    given_at = models.DateTimeField(null=True, blank=True)
+    parent_consent = models.BooleanField("Parent's consent on file", default=False)
+    notes = models.CharField(max_length=200, blank=True)
+    given_by = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-given_at"]
+
+
+class NurseNote(TenantScopedModel):
+    student = models.ForeignKey(STUDENT, on_delete=models.CASCADE, related_name="+")
+    note = models.TextField()
+    by = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class WelfareCase(TenantScopedModel):
+    OPEN, MONITORING, CLOSED = "open", "monitoring", "closed"
+    CATEGORIES = [("wellbeing", "Wellbeing"), ("family", "Family circumstances"), ("attendance", "Attendance"),
+                  ("bullying", "Bullying"), ("health", "Health"), ("other", "Other")]
+    student = models.ForeignKey(STUDENT, on_delete=models.CASCADE, related_name="+")
+    category = models.CharField(max_length=10, choices=CATEGORIES)
+    concern = models.TextField()
+    plan = models.TextField("Plan / next steps", blank=True)
+    lead = models.ForeignKey(USER, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    status = models.CharField(max_length=10, default=OPEN)
+    opened_by = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["status", "-created_at"]
+
+
+class SupportPlan(TenantScopedModel):
+    student = models.ForeignKey(STUDENT, on_delete=models.CASCADE, related_name="+")
+    need = models.CharField("Need / condition", max_length=200)
+    plan = models.TextField("What staff should do")
+    review_on = models.DateField(null=True, blank=True)
+    written_by = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["review_on"]
+
+
+# ---------------------------------------------------------------- Security
+class Incident(TenantScopedModel):
+    KINDS = [("accident", "Accident / injury"), ("fight", "Fight"), ("theft", "Theft / loss"),
+             ("trespass", "Trespass / intruder"), ("damage", "Damage"), ("fire", "Fire"), ("other", "Other")]
+    title = models.CharField(max_length=160)
+    kind = models.CharField(max_length=10, choices=KINDS)
+    occurred_at = models.DateTimeField(null=True, blank=True)
+    location = models.CharField(max_length=120, blank=True)
+    description = models.TextField()
+    people_involved = models.CharField(max_length=300, blank=True)
+    action_taken = models.TextField(blank=True)
+    status = models.CharField(max_length=8, default="open")
+    reported_by = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["status", "-occurred_at"]
+
+
+class EmergencyProcedure(TenantScopedModel):
+    KINDS = [("fire", "Fire"), ("evacuation", "Evacuation"), ("lockdown", "Lockdown / intruder"),
+             ("medical", "Medical emergency"), ("weather", "Storm / flood"), ("other", "Other")]
+    title = models.CharField(max_length=160)
+    kind = models.CharField(max_length=10, choices=KINDS)
+    steps = models.TextField(help_text="One step per line")
+    assembly_point = models.CharField(max_length=120, blank=True)
+    contacts = models.CharField("Emergency numbers", max_length=200, blank=True)
+    last_drill_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["kind", "title"]
+
+
+# ---------------------------------------------------------------- HR
+class JobOpening(TenantScopedModel):
+    title = models.CharField(max_length=160)
+    department = models.CharField(max_length=80, blank=True)
+    description = models.TextField(blank=True)
+    closes_on = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=8, default="open")
+
+    class Meta:
+        ordering = ["status", "-created_at"]
+
+    def __str__(self):
+        return self.title
+
+
+class Applicant(TenantScopedModel):
+    STAGES = [("applied", "Applied"), ("shortlisted", "Shortlisted"), ("interview", "Interview"),
+              ("offered", "Offered"), ("hired", "Hired"), ("rejected", "Not successful")]
+    opening = models.ForeignKey(JobOpening, on_delete=models.CASCADE, related_name="applicants")
+    name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(blank=True)
+    qualifications = models.CharField(max_length=300, blank=True)
+    stage = models.CharField(max_length=12, choices=STAGES, default="applied")
+    notes = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["opening", "stage", "name"]
+
+
+class Contract(TenantScopedModel):
+    KINDS = [("permanent", "Permanent"), ("contract", "Fixed-term contract"), ("part_time", "Part-time"),
+             ("probation", "Probation"), ("nysc", "NYSC corps member"), ("intern", "Intern")]
+    staff = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    kind = models.CharField(max_length=10, choices=KINDS)
+    job_title = models.CharField(max_length=120)
+    start_date = models.DateField()
+    end_date = models.DateField(null=True, blank=True)
+    notes = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["end_date"]
+
+
+class Benefit(TenantScopedModel):
+    staff = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    name = models.CharField(max_length=120, help_text="e.g. Health insurance (HMO), housing, free tuition for a child")
+    value_kobo = models.BigIntegerField("Value per month (₦)", default=0)
+    notes = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["staff__full_name", "name"]
+
+
+class PerformanceReview(TenantScopedModel):
+    staff = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    period = models.CharField(max_length=60, help_text="e.g. First term 2026/2027")
+    rating = models.PositiveSmallIntegerField("Overall rating (1–5)", default=3)
+    strengths = models.TextField(blank=True)
+    improvements = models.TextField("Areas to improve", blank=True)
+    goals = models.TextField("Goals for next period", blank=True)
+    reviewer = models.ForeignKey(USER, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class Training(TenantScopedModel):
+    staff = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="+")
+    title = models.CharField(max_length=160)
+    provider = models.CharField(max_length=120, blank=True)
+    attended_on = models.DateField()
+    hours = models.PositiveSmallIntegerField(default=0)
+    certificate = models.CharField("Certificate / reference", max_length=120, blank=True)
+
+    class Meta:
+        ordering = ["-attended_on"]
+
+
+# ---------------------------------------------------------------- Procurement
+class Supplier(TenantScopedModel):
+    name = models.CharField(max_length=140)
+    contact_person = models.CharField(max_length=120, blank=True)
+    phone = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(blank=True)
+    supplies = models.CharField("What they supply", max_length=200, blank=True)
+    address = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Budget(TenantScopedModel):
+    name = models.CharField(max_length=120, help_text="e.g. Science lab, ICT, Sports")
+    period = models.CharField(max_length=60, help_text="e.g. 2026/2027 session")
+    amount_kobo = models.BigIntegerField("Budget (₦)")
+
+    class Meta:
+        ordering = ["period", "name"]
+
+    def __str__(self):
+        return f"{self.name} ({self.period})"
+
+
+# ---------------------------------------------------------------- Clubs
+class ClubSession(TenantScopedModel):
+    KINDS = [("training", "Training / practice"), ("meeting", "Meeting"), ("match", "Match / game"),
+             ("trip", "Trip / outing")]
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="sessions")
+    kind = models.CharField(max_length=8, choices=KINDS, default="training")
+    date = models.DateField()
+    start_time = models.TimeField(null=True, blank=True)
+    venue = models.CharField(max_length=120, blank=True)
+    notes = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-date"]
+
+
+class Competition(TenantScopedModel):
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="competitions")
+    name = models.CharField(max_length=160)
+    date = models.DateField()
+    venue = models.CharField(max_length=120, blank=True)
+    opponent = models.CharField("Opponent(s)", max_length=160, blank=True)
+    result = models.CharField(max_length=120, blank=True, help_text="e.g. Won 2–1, 3rd place")
+
+    class Meta:
+        ordering = ["-date"]
+
+
+class Achievement(TenantScopedModel):
+    LEVELS = [("school", "School"), ("local", "Local government"), ("state", "State"), ("national", "National"),
+              ("international", "International")]
+    club = models.ForeignKey(Club, null=True, blank=True, on_delete=models.SET_NULL, related_name="achievements")
+    student = models.ForeignKey(STUDENT, null=True, blank=True, on_delete=models.CASCADE, related_name="+",
+                                help_text="Leave empty for a team achievement")
+    title = models.CharField(max_length=160)
+    level = models.CharField(max_length=14, choices=LEVELS, default="school")
+    date = models.DateField()
+
+    class Meta:
+        ordering = ["-date"]
+
+
+# ---------------------------------------------------------------- Certificates & alumni
+class AlumniProfile(TenantScopedModel):
+    student = models.OneToOneField(STUDENT, on_delete=models.CASCADE, related_name="alumni_profile")
+    graduation_year = models.PositiveSmallIntegerField()
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=20, blank=True)
+    now_doing = models.CharField("Now studying / working at", max_length=160, blank=True)
+    may_contact = models.BooleanField("Agrees to be contacted by the school", default=False)
+
+    class Meta:
+        ordering = ["-graduation_year"]
+
+
+class AlumniEvent(TenantScopedModel):
+    title = models.CharField(max_length=160)
+    date = models.DateField()
+    venue = models.CharField(max_length=160, blank=True)
+    details = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-date"]

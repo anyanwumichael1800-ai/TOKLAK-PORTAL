@@ -212,7 +212,9 @@ MODULE_SECTIONS = {
                  ("Out", lambda o: _dt(o.checked_out_at) if o.checked_out_at else _badge("On site", "warn"))),
                 see=MANAGE, owner_field="recorded_by", on_create=S.new_visitor,
                 actions=(Action("checkout", "Check out", S.visitor_out, when=lambda o: not o.checked_out_at),),
-                add_label="Check visitor in"),
+                add_label="Check visitor in",
+                help="Approved pickup contacts and the child-pickup check are under Gate: child pickup; student "
+                     "and staff gate arrivals and departures (access logs) are under Gate Clocking."),
     ],
     "clubs": [
         Section("clubs", "Clubs & teams", M.Club, ("name", "kind", "patron", "meets", "description"),
@@ -232,7 +234,9 @@ MODULE_SECTIONS = {
                  ("Issued", lambda o: _d(o.issued_on)),
                  ("Verify", lambda o: format_html('<a class="mono" href="{}" target="_blank">{}</a>',
                                                   reverse("verify_certificate", args=[o.code]), o.code)),
-                 ("Status", lambda o: _badge("Revoked", "bad") if o.revoked_at else _badge("Valid", "ok"))),
+                 ("Status", lambda o: _badge("Revoked", "bad") if o.revoked_at else _badge("Valid", "ok")),
+                 ("Print", lambda o: "" if o.revoked_at else format_html(
+                     '<a href="{}" target="_blank">Print</a>', reverse("ops:certificate_print", args=[o.pk])))),
                 see=MANAGE, owner_field="issued_by", on_create=S.new_certificate, select_related=("student",),
                 actions=(Action("revoke", "Revoke", S.revoke_certificate, when=lambda o: not o.revoked_at,
                                 note="Reason", danger=True),),
@@ -270,3 +274,294 @@ def today():
 
 def default_due():
     return today() + datetime.timedelta(days=14)
+
+
+# ================================================================ 0.12: completing the operations modules
+def _staff(field):
+    return lambda o: _who(getattr(o, field))
+
+
+def _money(field):
+    return lambda o: naira(getattr(o, field)) if getattr(o, field) else "—"
+
+
+def _due(d):
+    if not d:
+        return "—"
+    return format_html("{} {}", _d(d), _badge("Due", "bad")) if d <= timezone.localdate() else _d(d)
+
+
+def _steps(o):
+    from django.utils.html import escape
+    from django.utils.safestring import mark_safe
+    items = "".join(f"<li>{escape(x.strip())}</li>" for x in o.steps.splitlines() if x.strip())
+    return mark_safe(f"<ol style='margin:0;padding-left:1.1rem'>{items}</ol>")
+
+
+def _link(url):
+    return format_html('<a href="{}" target="_blank" rel="noopener">Open</a>', url) if url else ""
+
+
+MODULE_SECTIONS["library"] += [
+    Section("reservations", "Reservations", M.Reservation, ("book", "student"),
+            (("Book", lambda o: o.book.title), ("Student", _student), ("Since", lambda o: _d(o.created_at)),
+             ("Status", lambda o: _badge(o.status.capitalize(), {"ready": "ok", "waiting": "warn"}.get(o.status, "")))),
+            see=MANAGE, owner_field="reserved_by", on_create=S.new_reservation, select_related=("book", "student"),
+            actions=(Action("ready", "Ready to collect", S.reservation_ready, when=lambda o: o.status == "waiting"),
+                     Action("collected", "Collected", S.reservation_status, when=lambda o: o.status == "ready"),
+                     Action("cancel", "Cancel", S.reservation_status,
+                            when=lambda o: o.status in ("waiting", "ready"), danger=False)),
+            add_label="Reserve a book", help="Reserve a book that's out on loan; the student is told when it's ready."),
+    Section("digital", "Digital resources", M.DigitalResource,
+            ("title", "kind", "link", "subject", "for_classes", "description"),
+            (("Title", lambda o: o.title), ("Type", lambda o: o.get_kind_display()), ("Subject", lambda o: o.subject),
+             ("For", lambda o: o.for_classes), ("About", lambda o: o.description), ("Link", lambda o: _link(o.link))),
+            add_label="Add resource", help="E-books, videos, past questions and websites for students and staff."),
+    Section("members", "Members & cards", M.LibraryCard, ("student", "staff", "max_loans"),
+            (("Card", lambda o: o.number), ("Member", lambda o: _student(o) if o.student_id else _who(o.staff)),
+             ("Books at a time", lambda o: o.max_loans),
+             ("Status", lambda o: _badge("Active", "ok") if o.active else _badge("Stopped"))),
+            see=MANAGE, on_create=S.new_card, select_related=("student", "staff"),
+            actions=(Action("toggle", "Stop / restart", S.card_toggle),), add_label="Issue card"),
+]
+
+MODULE_SECTIONS["transport"] += [
+    Section("maintenance", "Maintenance", M.VehicleService,
+            ("vehicle", "kind", "done_on", "next_due", "garage", "cost_kobo", "notes"),
+            (("Vehicle", lambda o: str(o.vehicle)), ("Work", lambda o: o.get_kind_display()),
+             ("Done", lambda o: _d(o.done_on)), ("Next due", lambda o: _due(o.next_due)),
+             ("Garage", lambda o: o.garage), ("Cost", _money("cost_kobo")), ("Notes", lambda o: o.notes)),
+            see=MANAGE, select_related=("vehicle",), add_label="Record work", labels={"cost_kobo": "Cost (₦)"}),
+    Section("fees", "Transport fees", M.TransportFee, ("route", "amount_kobo"),
+            (("Route", lambda o: o.route.name), ("Per term", _money("amount_kobo")),
+             ("Riders", lambda o: o.route.assignments.filter(active=True).count()),
+             ("Last billed", lambda o: str(o.last_billed_term) if o.last_billed_term_id else "—")),
+            see=MANAGE, select_related=("route", "last_billed_term"),
+            actions=(Action("bill", "Add to this term's invoices", S.bill_transport),),
+            add_label="Set route fee", labels={"amount_kobo": "Fee per term (₦)"},
+            help="Adds the fee to each rider's invoice for the current term (once per term). Needs Finance "
+                 "permission too. Generate the term's invoices first."),
+]
+
+MODULE_SECTIONS["boarding"] += [
+    Section("exeats", "Exeat (check-out / check-in)", M.Exeat,
+            ("student", "leaving_on", "returning_on", "reason", "collected_by"),
+            (("Student", _student), ("Leaves", lambda o: _d(o.leaving_on)), ("Returns", lambda o: _d(o.returning_on)),
+             ("Reason", lambda o: o.reason), ("Collected by", lambda o: o.collected_by),
+             ("Status", lambda o: _badge({"out": "Out", "returned": "Back"}.get(o.status, o.status.capitalize()),
+                                         {"out": "warn", "returned": "ok", "rejected": "bad"}.get(o.status, "info")))),
+            see=MANAGE, owner_field="recorded_by", on_create=S.new_exeat, select_related=("student",),
+            actions=(Action("approve", "Approve", S.exeat_step, when=lambda o: o.status == "requested"),
+                     Action("reject", "Decline", S.exeat_step, when=lambda o: o.status == "requested", danger=True,
+                            note="Reason"),
+                     Action("out", "Check out", S.exeat_step, when=lambda o: o.status == "approved"),
+                     Action("in", "Check in", S.exeat_step, when=lambda o: o.status == "out")),
+            add_label="New exeat", help="Parents are told when their child checks out and back in."),
+    Section("visits", "Visitors", M.BoardingVisit, ("student", "visitor_name", "relationship", "phone"),
+            (("Student", _student), ("Visitor", lambda o: o.visitor_name), ("Relationship", lambda o: o.relationship),
+             ("Arrived", lambda o: _dt(o.arrived_at)),
+             ("Left", lambda o: _dt(o.left_at) if o.left_at else _badge("Here", "warn"))),
+            see=MANAGE, owner_field="recorded_by", on_create=S.new_boarding_visit, select_related=("student",),
+            actions=(Action("out", "Sign out", S.boarding_visit_out, when=lambda o: not o.left_at),),
+            add_label="Sign visitor in"),
+    Section("welfare", "Welfare", M.BoardingWelfare, ("student", "concern", "action", "follow_up_on"),
+            (("Student", _student), ("Concern", lambda o: o.concern), ("Action", lambda o: o.action),
+             ("Follow up", lambda o: _due(o.follow_up_on) if not o.closed_at else "—"),
+             ("Status", lambda o: _badge("Closed") if o.closed_at else _badge("Open", "warn"))),
+            see=MANAGE, owner_field="recorded_by", select_related=("student",),
+            actions=(Action("close", "Close", S.close_welfare, when=lambda o: not o.closed_at, note="Outcome"),),
+            add_label="Record concern"),
+    Section("fees", "Boarding fees", M.BoardingFee, ("house", "amount_kobo"),
+            (("House", lambda o: o.house.name), ("Per term", _money("amount_kobo")),
+             ("Last billed", lambda o: str(o.last_billed_term) if o.last_billed_term_id else "—")),
+            see=MANAGE, select_related=("house", "last_billed_term"),
+            actions=(Action("bill", "Add to this term's invoices", S.bill_boarding),),
+            add_label="Set house fee", labels={"amount_kobo": "Fee per term (₦)"},
+            help="Adds the fee to each boarder's invoice for the current term (once per term). Needs Finance "
+                 "permission too."),
+]
+
+MODULE_SECTIONS["facilities"] += [
+    Section("buildings", "Buildings", M.Building, ("name", "kind", "floors", "notes"),
+            (("Building", lambda o: o.name), ("Type", lambda o: o.get_kind_display()), ("Floors", lambda o: o.floors),
+             ("Rooms", lambda o: o.spaces.count()), ("Notes", lambda o: o.notes)), add_label="Add building"),
+    Section("rooms", "Classrooms & rooms", M.Space, ("building", "name", "kind", "capacity"),
+            (("Building", lambda o: o.building.name), ("Room", lambda o: o.name), ("Type", lambda o: o.get_kind_display()),
+             ("Seats", lambda o: o.capacity or "—"), ("Assets", lambda o: o.assets.count())),
+            select_related=("building",), add_label="Add room"),
+    Section("assets", "Assets & equipment", M.Asset,
+            ("name", "category", "location", "quantity", "condition", "purchased_on", "cost_kobo", "custodian"),
+            (("Tag", lambda o: o.tag), ("Item", lambda o: o.name), ("Category", lambda o: o.get_category_display()),
+             ("Where", lambda o: str(o.location) if o.location_id else "—"), ("Qty", lambda o: o.quantity),
+             ("Condition", lambda o: _badge(o.get_condition_display(), {"poor": "warn", "broken": "bad"}.get(o.condition, "")
+                                            ) if o.condition in ("poor", "broken") else o.get_condition_display()),
+             ("Value", _money("cost_kobo")), ("Custodian", _staff("custodian"))),
+            see=MANAGE, select_related=("location__building", "custodian"), add_label="Add asset",
+            labels={"cost_kobo": "Cost (₦)"}),
+    Section("preventive", "Preventive maintenance", M.PreventiveTask,
+            ("title", "asset", "every_days", "next_due", "assigned_to"),
+            (("Task", lambda o: o.title), ("Asset", lambda o: str(o.asset) if o.asset_id else "—"),
+             ("Every", lambda o: f"{o.every_days} days"), ("Next due", lambda o: _due(o.next_due)),
+             ("Last done", lambda o: _d(o.last_done)), ("Who", _staff("assigned_to"))),
+            see=MANAGE, select_related=("asset", "assigned_to"),
+            actions=(Action("done", "Done today", S.preventive_done),), add_label="Add schedule"),
+    Section("inspections", "Inspections", M.Inspection, ("area", "inspected_on", "rating", "findings"),
+            (("Area", lambda o: o.area), ("Date", lambda o: _d(o.inspected_on)),
+             ("Rating", lambda o: _badge(o.get_rating_display(), {"unsafe": "bad", "attention": "warn"}.get(o.rating, "ok"))),
+             ("Findings", lambda o: o.findings), ("By", _staff("inspector")),
+             ("Status", lambda o: _badge("Resolved", "ok") if o.resolved_at else ("" if o.rating == "good" else _badge("Open", "warn")))),
+            see=MANAGE, owner_field="inspector", on_create=S.new_inspection, select_related=("inspector",),
+            actions=(Action("resolve", "Resolved", S.inspection_resolved,
+                            when=lambda o: not o.resolved_at and o.rating != "good", note="What was done"),),
+            add_label="Record inspection", help="An Unsafe rating alerts the Head Admin straight away."),
+]
+
+MODULE_SECTIONS["health"] += [
+    Section("medication", "Medication given", M.MedicationGiven, ("student", "medicine", "dose", "parent_consent", "notes"),
+            (("When", lambda o: _dt(o.given_at)), ("Student", _student), ("Medicine", lambda o: o.medicine),
+             ("Dose", lambda o: o.dose), ("Consent", lambda o: "Yes" if o.parent_consent else _badge("No", "warn")),
+             ("By", _staff("given_by"))),
+            see=MANAGE, owner_field="given_by", on_create=S.new_medication, select_related=("student", "given_by"),
+            add_label="Record medication", editable=False),
+    Section("notes", "Nurse notes", M.NurseNote, ("student", "note"),
+            (("When", lambda o: _dt(o.created_at)), ("Student", _student), ("Note", lambda o: o.note),
+             ("By", _staff("by"))),
+            see=MANAGE, owner_field="by", select_related=("student", "by"), add_label="Add note", editable=False),
+    Section("welfare", "Welfare cases", M.WelfareCase, ("student", "category", "concern", "plan", "lead"),
+            (("Student", _student), ("Type", lambda o: o.get_category_display()), ("Concern", lambda o: o.concern),
+             ("Plan", lambda o: o.plan), ("Lead", _staff("lead")),
+             ("Status", lambda o: _badge(o.status.capitalize(), {"open": "warn", "monitoring": "info"}.get(o.status, "")))),
+            see=MANAGE, owner_field="opened_by", select_related=("student", "lead"),
+            actions=(Action("monitor", "Monitoring", S.welfare_case_step, when=lambda o: o.status == "open",
+                            note="Update (optional)"),
+                     Action("close", "Close", S.welfare_case_step, when=lambda o: o.status != "closed", note="Outcome"),
+                     Action("reopen", "Reopen", S.welfare_case_step, when=lambda o: o.status == "closed")),
+            add_label="Open a case"),
+    Section("plans", "Support plans", M.SupportPlan, ("student", "need", "plan", "review_on"),
+            (("Student", _student), ("Need", lambda o: o.need), ("Plan", lambda o: o.plan),
+             ("Review", lambda o: _due(o.review_on)), ("By", _staff("written_by"))),
+            see=MANAGE, owner_field="written_by", select_related=("student", "written_by"), add_label="Write a plan"),
+]
+
+MODULE_SECTIONS["security"] += [
+    Section("incidents", "Incident reports", M.Incident,
+            ("title", "kind", "occurred_at", "location", "description", "people_involved", "action_taken"),
+            (("When", lambda o: _dt(o.occurred_at)), ("Incident", lambda o: o.title), ("Type", lambda o: o.get_kind_display()),
+             ("Where", lambda o: o.location), ("People", lambda o: o.people_involved),
+             ("Action", lambda o: o.action_taken), ("By", _staff("reported_by")),
+             ("Status", lambda o: _badge("Closed") if o.status == "closed" else _badge("Open", "warn"))),
+            see=MANAGE, owner_field="reported_by", on_create=S.new_incident, select_related=("reported_by",),
+            actions=(Action("close", "Close", S.close_incident, when=lambda o: o.status != "closed", note="Outcome"),),
+            add_label="Report incident", labels={"occurred_at": "When (leave empty for now)"}),
+    Section("procedures", "Emergency procedures", M.EmergencyProcedure,
+            ("title", "kind", "steps", "assembly_point", "contacts", "last_drill_on"),
+            (("Procedure", lambda o: o.title), ("Type", lambda o: o.get_kind_display()),
+             ("Steps", _steps),
+             ("Assembly point", lambda o: o.assembly_point), ("Numbers", lambda o: o.contacts),
+             ("Last drill", lambda o: _d(o.last_drill_on))),
+            actions=(Action("drill", "Drill done today", S.drill_done),), add_label="Add procedure",
+            help="Everyone who can open Security sees these. Practise each one at least once a term."),
+]
+
+MODULE_SECTIONS["hr"] += [
+    Section("vacancies", "Recruitment: vacancies", M.JobOpening, ("title", "department", "description", "closes_on"),
+            (("Vacancy", lambda o: o.title), ("Department", lambda o: o.department), ("Closes", lambda o: _d(o.closes_on)),
+             ("Applicants", lambda o: o.applicants.count()),
+             ("Status", lambda o: _badge("Open", "ok") if o.status == "open" else _badge("Closed"))),
+            see=MANAGE, actions=(Action("close", "Close", S.close_opening, when=lambda o: o.status == "open"),),
+            add_label="Add vacancy"),
+    Section("applicants", "Recruitment: applicants", M.Applicant,
+            ("opening", "name", "phone", "email", "qualifications", "notes"),
+            (("Vacancy", lambda o: o.opening.title), ("Name", lambda o: o.name),
+             ("Contact", lambda o: " ".join(x for x in (o.phone, o.email) if x)),
+             ("Qualifications", lambda o: o.qualifications),
+             ("Stage", lambda o: _badge(o.get_stage_display(), {"hired": "ok", "rejected": "bad"}.get(o.stage, "info"))),
+             ("Notes", lambda o: o.notes)),
+            see=MANAGE, select_related=("opening",),
+            actions=(Action("next", "Next stage", S.applicant_stage,
+                            when=lambda o: o.stage not in ("hired", "rejected"), note="Note (optional)"),
+                     Action("reject", "Not successful", S.applicant_stage,
+                            when=lambda o: o.stage not in ("hired", "rejected"))),
+            add_label="Add applicant"),
+    Section("contracts", "Contracts", M.Contract, ("staff", "kind", "job_title", "start_date", "end_date", "notes"),
+            (("Staff", _staff("staff")), ("Type", lambda o: o.get_kind_display()), ("Job", lambda o: o.job_title),
+             ("Start", lambda o: _d(o.start_date)),
+             ("End", lambda o: _due(o.end_date) if o.end_date and (o.end_date - timezone.localdate()).days <= 30
+              else _d(o.end_date))), see=MANAGE, select_related=("staff",), add_label="Add contract",
+            help="Contracts ending within 30 days are marked Due."),
+    Section("benefits", "Benefits", M.Benefit, ("staff", "name", "value_kobo", "notes"),
+            (("Staff", _staff("staff")), ("Benefit", lambda o: o.name), ("Value / month", _money("value_kobo")),
+             ("Notes", lambda o: o.notes)), see=MANAGE, select_related=("staff",), add_label="Add benefit",
+            labels={"value_kobo": "Value per month (₦)"}),
+    Section("reviews", "Performance reviews", M.PerformanceReview,
+            ("staff", "period", "rating", "strengths", "improvements", "goals"),
+            (("Staff", _staff("staff")), ("Period", lambda o: o.period), ("Rating", lambda o: f"{o.rating} / 5"),
+             ("Strengths", lambda o: o.strengths), ("To improve", lambda o: o.improvements),
+             ("Goals", lambda o: o.goals), ("Reviewer", _staff("reviewer"))),
+            scope=own("staff"), owner_field="reviewer", on_create=S.new_review, select_related=("staff", "reviewer"),
+            add_label="Write review", editable=False,
+            help="Staff see their own reviews here; HR sees all. The staff member is told when a review is ready."),
+    Section("training", "Training", M.Training, ("staff", "title", "provider", "attended_on", "hours", "certificate"),
+            (("Staff", _staff("staff")), ("Training", lambda o: o.title), ("Provider", lambda o: o.provider),
+             ("Date", lambda o: _d(o.attended_on)), ("Hours", lambda o: o.hours),
+             ("Certificate", lambda o: o.certificate)),
+            scope=own("staff"), select_related=("staff",), add_label="Record training"),
+]
+
+MODULE_SECTIONS["procurement"] += [
+    Section("suppliers", "Suppliers", M.Supplier, ("name", "contact_person", "phone", "email", "supplies", "address"),
+            (("Supplier", lambda o: o.name), ("Contact", lambda o: o.contact_person), ("Phone", lambda o: o.phone),
+             ("Email", lambda o: o.email), ("Supplies", lambda o: o.supplies)), add_label="Add supplier"),
+    Section("budgets", "Budgets", M.Budget, ("name", "period", "amount_kobo"),
+            (("Budget", lambda o: o.name), ("Period", lambda o: o.period), ("Amount", _money("amount_kobo")),
+             ("Committed", lambda o: naira(S.budget_committed(o))),
+             ("Left", lambda o: format_html("{}", naira(o.amount_kobo - S.budget_committed(o)))
+              if o.amount_kobo - S.budget_committed(o) >= 0
+              else _badge("Over by " + naira(S.budget_committed(o) - o.amount_kobo), "bad"))),
+            see=MANAGE, add_label="Add budget", labels={"amount_kobo": "Budget (₦)"},
+            help="Committed = approved, ordered and received purchase requests that name this budget."),
+]
+for _s in MODULE_SECTIONS["procurement"]:
+    if _s.key == "requests":
+        _s.fields = _s.fields + ("budget",)
+
+MODULE_SECTIONS["clubs"] += [
+    Section("schedule", "Schedule & training", M.ClubSession, ("club", "kind", "date", "start_time", "venue", "notes"),
+            (("Date", lambda o: _d(o.date)), ("Time", lambda o: o.start_time.strftime("%H:%M") if o.start_time else ""),
+             ("Club", lambda o: o.club.name), ("What", lambda o: o.get_kind_display()), ("Venue", lambda o: o.venue),
+             ("Notes", lambda o: o.notes)), select_related=("club",), add_label="Add session"),
+    Section("competitions", "Competitions", M.Competition, ("club", "name", "date", "venue", "opponent", "result"),
+            (("Date", lambda o: _d(o.date)), ("Club / team", lambda o: o.club.name), ("Competition", lambda o: o.name),
+             ("Opponent", lambda o: o.opponent), ("Venue", lambda o: o.venue), ("Result", lambda o: o.result)),
+            select_related=("club",), add_label="Add competition"),
+    Section("achievements", "Achievements", M.Achievement, ("club", "student", "title", "level", "date"),
+            (("Date", lambda o: _d(o.date)), ("Achievement", lambda o: o.title),
+             ("Who", lambda o: _student(o) if o.student_id else (o.club.name if o.club_id else "—")),
+             ("Level", lambda o: o.get_level_display())), select_related=("club", "student"),
+            add_label="Add achievement"),
+]
+
+MODULE_SECTIONS["certificates"] += [
+    Section("alumni", "Alumni directory", M.AlumniProfile,
+            ("student", "graduation_year", "email", "phone", "now_doing", "may_contact"),
+            (("Name", _student), ("Class of", lambda o: o.graduation_year), ("Now", lambda o: o.now_doing),
+             ("Contact", lambda o: " ".join(x for x in (o.phone, o.email) if x) if o.may_contact else "Not shared"),
+             ("May contact", lambda o: "Yes" if o.may_contact else "No")),
+            see=MANAGE, select_related=("student",), add_label="Add alumnus",
+            help="Graduation records: graduated students and their class year. Contact details show only when "
+                 "the person agreed. Use Email alumni (top of this page) to write to those who agreed."),
+    Section("alumni_events", "Alumni events", M.AlumniEvent, ("title", "date", "venue", "details"),
+            (("Date", lambda o: _d(o.date)), ("Event", lambda o: o.title), ("Venue", lambda o: o.venue),
+             ("Details", lambda o: o.details)), see=MANAGE, add_label="Add event"),
+]
+
+for _s in MODULE_SECTIONS["complaints"]:
+    if _s.key == "complaints":
+        _s.columns = _s.columns + (("Assigned", lambda o: _who(o.assigned_to) if o.assigned_to_id else "—"),
+                                   ("Escalated", lambda o: _badge("Escalated", "bad") if o.escalated_at else ""))
+        _s.select_related = ("assigned_to",)
+        _s.actions = _s.actions + (
+            Action("assign", "Assign to me", S.complaint_assign_me,
+                   when=lambda o: o.status in ("open", "in_review")),
+            Action("escalate", "Escalate to Head", S.complaint_escalate,
+                   when=lambda o: o.status in ("open", "in_review") and not o.escalated_at, note="Why (optional)"))

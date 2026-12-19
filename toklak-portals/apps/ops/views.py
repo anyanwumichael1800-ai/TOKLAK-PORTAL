@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import school_required
@@ -71,6 +72,9 @@ def build_form(section, membership, data=None, instance=None):
                     .exclude(memberships__role__key__in=NON_STAFF_ROLES).distinct().order_by("full_name")
             else:
                 f.queryset = rel.objects.filter(school=school)
+        elif isinstance(f, forms.DateTimeField):
+            f.widget = forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")
+            f.input_formats = ["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"]
         elif isinstance(f, forms.DateField):
             f.widget = forms.DateInput(attrs={"type": "date"})
         elif isinstance(f, forms.TimeField):
@@ -136,6 +140,8 @@ def section(request, module, key=None):
         qs = qs.select_related(*sec.select_related)
     if not manager and sec.scope:
         qs = sec.scope(m, qs)
+    if request.GET.get("export") == "csv":
+        return _csv(request, module, sec, qs, manager)
     page = Paginator(qs, 50).get_page(request.GET.get("page"))
     rows = []
     for o in page:
@@ -149,6 +155,44 @@ def section(request, module, key=None):
         from . import buses
         ctx.update({"bus_today": buses.today_panel(request.school), "bus_can_run": buses.can_run(m)})
     return render(request, "ops/section.html", ctx)
+
+
+def _csv(request, module, sec, qs, manager):
+    """The section's list as a spreadsheet (the same columns and the same rows the viewer may see)."""
+    import csv
+
+    from django.http import HttpResponse
+    from django.utils.html import strip_tags
+
+    from apps.core import audit
+    resp = HttpResponse(content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="{module}-{sec.key}-{timezone.localdate():%Y%m%d}.csv"'
+    resp.write("\ufeff")  # so Excel reads ₦ and accents correctly
+    w = csv.writer(resp)
+    w.writerow([h for h, _ in sec.columns])
+    for o in qs[:5000]:
+        w.writerow([strip_tags(str(complaint_from(o, manager) if fn is None else fn(o))).replace("\xa0", " ")
+                    for _, fn in sec.columns])
+    audit.record(f"ops.{module}.{sec.key}_exported", request=request, school=request.school,
+                 summary=f"{sec.title}: downloaded CSV")
+    return resp
+
+
+@school_required
+def overview(request, module):
+    """Each module's dashboard: how many records each section has, and what needs attention."""
+    from apps.navigation.registry import MODULES_BY_SLUG
+
+    from .overview import attention
+    m, manager, visible = _ctx(request, module)
+    if not manager:
+        raise PermissionDenied
+    cards = []
+    for sec in visible:
+        qs = sec.model.objects.filter(school=request.school)
+        cards.append({"sec": sec, "count": qs.count(), "alerts": attention(sec.model, qs)})
+    return render(request, "ops/overview.html", {"mod": MODULES_BY_SLUG[module], "module": module,
+                                                 "sections": visible, "cards": cards, "manager": manager})
 
 
 @school_required
@@ -263,3 +307,54 @@ def route_map(request, pk):
         resp["Content-Security-Policy"] = CSP.replace("img-src 'self' data:",
                                                       "img-src 'self' data: https://tile.openstreetmap.org")
     return resp
+
+
+@school_required
+def certificate_print(request, pk):
+    """The school's certificate template: printable, branded, with its verification code."""
+    from apps.navigation.registry import MODULES_BY_SLUG
+    m, manager, visible = _ctx(request, "certificates")
+    if not manager:
+        raise PermissionDenied
+    c = get_object_or_404(Certificate.objects.select_related("student", "issued_by"), pk=pk, school=request.school)
+    verify_url = request.build_absolute_uri(f"/verify/{c.code}/")
+    return render(request, "ops/certificate_print.html", {"c": c, "verify_url": verify_url,
+                                                          "mod": MODULES_BY_SLUG["certificates"]})
+
+
+@school_required
+def alumni_message(request):
+    """Email alumni who agreed to be contacted (Alumni communication)."""
+    from apps.core import audit
+    from apps.core.email import send_email
+    from apps.core.integrations import is_configured
+
+    from .models import AlumniProfile
+    m, manager, visible = _ctx(request, "certificates")
+    if not manager:
+        raise PermissionDenied
+    recipients = AlumniProfile.objects.filter(school=request.school, may_contact=True).exclude(email="")
+    year = request.POST.get("year") or request.GET.get("year") or ""
+    if year.isdigit():
+        recipients = recipients.filter(graduation_year=int(year))
+    if request.method == "POST":
+        subject = request.POST.get("subject", "").strip()[:150]
+        body = request.POST.get("body", "").strip()[:5000]
+        if not subject or not body:
+            messages.error(request, "Write a subject and a message.")
+        elif not is_configured("resend"):
+            messages.error(request, "Email isn't set up yet (Resend key missing), so nothing was sent.")
+        else:
+            sent = sum(1 for a in recipients[:500]
+                       if send_email(a.email, f"{subject} · {request.school.name}",
+                                     f"{body}\n\n— {request.school.name}\n(You get this because you agreed to hear "
+                                     f"from your old school. Reply to ask to be removed.)"))
+            audit.record("ops.certificates.alumni_emailed", request=request, school=request.school,
+                         summary=f"Alumni email '{subject}' sent to {sent} of {recipients.count()}")
+            messages.success(request, f"Sent to {sent} alumni.")
+            return redirect("ops:section", module="certificates", key="alumni")
+    years = (AlumniProfile.objects.filter(school=request.school).values_list("graduation_year", flat=True)
+             .distinct().order_by("-graduation_year"))
+    from apps.navigation.registry import MODULES_BY_SLUG
+    return render(request, "ops/alumni_message.html", {"count": recipients.count(), "years": years, "year": year,
+                                                       "mod": MODULES_BY_SLUG["certificates"]})

@@ -1,0 +1,16 @@
+{% extends "app_base.html" %}
+{% block page_title %}Departments{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'staff:home' %}">Teachers & Staff</a></div><h1>Departments</h1><p class="muted small" style="margin:0">Staff belong to a department through the Department field on their staff record.</p></div></div>
+<div class="grid {% if manage %}side-layout wide{% endif %}">
+<div>{% for d in deps %}<div class="card" style="margin-bottom:.8rem"><h3 style="margin:0">{{ d.name }} <span class="small muted">· {{ d.n }} staff</span></h3>
+<p class="small muted" style="margin:.2rem 0">Head: {{ d.head.full_name|default:"not set" }}{% if d.description %} · {{ d.description }}{% endif %}</p>
+<div class="small">{% for p in d.staff %}{{ p.user.full_name }}{% if p.job_title %} ({{ p.job_title }}){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">No staff yet.</span>{% endfor %}</div></div>
+{% empty %}<div class="card"><p class="muted">No departments yet.</p></div>{% endfor %}
+{% if unlisted %}<div class="card"><p class="small">Departments typed on staff records but not set up here: {{ unlisted|join:", " }}.</p></div>{% endif %}</div>
+{% if manage %}<form method="post" class="card">{% csrf_token %}<h2 style="margin-top:0">Add or update</h2>
+<div class="field"><label>Name</label><input name="name" required maxlength="80" placeholder="e.g. Sciences" list="unlisted"><datalist id="unlisted">{% for u in unlisted %}<option value="{{ u }}">{% endfor %}</datalist></div>
+<div class="field"><label>Head of department</label><select name="head"><option value="">—</option>{% for u in staff_users %}<option value="{{ u.pk }}">{{ u.full_name|default:u.email }}</option>{% endfor %}</select></div>
+<div class="field"><label>Description</label><input name="description" maxlength="200"></div><button class="btn btn-primary">Save</button></form>{% endif %}
+</div>
+{% endblock %}

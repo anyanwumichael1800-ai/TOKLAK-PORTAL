@@ -3,7 +3,8 @@
 {% block content %}
 <div class="page-head"><div><h1>{{ mod.icon }} {{ mod.name }}</h1>{% if sec.help %}<p class="muted small" style="margin:0;max-width:760px">{{ sec.help }}</p>{% endif %}</div></div>
 {% if module == "transport" %}{% include "ops/_bus_today.html" %}{% endif %}
-{% if sections|length > 1 %}<div class="tabs">{% for s in sections %}<a href="{% url 'ops:section' module s.key %}" {% if s.key == sec.key %}class="active"{% endif %}>{{ s.title }}</a>{% endfor %}</div>{% endif %}
+{% if module == "certificates" and sec.key == "alumni" and manager %}<p><a class="btn btn-sm btn-primary" href="{% url 'ops:alumni_message' %}">Email alumni</a></p>{% endif %}
+{% if sections|length > 1 or manager %}<div class="tabs">{% if manager %}<a href="{% url 'ops:overview' module %}">Overview</a>{% endif %}{% for s in sections %}<a href="{% url 'ops:section' module s.key %}" {% if s.key == sec.key %}class="active"{% endif %}>{{ s.title }}</a>{% endfor %}</div>{% endif %}
 <div class="grid {% if form %}side-layout wide{% endif %}">
   <div class="card table-wrap"><table class="table"><thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}{% if has_actions %}<th></th>{% endif %}</tr></thead><tbody>
   {% for r in rows %}<tr>{% for c in r.cells %}<td {% if forloop.counter > 1 %}class="small"{% endif %} style="white-space:pre-wrap">{{ c }}</td>{% endfor %}
@@ -11,6 +12,7 @@
       {% if a.note %}<input name="note" placeholder="{{ a.note }}" style="padding:.3rem .5rem" {% if a.danger %}required{% endif %}>{% endif %}<button class="btn btn-sm {% if a.danger %}btn-danger{% endif %}">{{ a.label }}</button></form>{% endfor %}</td>{% endif %}</tr>
   {% empty %}<tr><td colspan="{{ headers|length }}" class="muted small">Nothing here yet.</td></tr>{% endfor %}
   </tbody></table>
+  {% if manager %}<div class="toolbar" style="justify-content:flex-end"><a class="btn btn-sm" href="?export=csv">Download CSV</a></div>{% endif %}
   {% if page.has_other_pages %}<div class="toolbar">{% if page.has_previous %}<a class="btn btn-sm" href="?page={{ page.previous_page_number }}">← Previous</a>{% endif %}{% if page.has_next %}<a class="btn btn-sm" href="?page={{ page.next_page_number }}">Next →</a>{% endif %}</div>{% endif %}
   </div>
   {% if form %}<form method="post" class="card" novalidate>{% csrf_token %}<h2>{{ sec.add_label }}</h2>{% include "partials/form.html" %}<button class="btn btn-primary">Save</button></form>{% endif %}

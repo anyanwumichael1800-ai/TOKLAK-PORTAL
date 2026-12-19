@@ -1,0 +1,6 @@
+{% extends "app_base.html" %}
+{% block page_title %}Notes from school{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Notes from school about {{ child.first_name }}</h1></div></div>
+<div class="card">{% for n in notes %}<div style="border-bottom:1px solid var(--line);padding:.5rem 0"><span class="badge {% if n.kind == 'positive' %}badge-ok{% else %}badge-warn{% endif %}">{{ n.get_kind_display }}</span> <strong class="small">{{ n.get_category_display }}</strong> <span class="small muted">· {{ n.created_at|date:"j M Y" }}</span><div>{{ n.note }}</div></div>{% empty %}<p class="muted">No notes shared yet.</p>{% endfor %}</div>
+{% endblock %}

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.0 — 2026-12-19 — 13 modules completed (Partial → Built)
+- Full audit of every module's promised features: `docs/MODULE_AUDIT.md` lists what is now covered and the exact gaps left in the 14 modules still marked Partial.
+- **Operations modules:** every module has an **Overview** tab (record counts and what needs attention: overdue loans, due maintenance, late exeats, unsafe inspections, ending contracts…) and **Download CSV** on every list (same columns and rows the viewer may see; audited).
+- **New sections:**
+  - Library: reservations, digital resources, members & cards.
+  - Transport: vehicle maintenance, transport fees billed onto term invoices.
+  - Boarding: exeat check-out/in (parents told), visitors, welfare, boarding fees billed onto invoices.
+  - Facilities: buildings, rooms, assets, preventive maintenance, inspections (Unsafe alerts the Head).
+  - Health (restricted): medication given, nurse notes, welfare cases, support plans.
+  - Security: incident reports, emergency procedures with drills (visible to everyone who can open Security).
+  - HR: vacancies and applicants, contracts, benefits, performance reviews (staff see their own), training.
+  - Procurement: suppliers, budgets (committed vs left).
+  - Clubs: schedule & training, competitions, achievements.
+  - Certificates: alumni directory, alumni events, a printable branded certificate, email to alumni who agreed.
+  - Complaints: assign to me, escalate to the Head.
+- **Student & staff records** (`apps/records`): student documents (private), behaviour notes (shareable with parents, who are told), discipline cases (parents asked to contact the school), staff documents, departments with heads, and a staff record page with contracts, reviews, training and leave. New permissions `students.behaviour` (Teacher, Principal) and `students.discipline` (Principal).
+- Marked Built: Library, Transport, Boarding, Facilities, Health, Security, Procurement, Clubs, Complaints, Students, Teachers & Staff, HR, Certificates.
+- Migrations: `ops.0003`, `records.0001`. Tests: `tests/test_ops_complete.py`, `tests/test_records.py` (every role × every operations page).
+
 ## 0.11.0 — 2026-12-19 — Offline register & scores, forms & consent, merit & house points
 - **Offline register and scores.** `static/js/outbox.js` (on every app page) sends opted-in forms (`data-offline-label`) with fetch. If the network is down or drops, the form's fields are kept in this phone's localStorage, tagged with the user id (another account on a shared phone never sends them), and sent automatically on reconnect, every 30 s, and on each page load. A bottom bar shows what's waiting, with Try again / Discard for refusals. The register and score sheet answer `X-Toklak-Offline: 1` requests with JSON `{ok, message}` (`apps/core/offline.py`), so failures are exact (incomplete register, sheet approved meanwhile, edit window passed). Pages are still never cached, as before. Verified end to end in headless Chrome.
 - **Forms & consent** (`apps/consent`, Community → Forms & consent, `forms.manage`; parents: Forms to sign, `/app/familylink/forms/mine/`). Consent (Yes/No) or acknowledgement, optional questions (required with `*`), classes or whole school, due date; draft → send (parents notified) → remind non-signers → close. Parents sign with a typed full name and a finger-drawn signature (PNG checked server-side). One answer per child, changeable by the same guardian until closed or due; receipt code = hash of form text, answer, answers, name and time; IP and device kept. Tally, CSV, printable signed copy. Only verified guardians of children in the chosen classes can sign. Audit: `consent.sent/reminded/closed/signed/changed`.

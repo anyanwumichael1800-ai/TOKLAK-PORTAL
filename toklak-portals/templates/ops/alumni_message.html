@@ -1,0 +1,13 @@
+{% extends "app_base.html" %}
+{% block page_title %}Email alumni{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'ops:section' 'certificates' 'alumni' %}">Alumni directory</a></div><h1>Email alumni</h1>
+<p class="muted small" style="margin:0">Only alumni who agreed to be contacted and gave an email address receive this.</p></div></div>
+<form method="get" class="inline-form" style="margin-bottom:1rem"><label>Class of <select name="year" onchange="this.form.submit()"><option value="">All years</option>{% for y in years %}<option value="{{ y }}" {% if year == y|stringformat:'s' %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label></form>
+<form method="post" class="card" style="max-width:720px">{% csrf_token %}<input type="hidden" name="year" value="{{ year }}">
+  <p><strong>{{ count }}</strong> alumni will receive this.</p>
+  <div class="field"><label>Subject</label><input name="subject" required maxlength="150" placeholder="e.g. Class of 2016 reunion"></div>
+  <div class="field"><label>Message</label><textarea name="body" rows="8" required></textarea></div>
+  <button class="btn btn-primary" {% if not count %}disabled{% endif %}>Send</button>
+</form>
+{% endblock %}

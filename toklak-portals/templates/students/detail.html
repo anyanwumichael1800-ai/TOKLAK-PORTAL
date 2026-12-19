@@ -9,6 +9,7 @@
       <h1>{{ s.full_name }}</h1>
       <p class="muted small" style="margin:0"><span class="mono">{{ s.admission_number }}</span> · {{ s.current_class|default:"No class yet" }} ·
         {% if s.status == "active" %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge">{{ s.get_status_display }}</span>{% endif %}</p>
+      <p style="margin:.4rem 0 0"><a class="btn btn-sm" href="{% url 'records:student' s.pk %}">Records: behaviour, discipline, documents</a></p>
     </div>
   </div>
   {% if can_manage %}

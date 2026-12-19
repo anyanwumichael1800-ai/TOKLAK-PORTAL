@@ -61,6 +61,9 @@ def _may_view_file(request, stored):
         if p is None:
             return False
         return is_gate_staff(request.membership) or parent_links(request.user, request.school, p.student).exists()
+    if stored.purpose in ("student_doc", "staff_doc"):
+        from apps.records.services import may_view_file as records_may_view
+        return records_may_view(getattr(request, "membership", None), request.user, stored)
     if stored.purpose == "homework":
         from apps.homework.services import may_view_file
         return may_view_file(getattr(request, "membership", None), request.user, stored)

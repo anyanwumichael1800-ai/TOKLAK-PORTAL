@@ -1,0 +1,37 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ s.full_name }}: records{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'students:detail' s.pk %}">{{ s.full_name }}</a></div><h1>Records</h1>
+<p class="muted small" style="margin:0">{{ s.admission_number }} · {{ s.get_status_display }}</p></div></div>
+{% if welfare %}<div class="alert alert-info">This student has {{ welfare|length }} open welfare case{{ welfare|length|pluralize }} in <a href="{% url 'ops:section' 'health' 'welfare' %}">Health → Welfare cases</a>.</div>{% endif %}
+{% if s.status == "graduated" %}<div class="alert alert-info">Alumni record: {% if alumni %}class of {{ alumni.graduation_year }}{% if alumni.now_doing %}, now {{ alumni.now_doing }}{% endif %}.{% else %}none yet.{% endif %} <a href="{% url 'ops:section' 'certificates' 'alumni' %}">Alumni directory</a></div>{% endif %}
+<div class="grid grid-2">
+<div class="card"><h2 style="margin-top:0">Behaviour</h2>
+{% for n in notes %}<div style="border-bottom:1px solid var(--line);padding:.4rem 0"><span class="badge {% if n.kind == 'positive' %}badge-ok{% else %}badge-warn{% endif %}">{{ n.get_kind_display }}</span> <strong class="small">{{ n.get_category_display }}</strong> <span class="small muted">· {{ n.created_at|date:"j M Y" }} · {{ n.recorded_by.full_name|default:"staff" }}{% if n.shared_with_parents %} · shared with parents{% endif %}</span><div class="small">{{ n.note }}</div></div>{% empty %}<p class="small muted">No notes yet.</p>{% endfor %}
+{% if can_beh %}<form method="post" style="margin-top:.8rem">{% csrf_token %}<input type="hidden" name="action" value="behaviour">
+  <div class="grid grid-2"><div class="field"><label>Type</label><select name="kind"><option value="positive">Positive</option><option value="concern">Concern</option></select></div>
+  <div class="field"><label>Category</label><select name="category">{% for k, v in categories %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div></div>
+  <div class="field"><label>Note</label><input name="note" maxlength="500" required></div>
+  <label class="small"><input type="checkbox" name="share" value="1"> Share with parents (they're notified)</label>
+  <div style="margin-top:.4rem"><button class="btn btn-sm btn-primary">Save note</button></div></form>{% endif %}
+</div>
+<div class="card"><h2 style="margin-top:0">Discipline</h2>
+{% for c in cases %}<div style="border-bottom:1px solid var(--line);padding:.4rem 0"><strong>{{ c.happened_on|date:"j M Y" }}</strong> · {{ c.get_action_display }}{% if c.days %} ({{ c.days }} day{{ c.days|pluralize }}){% endif %} {% if c.closed_at %}<span class="badge">Closed</span>{% else %}<span class="badge badge-warn">Open</span>{% endif %}
+<div class="small" style="white-space:pre-wrap">{{ c.what_happened }}</div>{% if c.outcome %}<div class="small muted">Outcome: {{ c.outcome }}</div>{% endif %}
+{% if can_disc and not c.closed_at %}<form method="post" class="inline-form" style="margin-top:.3rem">{% csrf_token %}<input type="hidden" name="action" value="close"><input type="hidden" name="case" value="{{ c.pk }}"><input name="outcome" placeholder="Outcome"><button class="btn btn-sm">Close</button></form>{% endif %}</div>
+{% empty %}<p class="small muted">No discipline cases.</p>{% endfor %}
+{% if can_disc %}<form method="post" style="margin-top:.8rem">{% csrf_token %}<input type="hidden" name="action" value="discipline">
+  <div class="grid grid-2"><div class="field"><label>Date</label><input type="date" name="happened_on" value="{{ today|date:'Y-m-d' }}" required></div>
+  <div class="field"><label>Action</label><select name="disc_action">{% for k, v in actions %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div></div>
+  <div class="field"><label>What happened</label><textarea name="what" rows="3" required></textarea></div>
+  <div class="grid grid-2"><div class="field"><label>Suspension days</label><input type="number" name="days" min="0" max="30" value="0"></div>
+  <label class="small" style="align-self:end"><input type="checkbox" name="informed" value="1"> Ask parents to contact the school</label></div>
+  <button class="btn btn-sm btn-primary">Record case</button></form>{% endif %}
+</div>
+{% if can_docs %}<div class="card" style="grid-column:1/-1"><h2 style="margin-top:0">Documents</h2>
+<table class="table"><tbody>{% for d in documents %}<tr><td>{{ d.get_kind_display }}</td><td><a href="{% url 'file' d.file_id %}" target="_blank">{{ d.title }}</a></td><td class="small muted">{{ d.created_at|date:"j M Y" }}</td></tr>{% empty %}<tr><td class="muted small">No documents yet.</td></tr>{% endfor %}</tbody></table>
+<form method="post" enctype="multipart/form-data" class="inline-form" style="margin-top:.6rem">{% csrf_token %}<input type="hidden" name="action" value="document">
+<select name="kind">{% for k, v in doc_kinds %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><input name="title" placeholder="Title (optional)"><input type="file" name="file" accept="image/*,.pdf" required><button class="btn btn-sm btn-primary">Upload</button></form>
+<p class="small muted">Photos or PDFs. Only staff who manage students can open them.</p></div>{% endif %}
+</div>
+{% endblock %}

@@ -196,7 +196,10 @@ class RestrictedModuleTests(Base):
         principal = self.staff("p@a.ng", "principal")
         self.client.force_login(principal)
         self.assertEqual(self.client.get(reverse("ops:health")).status_code, 403)
-        self.assertContains(self.client.get(reverse("ops:security")), "restricted")
+        page = self.client.get(reverse("ops:security"))
+        self.assertContains(page, "Assembly point")  # emergency procedures: everyone with Security view (0.12)
+        self.assertNotContains(page, "Check visitor in")      # the visitor log stays restricted
+        self.assertEqual(self.client.get(reverse("ops:section", args=["security", "visitors"])).status_code, 404)
 
     def test_clinic_visit_notifies_guardian_without_details(self):
         g, _ = fam.find_or_create_guardian(school=self.school, full_name="Mum", email="mum@a.ng")

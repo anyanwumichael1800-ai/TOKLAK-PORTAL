@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}
+{% block page_title %}{{ mod.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ mod.icon }} {{ mod.name }}</h1><p class="muted small" style="margin:0">Overview: what's recorded and what needs attention. Every list can be downloaded as a spreadsheet for reports.</p></div></div>
+<div class="tabs"><a class="active" href="{% url 'ops:overview' module %}">Overview</a>{% for s in sections %}<a href="{% url 'ops:section' module s.key %}">{{ s.title }}</a>{% endfor %}</div>
+<div class="sales-grid">
+{% for c in cards %}<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0"><a href="{% url 'ops:section' module c.sec.key %}">{{ c.sec.title }}</a></h3><span class="kpi"><span class="value" style="font-size:1.6rem">{{ c.count }}</span></span></div>
+{% for a in c.alerts %}<div class="small" style="margin-top:.25rem"><span class="badge {% if 'overdue' in a.label or 'due' in a.label or 'unsafe' in a.label or 'late' in a.label or 'urgent' in a.label or 'escalated' in a.label %}badge-bad{% else %}badge-info{% endif %}">{{ a.n }}</span> {{ a.label }}</div>{% empty %}<div class="small muted" style="margin-top:.25rem">Nothing needs attention.</div>{% endfor %}
+<div style="margin-top:.6rem"><a class="btn btn-sm" href="{% url 'ops:section' module c.sec.key %}?export=csv">Download CSV</a></div></div>{% endfor %}
+</div>
+{% endblock %}

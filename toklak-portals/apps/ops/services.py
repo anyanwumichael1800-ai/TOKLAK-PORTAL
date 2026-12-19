@@ -334,3 +334,280 @@ def run_action(m, section, action, obj, note, module, request=None):
     audit.record(f"ops.{module}.{section.key}.{action.name}", request=request, school=m.school, target=obj,
                  summary=f"{section.title}: {action.label} — {str(obj)[:80]}{f' ({note[:60]})' if note else ''}")
     return msg
+
+
+# ================================================================ 0.12: completing the operations modules
+
+def _set(obj, **fields):
+    for k, v in fields.items():
+        setattr(obj, k, v)
+    obj.save(update_fields=list(fields) + ["updated_at"])
+
+
+# ---------------------------------------------------------------- Library
+def new_reservation(m, r):
+    from .models import Reservation
+    if r.book.available > 0:
+        raise OpsError(f"“{r.book.title}” is on the shelf now; lend it instead of reserving it.")
+    if Reservation.objects.filter(book=r.book, student=r.student, status__in=["waiting", "ready"]).exists():
+        raise OpsError("This student already has this book reserved.")
+    return r
+
+
+def reservation_ready(m, r, note=""):
+    _need(m, "library.manage")
+    if r.book.available <= 0:
+        raise OpsError("No copy is back yet.")
+    _set(r, status="ready")
+    if r.student_id and r.student.user_id:
+        notify([r.student.user], school=m.school, category="account", title=f"“{r.book.title}” is ready to collect",
+               body="Collect it from the library within 3 days.", url=reverse("dashboard:home"),
+               dedupe_key=f"resv:{r.pk}:ready")
+    return f"Marked ready; {r.student.first_name if r.student_id else 'the borrower'} has been told."
+
+
+def reservation_status(m, r, note="", action=""):
+    _need(m, "library.manage")
+    _set(r, status={"collected": "collected", "cancel": "cancelled"}[action])
+    return "Reservation updated."
+
+
+def new_card(m, c):
+    if bool(c.student_id) == bool(c.staff_id):
+        raise OpsError("Choose either a student or a staff member.")
+    from .models import LibraryCard
+    dup = LibraryCard.objects.filter(school=m.school, active=True)
+    dup = dup.filter(student=c.student) if c.student_id else dup.filter(staff=c.staff)
+    if dup.exists():
+        raise OpsError("This person already has an active library card.")
+    return c
+
+
+def card_toggle(m, c, note=""):
+    _need(m, "library.manage")
+    _set(c, active=not c.active)
+    return "Card " + ("re-activated." if c.active else "stopped.")
+
+
+# ---------------------------------------------------------------- Transport & boarding fees → invoices
+def _bill(m, *, fee, students, label):
+    """Add the fee as a line on each student's current-term invoice (once per term)."""
+    from apps.academics.access import current_term
+    from apps.finance import services as fin
+    from apps.finance.models import Invoice
+    if not m.has_perm("finance.manage"):
+        raise OpsError("Billing needs Finance permission as well. Ask the bursar to press this.")
+    term = current_term(m.school)
+    if term is None:
+        raise OpsError("Set the current term first.")
+    if fee.last_billed_term_id == term.pk:
+        raise OpsError(f"Already billed for {term.name}.")
+    billed, missing = 0, []
+    for s in students:
+        inv = Invoice.objects.filter(student=s, term=term).exclude(status=Invoice.VOID).first()
+        if inv is None:
+            missing.append(s.first_name)
+            continue
+        try:
+            fin.add_line(membership=m, invoice=inv, kind="adjustment", description=label, amount_kobo=fee.amount_kobo)
+        except fin.FinanceError as exc:
+            missing.append(f"{s.first_name} ({exc})")
+            continue
+        billed += 1
+    fee.last_billed_term = term
+    fee.save(update_fields=["last_billed_term", "updated_at"])
+    msg = f"Added to {billed} invoice(s) for {term.name}."
+    if missing:
+        msg += f" No invoice yet for: {', '.join(missing[:8])}{'…' if len(missing) > 8 else ''} (generate invoices first)."
+    return msg
+
+
+def bill_transport(m, fee, note=""):
+    _need(m, "transport.manage")
+    from .models import TransportAssignment
+    riders = [a.student for a in TransportAssignment.objects.filter(route=fee.route, active=True)
+              .select_related("student")]
+    return _bill(m, fee=fee, students=riders, label=f"School bus: {fee.route.name}")
+
+
+def bill_boarding(m, fee, note=""):
+    _need(m, "boarding.manage")
+    from .models import BedAssignment
+    boarders = [b.student for b in BedAssignment.objects.filter(room__house=fee.house, ended_on__isnull=True)
+                .select_related("student")]
+    return _bill(m, fee=fee, students=boarders, label=f"Boarding: {fee.house.name}")
+
+
+# ---------------------------------------------------------------- Boarding
+def new_exeat(m, e):
+    if e.returning_on < e.leaving_on:
+        raise OpsError("The return date is before the leaving date.")
+    return e
+
+
+def exeat_step(m, e, note="", action=""):
+    _need(m, "boarding.manage")
+    now = timezone.now()
+    s = e.student
+    if action == "approve":
+        _set(e, status="approved")
+        msg = "Exeat approved."
+    elif action == "reject":
+        _set(e, status="rejected")
+        msg = "Exeat declined."
+    elif action == "out":
+        _set(e, status="out", left_at=now)
+        notify(guardian_users([s]), school=m.school, category="gate", title=f"{s.first_name} has left the boarding house",
+               body=f"Exeat until {e.returning_on:%a %d %b}." + (f" Collected by {e.collected_by}." if e.collected_by else ""),
+               url=reverse("dashboard:home"), dedupe_key=f"exeat:{e.pk}:out")
+        msg = f"{s.first_name} checked out."
+    else:
+        _set(e, status="returned", returned_at=now)
+        notify(guardian_users([s]), school=m.school, category="gate", title=f"{s.first_name} is back in the boarding house",
+               body="", url=reverse("dashboard:home"), dedupe_key=f"exeat:{e.pk}:in")
+        msg = f"{s.first_name} checked back in."
+    return msg
+
+
+def new_boarding_visit(m, v):
+    v.arrived_at = timezone.now()
+    return v
+
+
+def boarding_visit_out(m, v, note=""):
+    _need(m, "boarding.manage")
+    _set(v, left_at=timezone.now())
+    return f"{v.visitor_name} signed out."
+
+
+def close_welfare(m, w, note=""):
+    _need(m, "boarding.manage")
+    if note:
+        w.action = (w.action + "\n" if w.action else "") + note[:280]
+    _set(w, closed_at=timezone.now(), action=w.action)
+    return "Closed."
+
+
+# ---------------------------------------------------------------- Facilities
+def preventive_done(m, t, note=""):
+    _need(m, "facilities.manage")
+    today = _today()
+    _set(t, last_done=today, next_due=today + datetime.timedelta(days=t.every_days))
+    return f"Done. Next due {t.next_due:%d %b %Y}."
+
+
+def inspection_resolved(m, i, note=""):
+    _need(m, "facilities.manage")
+    if note:
+        i.findings = (i.findings + "\n" if i.findings else "") + "Resolved: " + note[:300]
+    _set(i, resolved_at=timezone.now(), findings=i.findings)
+    return "Marked resolved."
+
+
+def new_inspection(m, i):
+    if i.rating == "unsafe":
+        from apps.accounts.models import Membership
+        heads = [x.user for x in Membership.objects.filter(school=m.school, is_head=True, status="active")]
+        i._notify_heads = heads
+    return i
+
+
+def after_inspection(m, i):
+    for u in getattr(i, "_notify_heads", []):
+        notify([u], school=m.school, category="account", title=f"Unsafe: {i.area}",
+               body=i.findings[:200], url=reverse("ops:section", args=["facilities", "inspections"]),
+               dedupe_key=f"insp:{i.pk}")
+
+
+# ---------------------------------------------------------------- Health
+def new_medication(m, d):
+    d.given_at = timezone.now()
+    return d
+
+
+def welfare_case_step(m, c, note="", action=""):
+    _need(m, "health.manage")
+    if note:
+        c.plan = (c.plan + "\n" if c.plan else "") + f"{_today():%d %b}: {note[:300]}"
+    _set(c, status={"monitor": "monitoring", "close": "closed", "reopen": "open"}[action], plan=c.plan)
+    return "Updated."
+
+
+# ---------------------------------------------------------------- Security
+def new_incident(m, i):
+    if not i.occurred_at:
+        i.occurred_at = timezone.now()
+    return i
+
+
+def close_incident(m, i, note=""):
+    _need(m, "security.manage")
+    if note:
+        i.action_taken = (i.action_taken + "\n" if i.action_taken else "") + note[:500]
+    _set(i, status="closed", action_taken=i.action_taken)
+    return "Incident closed."
+
+
+def drill_done(m, p, note=""):
+    _need(m, "security.manage")
+    _set(p, last_drill_on=_today())
+    return "Drill recorded for today."
+
+
+# ---------------------------------------------------------------- HR
+def close_opening(m, o, note=""):
+    _need(m, "hr.manage")
+    _set(o, status="closed")
+    return "Vacancy closed."
+
+
+def applicant_stage(m, a, note="", action=""):
+    _need(m, "hr.manage")
+    order = ["applied", "shortlisted", "interview", "offered", "hired"]
+    if action == "reject":
+        stage = "rejected"
+    else:
+        stage = order[min(order.index(a.stage) + 1, len(order) - 1)] if a.stage in order else a.stage
+    if note:
+        a.notes = (a.notes + " · " if a.notes else "") + note[:150]
+    _set(a, stage=stage, notes=a.notes[:300])
+    return f"{a.name}: {a.get_stage_display()}."
+
+
+def new_review(m, r):
+    if not 1 <= r.rating <= 5:
+        raise OpsError("The rating must be 1 to 5.")
+    if r.staff_id == m.user_id:
+        raise OpsError("You can't review yourself.")
+    return r
+
+
+def after_review(m, r):
+    notify([r.staff], school=m.school, category="account", title=f"Your performance review for {r.period} is ready",
+           body="Open HR to read it.", url=reverse("ops:section", args=["hr", "reviews"]), dedupe_key=f"review:{r.pk}")
+
+
+# ---------------------------------------------------------------- Complaints
+def complaint_assign_me(m, c, note=""):
+    _need(m, "complaints.manage")
+    _set(c, assigned_to=m.user)
+    return "Assigned to you."
+
+
+def complaint_escalate(m, c, note=""):
+    _need(m, "complaints.manage")
+    from apps.accounts.models import Membership
+    _set(c, escalated_at=timezone.now())
+    heads = [x.user for x in Membership.objects.filter(school=m.school, is_head=True, status="active")]
+    notify(heads, school=m.school, category="account", title=f"Complaint escalated: {c.subject}",
+           body=note[:200], url=reverse("ops:section", args=["complaints", "complaints"]),
+           dedupe_key=f"complaint:{c.pk}:esc")
+    return "Escalated to the Head Admin."
+
+
+AFTER_CREATE.update({"Inspection": after_inspection, "PerformanceReview": after_review})
+
+
+def budget_committed(b):
+    from django.db.models import Sum
+    return b.requests.filter(status__in=["approved", "ordered", "received"]).aggregate(t=Sum("estimated_kobo"))["t"] or 0

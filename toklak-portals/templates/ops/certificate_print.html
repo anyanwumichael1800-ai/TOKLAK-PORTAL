@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load photos %}
+{% block title %}{{ c.title }} · {{ c.student.full_name }}{% endblock %}
+{% block body %}
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  .cert { width: 277mm; min-height: 190mm; margin: 10mm auto; background: #fffdf6; color: #1b1b1b; padding: 14mm 18mm;
+          box-sizing: border-box; border: 6px double {{ request.school.primary_color }}; font-family: Georgia, "Times New Roman", serif;
+          text-align: center; position: relative; }
+  .cert h1 { font-size: 34pt; margin: 6mm 0 2mm; letter-spacing: .04em; color: {{ request.school.primary_color }}; }
+  .cert .name { font-size: 28pt; font-style: italic; border-bottom: 1px solid #999; display: inline-block; padding: 0 12mm 2mm; margin: 4mm 0; }
+  .cert .sig { display: flex; justify-content: space-around; margin-top: 18mm; font-size: 11pt; }
+  .cert .sig div { border-top: 1px solid #333; width: 70mm; padding-top: 2mm; }
+  .cert .code { position: absolute; bottom: 8mm; left: 0; right: 0; font: 9pt sans-serif; color: #555; }
+  @media print { .noprint { display: none; } body { background: #fff; } .cert { margin: 0 auto; } }
+</style>
+<div class="cert">
+  <div>{% if request.school.logo_id %}{% school_logo request.school 70 %}{% endif %}</div>
+  <div style="font-size:15pt;font-weight:bold;letter-spacing:.08em">{{ request.school.name|upper }}</div>
+  {% if request.school.address %}<div style="font-size:10pt;color:#555">{{ request.school.address }}</div>{% endif %}
+  <h1>{% if c.kind == "award" %}Certificate of Award{% elif c.kind == "testimonial" %}Testimonial{% elif c.kind == "transfer" %}Transfer Certificate{% elif c.kind == "participation" %}Certificate of Participation{% else %}Certificate of Completion{% endif %}</h1>
+  <div style="font-size:13pt">This is to certify that</div>
+  <div class="name">{{ c.student.full_name }}</div>
+  <div style="font-size:14pt;margin:3mm 18mm">{{ c.title }}</div>
+  <div style="font-size:12pt">Given on {{ c.issued_on|date:"jS F Y" }}</div>
+  <div class="sig"><div>Head of School</div><div>Date / School stamp</div></div>
+  <div class="code">Certificate {{ c.code }} · check it at {{ verify_url }}</div>
+</div>
+<p class="noprint" style="text-align:center"><button onclick="window.print()">Print</button></p>
+{% endblock %}

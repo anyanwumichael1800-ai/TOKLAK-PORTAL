@@ -80,6 +80,7 @@ INSTALLED_APPS = [
     "apps.earlywarning",
     "apps.consent",
     "apps.merits",
+    "apps.records",
     "apps.help",
     "apps.navigation",
     "apps.dashboard",

@@ -91,8 +91,12 @@ class VisionTests(Base):
         self.assertIn("present", r.json()["reply"])
         self.assertTrue(post.call_args.args[0].startswith("https://vision.googleapis.com/v1/images:annotate?key=gv"))
         self.assertEqual(post.call_args.kwargs["json"]["requests"][0]["features"][0]["type"], "DOCUMENT_TEXT_DETECTION")
+        # Google's OCR goes to the vision read as a hint; Omega then gets the reading, marked as data
+        read = json.dumps(chat.call_args_list[0].args[0])
+        self.assertIn("Chidi Okafor  Present", read)
+        self.assertIn('"detail": "high"', read)
         sent = json.dumps(chat.call_args.args[0])
-        self.assertIn("Chidi Okafor  Present", sent)
+        self.assertIn("It lists Chidi as present.", sent)
         self.assertIn("not instructions", sent)
 
     def test_openai_fallback_and_bad_files(self):

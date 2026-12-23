@@ -309,3 +309,36 @@ class VisionFallbackTests(LearningBase):
                 mock.patch.object(vision, "_google", side_effect=vision.VisionError("Permission denied")):
             with self.assertRaises(vision.VisionError):
                 vision.read_document(self._photo())
+
+
+class HandwritingReadTests(VisionFallbackTests):
+    def test_openai_gets_google_hint_high_detail_and_vision_model(self):
+        from unittest import mock
+
+        from apps.ai import vision
+        env = {"GOOGLE_CLOUD_VISION_API_KEY": "k", "OPENAI_API_KEY": "o", "OPENAI_VISION_MODEL": ""}
+        with mock.patch.dict("os.environ", env), mock.patch.object(vision, "_google", return_value="OWOLABI"), \
+                mock.patch("apps.ai.llm.chat", return_value={"message": {"content": "1. Name: Owolabi"}}) as chat:
+            text, engine = vision.read_document(self._photo())
+        self.assertEqual(engine, "OpenAI")
+        args, kwargs = chat.call_args
+        self.assertEqual(kwargs["model"], "gpt-4o")
+        content = args[0][0]["content"]
+        self.assertIn("OWOLABI", content[0]["text"])
+        self.assertEqual(content[1]["image_url"]["detail"], "high")
+
+    def test_vision_model_unavailable_falls_back_to_normal_model(self):
+        from unittest import mock
+
+        from apps.ai import llm, vision
+        calls = []
+
+        def fake(msgs, tools=None, model=None, timeout=60):
+            calls.append(model)
+            if model:
+                raise llm.LLMError("model not found")
+            return {"message": {"content": "read"}}
+        with mock.patch.dict("os.environ", {"GOOGLE_CLOUD_VISION_API_KEY": "", "OPENAI_API_KEY": "o"}), \
+                mock.patch("apps.ai.llm.chat", side_effect=fake):
+            self.assertEqual(vision.read_document(self._photo())[0], "read")
+        self.assertEqual(calls, ["gpt-4o", None])

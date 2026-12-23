@@ -8,7 +8,7 @@ import io
 import os
 
 import requests
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from apps.core.integrations import is_configured
 
@@ -32,12 +32,13 @@ def _prepare(upload):
         img = Image.open(upload)
         img.verify()
         upload.seek(0)
-        img = Image.open(upload).convert("RGB")
+        img = Image.open(upload)
+        img = ImageOps.exif_transpose(img).convert("RGB")
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise VisionError("Attach a photo or screenshot (JPG, PNG, WebP or iPhone photo).") from exc
-    img.thumbnail((2000, 2000))
+    img.thumbnail((2400, 2400))  # keep handwriting sharp
     out = io.BytesIO()
-    img.save(out, format="JPEG", quality=85)  # re-encoding drops EXIF/GPS
+    img.save(out, format="JPEG", quality=90)  # re-encoding drops EXIF/GPS
     return out.getvalue()
 
 
@@ -57,39 +58,59 @@ def _google(jpeg):
     return (resp.get("fullTextAnnotation") or {}).get("text", "").strip()
 
 
-def _openai(jpeg):
+READ_PROMPT = (
+    "You are reading a photo for a Nigerian school. It may be a handwritten or printed form, register, list, "
+    "letter or screenshot, or an ordinary photo.\n"
+    "If it is a FORM: go question by question. For each, write the question number and short question, then "
+    "the answer exactly as filled in. For tick boxes, say which option is ticked (a tick, cross or mark in or "
+    "beside the box). Write 'blank' if nothing was filled in.\n"
+    "If it is a table or register, keep rows as 'col | col | col'. Otherwise transcribe all the text.\n"
+    "Read handwriting carefully, using the question for context (a date of birth is a date, a phone number is "
+    "11 digits starting with 0, a class looks like JSS 1-3 or SS 1-3). Keep names exactly as written. If a word "
+    "is unclear, give your best reading followed by (?) and do not invent anything that isn't there. Crossed-out "
+    "writing: give the final answer only.\n"
+    "If it is an ordinary photo with little or no text, describe what it shows.\n"
+    "Output only the reading.")
+
+
+def _openai(jpeg, hint=""):
     from . import llm
     data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
+    text = READ_PROMPT + (f"\n\nA plain OCR scan found this text (it can misread handwriting and misses ticks; "
+                          f"use it only as a hint):\n{hint[:6000]}" if hint else "")
+    msgs = [{"role": "user", "content": [
+        {"type": "text", "text": text},
+        {"type": "image_url", "image_url": {"url": data_url, "detail": "high"}}]}]
     try:
-        out = llm.chat([{"role": "user", "content": [
-            {"type": "text", "text": "If this image is a document, register, list, letter or screenshot, transcribe "
-                                     "all its text exactly, keeping tables as rows separated by ' | '. If it is a "
-                                     "photo with little or no text, describe clearly what it shows (people, place, "
-                                     "objects, anything written). Output only the transcription or description."},
-            {"type": "image_url", "image_url": {"url": data_url}}]}])
+        out = llm.chat(msgs, model=llm.vision_model_name(), timeout=90)
     except llm.LLMError as exc:
-        raise VisionError(str(exc)) from exc
+        if llm.vision_model_name() == llm.model_name():
+            raise VisionError(str(exc)) from exc
+        try:  # the vision model isn't available on this account: use the normal model
+            out = llm.chat(msgs, timeout=90)
+        except llm.LLMError as exc2:
+            raise VisionError(str(exc2)) from exc2
     return (out["message"].get("content") or "").strip()
 
 
 def read_document(upload):
-    """Google Cloud Vision first (if set up), then OpenAI. If Google refuses (API switched off, billing,
-    key restrictions) or finds no text (e.g. a photo of a person), OpenAI reads/describes it instead."""
+    """Handwriting and tick boxes need an AI that *understands* the page, so OpenAI's vision model reads it,
+    with Google Cloud Vision's OCR (if set up and working) passed in as a hint. Without OpenAI, Google alone."""
     import logging
     jpeg = _prepare(upload)
-    problem = None
+    hint, problem = "", None
     if is_configured("gcv"):
         try:
-            text = _google(jpeg)
-            if text:
-                return text[:12000], "Google Cloud Vision"
+            hint = _google(jpeg)
         except VisionError as exc:
             problem = exc
-            logging.getLogger(__name__).warning("Google Cloud Vision failed, trying OpenAI: %s", exc)
+            logging.getLogger(__name__).warning("Google Cloud Vision failed: %s", exc)
     if is_configured("openai"):
-        text = _openai(jpeg)
+        text = _openai(jpeg, hint)
         if text:
             return text[:12000], "OpenAI"
+    if hint:
+        return hint[:12000], "Google Cloud Vision"
     if problem:
         raise problem
     if not available():

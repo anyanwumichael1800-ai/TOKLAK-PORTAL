@@ -27,16 +27,23 @@ def model_name():
     return os.environ.get("OPENAI_MODEL", "").strip() or DEFAULT_MODEL
 
 
-def chat(messages, tools=None):
+VISION_DEFAULT = "gpt-4o"  # much better than gpt-4o-mini at handwriting and ticked boxes
+
+
+def vision_model_name():
+    return os.environ.get("OPENAI_VISION_MODEL", "").strip() or VISION_DEFAULT
+
+
+def chat(messages, tools=None, model=None, timeout=60):
     """Returns {"message": {...}, "usage": {...}, "model": str}."""
     if not enabled():
         raise LLMError("Omega isn't configured on this platform yet.")
-    body = {"model": model_name(), "messages": messages, "temperature": 0.2}
+    body = {"model": model or model_name(), "messages": messages, "temperature": 0.2}
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
     try:
-        r = requests.post(f"{API}/chat/completions", timeout=60, json=body,
+        r = requests.post(f"{API}/chat/completions", timeout=timeout, json=body,
                           headers={"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"})
         data = r.json()
     except (requests.RequestException, ValueError) as exc:

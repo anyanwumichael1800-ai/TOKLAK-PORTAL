@@ -34,7 +34,7 @@ PROVIDERS = (
     Provider("supabase", "Supabase Storage", "Private file storage (photos, PDFs, videos)", OPTIONAL,
              ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"),
              used_by=("Message attachments", "Classroom activities"), phase="D"),
-    Provider("openai", "OpenAI", "AI functionality", OPTIONAL, ("OPENAI_API_KEY",), ("OPENAI_MODEL",),
+    Provider("openai", "OpenAI", "AI functionality", OPTIONAL, ("OPENAI_API_KEY",), ("OPENAI_MODEL", "OPENAI_VISION_MODEL"),
              used_by=("Omega (AI)",), phase="G"),
     Provider("paystack", "Paystack", "Sole payment gateway", OPTIONAL,
              ("PAYSTACK_PUBLIC_KEY", "PAYSTACK_SECRET_KEY"),

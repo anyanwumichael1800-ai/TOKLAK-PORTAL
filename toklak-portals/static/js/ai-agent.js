@@ -43,7 +43,24 @@
   (state.log || []).forEach(function (m) { render(m.role, m.text); });
   if (state.open) open(true);
   $("ai-fab").onclick = function () { open(true); };
-  if ($("ai-file")) $("ai-file").onchange = function () { $("ai-form").classList.toggle("has-file", !!this.files[0]); };
+  function purposes(show, name) {
+    var box = $("ai-purposes");
+    if (!box) return;
+    box.hidden = !show;
+    if (show && $("ai-purposes-title") && name) $("ai-purposes-title").textContent = "📎 " + name + ": what should Omega do with it?";
+  }
+  if ($("ai-file")) $("ai-file").onchange = function () {
+    $("ai-form").classList.toggle("has-file", !!this.files[0]);
+    purposes(!!this.files[0], this.files[0] && this.files[0].name);
+  };
+  document.querySelectorAll(".ai-purpose").forEach(function (b) {
+    b.onclick = function () {
+      var t = $("ai-text"), p = b.getAttribute("data-prompt");
+      t.value = p; t.focus();
+      var i = p.indexOf("…");  // put the cursor on the first blank to fill in
+      if (i >= 0 && t.setSelectionRange) t.setSelectionRange(i, i + 1);
+    };
+  });
   $("ai-close").onclick = function () { open(false); };
   $("ai-new").onclick = function () {
     state = { open: true }; save(); $("ai-log").innerHTML = ""; render("assistant", "New chat. What should I do?");
@@ -70,7 +87,7 @@
       var fd = new FormData();
       fd.append("text", text); fd.append("document", file);
       if (state.conv) fd.append("conversation", state.conv);
-      $("ai-file").value = ""; $("ai-form").classList.remove("has-file");
+      $("ai-file").value = ""; $("ai-form").classList.remove("has-file"); purposes(false);
       request = postForm(fd);
     } else {
       request = post(dock.dataset.ask, { text: text, conversation: state.conv });

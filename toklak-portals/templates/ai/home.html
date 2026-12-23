@@ -21,7 +21,8 @@
     </div>{% endfor %}
     {% if configured %}<form method="post" enctype="multipart/form-data" action="{% if conv %}{% url 'ai:send_to' conv.pk %}{% else %}{% url 'ai:send' %}{% endif %}" class="composer" style="margin-top:.75rem">{% csrf_token %}{% if ws %}<input type="hidden" name="ws" value="{{ ws.pk }}">{% endif %}
       <textarea name="text" rows="3" maxlength="4000" placeholder="e.g. How many fees are still outstanding this term?" style="width:100%"></textarea>
-      <label class="small">📎 Attach a file (photo, PDF, spreadsheet or recording): <input type="file" name="document" accept="image/*,.pdf,.csv,.tsv,.txt,.xlsx,audio/*,.m4a,.mp3,.wav"></label>
+      <label class="small">📎 Attach a file (photo, PDF, spreadsheet or recording): <input type="file" name="document" accept="image/*,.pdf,.csv,.tsv,.txt,.xlsx,audio/*,.m4a,.mp3,.wav" onchange="this.form.querySelector('.ai-purposes').hidden=!this.files.length"></label>
+      <div class="ai-purposes" hidden><div class="small muted">What should Omega do with this file?</div>{% for p in omega_file_purposes %}<button type="button" class="btn btn-sm" data-prompt="{{ p.prompt }}" onclick="var t=this.form.elements.text;t.value=this.dataset.prompt;t.focus();var i=t.value.indexOf('…');if(i>=0)t.setSelectionRange(i,i+1)">{{ p.label }}</button>{% endfor %}</div>
       <button class="btn btn-primary" style="margin-top:.4rem">Send</button>
     </form>{% endif %}
     {% if conv %}<form method="post" action="{% url 'ai:delete' conv.pk %}" onsubmit="return confirm('Delete this chat?')" style="margin-top:.5rem">{% csrf_token %}<button class="btn btn-sm">Delete chat</button></form>{% endif %}

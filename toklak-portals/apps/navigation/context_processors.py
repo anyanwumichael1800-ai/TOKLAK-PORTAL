@@ -159,4 +159,9 @@ def navigation(request):
     if ai_dock and "/cbt/" in request.path:
         from apps.ai.services import in_cbt
         ai_dock = not in_cbt(membership)
-    return {"nav_groups": groups, "other_memberships": other_schools, "ai_dock": ai_dock}
+    purposes = []
+    if ai_dock:
+        from apps.ai.prompts import purposes_for
+        purposes = purposes_for(membership)
+    return {"nav_groups": groups, "other_memberships": other_schools, "ai_dock": ai_dock,
+            "omega_file_purposes": purposes}

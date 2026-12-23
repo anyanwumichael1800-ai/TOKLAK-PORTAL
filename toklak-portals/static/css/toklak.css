@@ -275,6 +275,10 @@ dialog::backdrop { background: rgba(15,23,42,.6); }
 .ai-thinking { opacity: .7; font-style: italic; }
 .ai-form { display: flex; gap: .4rem; padding: .6rem; border-top: 1px solid #E5E7EB; align-items: flex-end; }
 .ai-form textarea { flex: 1; }
+.ai-purposes { display: flex; flex-wrap: wrap; gap: .35rem; padding: .5rem .6rem 0; border-top: 1px solid var(--line, #E5E7EB); }
+.ai-purposes[hidden] { display: none; }
+.ai-purposes > div { flex-basis: 100%; }
+.ai-purposes .btn { font-size: .8rem; }
 .ai-cursor { position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none; transition: transform .5s ease; display: flex; align-items: center; gap: .4rem; }
 .ai-cursor-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 6px color-mix(in srgb, var(--brand) 25%, transparent); }
 .ai-cursor-say { background: #111827; color: #fff; font-size: .8rem; padding: .25rem .55rem; border-radius: 6px; white-space: nowrap; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }

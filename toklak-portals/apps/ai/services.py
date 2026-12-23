@@ -17,6 +17,7 @@ from apps.billing import services as billing
 from apps.core import audit
 
 from . import llm, tools
+from .prompts import FILE_RULES
 from .models import AIAction, AIConversation, AIMessage, AIUsage
 
 MAX_ROUNDS = 10
@@ -97,6 +98,7 @@ def system_prompt(m):
         "14. You know the whole app: for how-to, where-is, what-is or 'does the app have' questions call app_guide "
         "and answer from it; for 'how is the school doing', growth or trends call school_insights or "
         "school_report.\n"
+        + FILE_RULES +
         "11. You must never help change passwords, two-step sign-in, recovery codes or emails; pay for subscriptions; "
         "remove the Head Admin; or delete the school. Tell the user to do those themselves in Settings."
     )

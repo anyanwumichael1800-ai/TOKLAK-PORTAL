@@ -46,6 +46,14 @@ def capabilities(m):
     return caps
 
 
+def _examples(m):
+    """Ready-to-use prompts (the Omega prompt guide), and the quick choices this person gets when attaching."""
+    from .prompts import EXAMPLES, purposes_for
+    return {"by_area": EXAMPLES, "when_attaching_a_file": [p["label"] for p in purposes_for(m)],
+            "golden_rule": "Say what the file is FOR in the same message: what it is, what to do, and extra "
+                           "details not on the paper (class, admission year, term)."}
+
+
 @tool("app_guide", "Everything about TOKLAK PORTALS itself: how to do something, where something is, what a "
       "module/feature does, what's built, what this user can open, and what Omega can do. Always call this for "
       "how-to, where-is, what-is and 'can the app…' questions instead of guessing.",
@@ -66,6 +74,7 @@ def app_guide(m, question):
                         for x in mods],
         "matching_pages": pages.find_pages(m, q, 8),
         "omega_can_do": [f"{c['tool']} ({c['kind']})" for c in capabilities(m)],
+        "example_prompts": _examples(m),
         "note": "Answer from this. To take the user to a page use open_page; to do something use the matching "
                 "action tool, or read_page then fill_form.",
     }

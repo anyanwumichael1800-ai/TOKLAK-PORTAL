@@ -379,3 +379,31 @@ class EmergencyContactAndAdmissionYearTests(LearningBase):
         self.assertNotContains(r, "Admission date")
         r = self.client.get(reverse("students:detail", args=[self.student.pk]))
         self.assertContains(r, "Admission year")
+
+
+class OmegaPromptGuideTests(LearningBase):
+    def test_attach_choices_follow_the_role(self):
+        self.login(self.school.memberships.get(is_head=True).user)
+        r = self.client.get("/app/")
+        self.assertContains(r, "What should Omega do with this file?")
+        for label in ("Register a student", "Record a fee payment", "Just read it"):
+            self.assertContains(r, label)
+        self.login(self.teacher)
+        r = self.client.get("/app/")
+        if b"ai-dock" in r.content:
+            self.assertContains(r, "Just read it")
+            self.assertNotContains(r, "Record a fee payment")
+
+    def test_rules_and_guide_examples(self):
+        from apps.ai import knowledge, prompts
+        self.assertIn("emergency contact number", prompts.FILE_RULES)
+        m = self.school.memberships.get(is_head=True)
+        out = knowledge.app_guide(m, "how do I ask Omega to register a child from a form")
+        self.assertIn("Register a student", out["example_prompts"]["when_attaching_a_file"])
+        self.assertIn("attached files / forms", out["example_prompts"]["by_area"])
+
+    def test_system_prompt_has_file_rule(self):
+        from apps.ai.services import system_prompt
+        sp = system_prompt(self.school.memberships.get(is_head=True))
+        self.assertIn("FILES THE USER ATTACHES", sp)
+        self.assertIn("never create a duplicate", sp)

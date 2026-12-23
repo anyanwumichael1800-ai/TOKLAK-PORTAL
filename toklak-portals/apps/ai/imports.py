@@ -22,7 +22,9 @@ FIELDS = [
     ("middle_name", "Middle name", False), ("gender", "Gender", True), ("date_of_birth", "Date of birth", False),
     ("admission_number", "Admission number", False), ("class_name", "Class", False),
     ("state_of_origin", "State of origin", False), ("address", "Address", False),
-    ("previous_school", "Previous school", False),
+    ("previous_school", "Previous school", False), ("admission_year", "Admission year", False),
+    ("guardian_name", "Parent/guardian name", False),
+    ("guardian_phone", "Parent/guardian phone (emergency contact)", False),
 ]
 SYNONYMS = {
     "first_name": {"firstname", "first", "givenname", "forename", "othername", "othernames"},
@@ -35,6 +37,13 @@ SYNONYMS = {
     "state_of_origin": {"stateoforigin", "state", "origin"},
     "address": {"address", "homeaddress", "residentialaddress"},
     "previous_school": {"previousschool", "lastschool", "formerschool"},
+    "admission_year": {"admissionyear", "yearadmitted", "yearofadmission", "admittedin", "entryyear"},
+    "guardian_name": {"parentname", "guardianname", "parentsname", "parentorguardianname", "parentguardian",
+                      "parentguardianname", "nameofparent", "nameofguardian", "fathersname", "mothersname"},
+    "guardian_phone": {"emergencycontact", "emergencycontactnumber", "emergencynumber", "emergencyphone",
+                       "parentphone", "parentsphone", "guardianphone", "parentnumber", "guardiannumber",
+                       "parentphonenumber", "guardianphonenumber", "phone", "phonenumber", "telephone", "gsm",
+                       "contactnumber", "mobile"},
 }
 
 
@@ -225,9 +234,18 @@ def execute(*, membership, job_id, include_duplicates=False, request=None):
         adm = d.pop("admission_number", "")
         if d.get("date_of_birth"):
             d["date_of_birth"] = datetime.date.fromisoformat(d["date_of_birth"])
+        g_name, g_phone = d.pop("guardian_name", ""), d.pop("guardian_phone", "")
+        try:
+            d["admission_year"] = int(str(d.get("admission_year") or "").strip()[:4]) if d.get("admission_year") else None
+        except ValueError:
+            d["admission_year"] = None
+        if not d.get("admission_year"):
+            d.pop("admission_year", None)
         try:
             with transaction.atomic():
                 s = stu.register_student(school=membership.school, data=d, admission_number=adm, request=request)
+                if g_name or g_phone:
+                    stu.add_first_guardian(student=s, name=g_name, phone=g_phone, request=request)
                 if cls and year:
                     ac.enroll(student=s, school_class=cls, year=year)
                     enrolled += 1

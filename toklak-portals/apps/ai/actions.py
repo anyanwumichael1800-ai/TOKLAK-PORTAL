@@ -245,29 +245,70 @@ def run_event(m, args, request=None):
 
 # ================================================================== students & people
 
-@tool("register_student", "Register a new student (optionally straight into a class).",
-      {"first_name": {"type": "string"}, "last_name": {"type": "string"}, "middle_name": {"type": "string"},
-       "gender": {"type": "string", "enum": ["male", "female"]}, "date_of_birth": {"type": "string"},
-       "class_name": {"type": "string"}, "admission_number": {"type": "string"}},
+@tool("register_student", "Register a new student (optionally straight into a class) with their parent/guardian. "
+      "Use everything on an admission/registration form. On Nigerian school forms the 'emergency contact number' "
+      "(or 'parent's phone', 'guardian's number') IS the parent/guardian phone: put it in guardian_phone, and a "
+      "second number in guardian_phone_2. The 'parent's or guardian's name' goes in guardian_name.",
+      {"first_name": {"type": "string"}, "last_name": {"type": "string", "description": "surname"},
+       "middle_name": {"type": "string"}, "gender": {"type": "string", "enum": ["male", "female"]},
+       "date_of_birth": {"type": "string", "description": "YYYY-MM-DD"}, "class_name": {"type": "string"},
+       "admission_number": {"type": "string"},
+       "admission_year": {"type": "integer", "description": "year admitted, e.g. 2024 (default: this year)"},
+       "address": {"type": "string", "description": "home address"}, "state_of_origin": {"type": "string"},
+       "previous_school": {"type": "string"},
+       "guardian_name": {"type": "string", "description": "parent's or guardian's name, e.g. 'Mr & Mrs Owolabi'"},
+       "guardian_relationship": {"type": "string", "enum": ["mother", "father", "guardian", "grandparent", "sibling",
+                                                            "other"]},
+       "guardian_phone": {"type": "string", "description": "parent/guardian phone = the form's emergency contact "
+                                                          "number (first number if there are two)"},
+       "guardian_phone_2": {"type": "string", "description": "second emergency/parent number, if any"},
+       "guardian_email": {"type": "string"}},
       perm="students.manage", module="students", action=True, required=("first_name", "last_name", "gender"))
 def register_student(m, first_name, last_name, gender, middle_name="", date_of_birth="", class_name="",
-                     admission_number=""):
+                     admission_number="", admission_year=None, address="", state_of_origin="", previous_school="",
+                     guardian_name="", guardian_relationship="guardian", guardian_phone="", guardian_phone_2="",
+                     guardian_email=""):
+    from apps.familylink.models import GuardianRelationship
+    from apps.students.services import split_phones
     if gender not in ("male", "female"):
         raise ToolError("Gender must be male or female.")
     dob = _date(date_of_birth)
     if dob and dob > TODAY():
         raise ToolError("Date of birth can't be in the future.")
+    year = None
+    if admission_year not in (None, ""):
+        try:
+            year = int(str(admission_year)[:4])
+        except ValueError:
+            raise ToolError("Admission year should be a year like 2024.") from None
+        if not 1950 <= year <= TODAY().year + 1:
+            raise ToolError("Admission year should be a year like 2024.")
     cls = find_class(m, class_name) if class_name else None
+    phones = split_phones(guardian_phone) + split_phones(guardian_phone_2)
+    rel = guardian_relationship if guardian_relationship in dict(GuardianRelationship.RELATIONSHIP_CHOICES) else "guardian"
     args = {"first_name": first_name.strip()[:80], "last_name": last_name.strip()[:80],
             "middle_name": middle_name.strip()[:80], "gender": gender, "date_of_birth": dob.isoformat() if dob else "",
-            "class_id": cls.pk if cls else None, "admission_number": admission_number.strip()[:40]}
+            "class_id": cls.pk if cls else None, "admission_number": admission_number.strip()[:40],
+            "admission_year": year, "address": str(address).strip()[:255],
+            "state_of_origin": str(state_of_origin).strip()[:60], "previous_school": str(previous_school).strip()[:150],
+            "guardian_name": str(guardian_name).strip()[:150], "guardian_relationship": rel,
+            "guardian_phone": phones[0] if phones else "", "guardian_phone_2": phones[1] if len(phones) > 1 else "",
+            "guardian_email": str(guardian_email).strip()[:254]}
+    who = args["guardian_name"] or ("a parent" if args["guardian_phone"] or args["guardian_email"] else "")
+    contact = ", ".join(x for x in (args["guardian_phone"], args["guardian_phone_2"], args["guardian_email"]) if x)
+    steps = [go(reverse("students:create"), "Opening student registration"),
+             typ("#id_first_name", args["first_name"]), typ("#id_middle_name", args["middle_name"]),
+             typ("#id_last_name", args["last_name"]), pick("#id_gender", gender),
+             typ("#id_date_of_birth", args["date_of_birth"]), typ("#id_admission_year", str(year or "")),
+             typ("#id_address", args["address"]), typ("#id_guardian_name", args["guardian_name"]),
+             typ("#id_guardian_phone", args["guardian_phone"]), typ("#id_guardian_phone_2", args["guardian_phone_2"]),
+             point("form .btn-primary", "Ready to register")]
     return proposal(args, f"Register {args['first_name']} {args['last_name']} ({gender}"
                           f"{f', born {dob:%d %b %Y}' if dob else ''}){f' in {cls.name}' if cls else ''}"
-                          f"{'' if admission_number else ' with the next admission number'}.",
-                    [go(reverse("students:create"), "Opening student registration"),
-                     typ("#id_first_name", args["first_name"]), typ("#id_middle_name", args["middle_name"]),
-                     typ("#id_last_name", args["last_name"]), pick("#id_gender", gender),
-                     typ("#id_date_of_birth", args["date_of_birth"]), point("form .btn-primary", "Ready to register")])
+                          f"{f', admitted {year}' if year else ''}"
+                          f"{'' if admission_number else ' with the next admission number'}"
+                          f"{f'. Parent/guardian: {who} ({contact}), emergency contact' if who else ''}.",
+                    [s for s in steps if s])
 
 
 def run_register_student(m, args, request=None):
@@ -275,11 +316,16 @@ def run_register_student(m, args, request=None):
     from apps.academics.access import current_year
     from apps.academics.models import SchoolClass
     from apps.students import services as stu
-    data = {k: args[k] for k in ("first_name", "last_name", "middle_name", "gender") if args.get(k)}
+    data = {k: args[k] for k in ("first_name", "last_name", "middle_name", "gender", "admission_year", "address",
+                                 "state_of_origin", "previous_school") if args.get(k)}
     if args.get("date_of_birth"):
         data["date_of_birth"] = _date(args["date_of_birth"])
     s = stu.register_student(school=m.school, data=data, admission_number=args.get("admission_number", ""),
                              request=request)
+    if args.get("guardian_name") or args.get("guardian_phone") or args.get("guardian_email"):
+        stu.add_first_guardian(student=s, name=args.get("guardian_name", ""), phone=args.get("guardian_phone", ""),
+                               phone_2=args.get("guardian_phone_2", ""), email=args.get("guardian_email", ""),
+                               relationship=args.get("guardian_relationship", "guardian"), request=request)
     if args.get("class_id") and current_year(m.school):
         ac.enroll(student=s, school_class=SchoolClass.objects.get(pk=args["class_id"], school=m.school),
                   year=current_year(m.school), request=request)

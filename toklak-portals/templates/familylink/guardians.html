@@ -8,7 +8,7 @@
   <thead><tr><th>Guardian</th><th>Contact</th><th>Family</th><th>Login</th><th>Verification</th></tr></thead>
   <tbody>{% for g in page %}<tr>
     <td><a href="{% url 'familylink:guardian' g.pk %}">{{ g.full_name }}</a></td>
-    <td class="small">{{ g.phone }}<br>{{ g.email }}</td>
+    <td class="small">{{ g.phone }}{% if g.phone_2 %}, {{ g.phone_2 }}{% endif %}<br>{{ g.email }}</td>
     <td class="small">{% if g.family %}<a href="{% url 'familylink:family' g.family_id %}">{{ g.family.name }}</a>{% else %}—{% endif %}</td>
     <td class="small">{% if g.user_id %}Yes{% else %}<span class="muted">No</span>{% endif %}</td>
     <td>{% if g.is_verified %}<span class="badge badge-ok">Verified</span>{% else %}<span class="badge badge-warn">Not verified</span>{% endif %}</td>

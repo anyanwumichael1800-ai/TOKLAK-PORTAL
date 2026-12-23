@@ -30,7 +30,7 @@ def next_admission_number(school):
 
 
 STUDENT_FIELDS = ("first_name", "middle_name", "last_name", "gender", "date_of_birth", "current_class",
-                  "admission_date", "address", "state_of_origin", "previous_school")
+                  "admission_year", "address", "state_of_origin", "previous_school")
 
 
 @transaction.atomic
@@ -48,11 +48,40 @@ def register_student(*, school, data, request=None, family=None, admission_numbe
         if fields.get(k):
             fields[k] = re.sub(r"\s+", " ", fields[k]).strip()
     student = Student.objects.create(school=school, admission_number=admission_number, family=family,
-                                     admission_date=fields.pop("admission_date", None) or timezone.localdate(),
+                                     admission_year=fields.pop("admission_year", None) or timezone.localdate().year,
                                      **fields)
     audit.record("student.registered", request=request, school=school, target=student,
                  summary=f"Registered {student.full_name} ({student.admission_number})")
     return student
+
+
+def split_phones(text):
+    """'08154832278 or 08080342688' / '0815..., 0808...' -> ['08154832278', '08080342688']."""
+    parts = re.split(r"\s*(?:/|,|;|\bor\b|\band\b|&)\s*", str(text or ""), flags=re.I)
+    return [re.sub(r"[^\d+]", "", p) for p in parts if re.sub(r"[^\d+]", "", p)][:2]
+
+
+@transaction.atomic
+def add_first_guardian(*, student, name, phone="", phone_2="", email="", relationship="guardian", request=None):
+    """The parent/guardian from a registration form. The phone is the form's emergency contact number.
+    Reuses an existing guardian with the same phone/email. Returns (guardian, created)."""
+    from apps.familylink import services as fam
+    phones = split_phones(phone) + split_phones(phone_2)
+    phone, phone_2 = (phones + ["", ""])[:2]
+    name = re.sub(r"\s+", " ", str(name or "")).strip()[:150]
+    if not name:
+        if not (phone or email):
+            return None, False
+        name = f"Parent of {student.first_name} {student.last_name}"
+    guardian, created = fam.find_or_create_guardian(school=student.school, full_name=name, phone=phone,
+                                                    email=(email or "").strip(), phone_2=phone_2, request=request)
+    if not created and phone_2 and not guardian.phone_2 and phone_2 != guardian.phone:
+        guardian.phone_2 = phone_2
+        guardian.save(update_fields=["phone_2", "updated_at"])
+    if not student.guardian_links.filter(guardian=guardian).exists():
+        fam.link_guardian(student=student, guardian=guardian, relationship=relationship or "guardian",
+                          is_primary=True, is_emergency_contact=True, request=request)
+    return guardian, created
 
 
 @transaction.atomic

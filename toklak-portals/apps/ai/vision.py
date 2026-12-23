@@ -68,7 +68,8 @@ READ_PROMPT = (
     "Read handwriting carefully, using the question for context (a date of birth is a date, a phone number is "
     "11 digits starting with 0, a class looks like JSS 1-3 or SS 1-3). Keep names exactly as written. If a word "
     "is unclear, give your best reading followed by (?) and do not invent anything that isn't there. Crossed-out "
-    "writing: give the final answer only.\n"
+    "writing: give the final answer only. On student forms, label the 'emergency contact number' as the "
+    "parent/guardian phone.\n"
     "If it is an ordinary photo with little or no text, describe what it shows.\n"
     "Output only the reading.")
 

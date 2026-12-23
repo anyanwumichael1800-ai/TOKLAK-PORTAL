@@ -13,7 +13,7 @@ class FamilyForm(forms.ModelForm):
 class GuardianForm(forms.ModelForm):
     class Meta:
         model = Guardian
-        fields = ["full_name", "phone", "email", "occupation", "address"]
+        fields = ["full_name", "phone", "phone_2", "email", "occupation", "address"]
 
 
 class GuardianChoiceField(forms.ModelChoiceField):

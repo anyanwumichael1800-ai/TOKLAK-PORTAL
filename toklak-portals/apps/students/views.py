@@ -84,12 +84,10 @@ def student_create(request):
                     academic_services.enroll(student=student, school_class=d["school_class"], year=year,
                                              request=request, reason="Initial enrolment")
                 if d.get("guardian_name"):
-                    guardian, created = family_services.find_or_create_guardian(
-                        school=request.school, full_name=d["guardian_name"], phone=d.get("guardian_phone", ""),
-                        email=d.get("guardian_email", ""), request=request)
-                    family_services.link_guardian(student=student, guardian=guardian,
-                                                  relationship=d.get("guardian_relationship") or "guardian",
-                                                  is_primary=True, request=request)
+                    guardian, created = services.add_first_guardian(
+                        student=student, name=d["guardian_name"], phone=d.get("guardian_phone", ""),
+                        phone_2=d.get("guardian_phone_2", ""), email=d.get("guardian_email", ""),
+                        relationship=d.get("guardian_relationship") or "guardian", request=request)
                     if not created:
                         messages.info(request, f"{guardian.full_name} was already on record, so {student.first_name} "
                                                f"was linked to them and added to {guardian.family or 'their family'}.")

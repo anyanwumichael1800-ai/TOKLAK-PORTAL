@@ -342,3 +342,40 @@ class HandwritingReadTests(VisionFallbackTests):
                 mock.patch("apps.ai.llm.chat", side_effect=fake):
             self.assertEqual(vision.read_document(self._photo())[0], "read")
         self.assertEqual(calls, ["gpt-4o", None])
+
+
+class EmergencyContactAndAdmissionYearTests(LearningBase):
+    def head(self):
+        return self.school.memberships.get(is_head=True)
+
+    def test_split_phones(self):
+        from apps.students.services import split_phones
+        self.assertEqual(split_phones("08154832278 or 08080342688"), ["08154832278", "08080342688"])
+        self.assertEqual(split_phones("0815 483 2278"), ["08154832278"])
+
+    def test_omega_saves_emergency_numbers_as_guardian(self):
+        from apps.ai import actions
+        m = self.head()
+        p = actions.register_student(m, first_name="Eniola", middle_name="Deborah", last_name="Owolabi",
+                                     gender="female", date_of_birth="2015-12-10", admission_year=2026,
+                                     address="No 1 Bello Owolabi Street", guardian_name="Mr & Mrs Owolabi",
+                                     guardian_phone="08154832278 or 08080342688")
+        args = p["args"]
+        self.assertIn("emergency contact", str(p))
+        out = actions.run_register_student(m, args)
+        from apps.students.models import Student
+        s = Student.objects.get(first_name="Eniola", last_name="Owolabi")
+        self.assertEqual(s.admission_year, 2026)
+        self.assertEqual(s.address, "No 1 Bello Owolabi Street")
+        link = s.guardian_links.select_related("guardian").get()
+        self.assertTrue(link.is_emergency_contact and link.is_primary)
+        self.assertEqual((link.guardian.phone, link.guardian.phone_2), ("08154832278", "08080342688"))
+        self.assertIn("Registered", out["message"])
+
+    def test_register_form_uses_admission_year(self):
+        self.login(self.head().user)
+        r = self.client.get(reverse("students:create"))
+        self.assertContains(r, "Admission year")
+        self.assertNotContains(r, "Admission date")
+        r = self.client.get(reverse("students:detail", args=[self.student.pk]))
+        self.assertContains(r, "Admission year")

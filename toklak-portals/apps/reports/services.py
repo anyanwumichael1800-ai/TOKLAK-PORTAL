@@ -133,14 +133,12 @@ def students_by_class(m):
 def admissions_by_month(m, period=None):
     from apps.students.models import Student
     start, end, label = _window(m, period)
-    qs = Student.objects.filter(school=m.school).annotate(
-        d=Coalesce("admission_date", TruncDate("created_at"), output_field=DateField())).filter(
-        d__gte=start, d__lte=end)
+    qs = Student.objects.filter(school=m.school).annotate(d=TruncDate("created_at")).filter(d__gte=start, d__lte=end)
     got = {_mkey(r["mo"]): r["n"] for r in qs.annotate(mo=TruncMonth("d")).values("mo").annotate(n=Count("id"))
            if r["mo"]}
     rows = [[mo.strftime("%b %Y"), got.get(_mkey(mo), 0)] for mo in _months(start, end)]
     return {"title": f"New admissions by month ({label})",
-            "help": "Students by admission date (or the date they were registered, if no admission date).",
+            "help": "Students by the date they were registered in TOKLAK.",
             "columns": ["Month", "New students"], "rows": rows, "bar": None,
             "chart": {"type": "bar", "y": [1], "title": "New admissions by month"}}
 

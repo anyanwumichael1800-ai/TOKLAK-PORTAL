@@ -32,7 +32,7 @@
       <table class="kv"><tbody>
         <tr><td>Gender</td><td>{{ s.get_gender_display }}</td></tr>
         <tr><td>Date of birth</td><td>{{ s.date_of_birth|date:"j M Y"|default:"—" }}</td></tr>
-        <tr><td>Admitted</td><td>{{ s.admission_date|date:"j M Y"|default:"—" }}</td></tr>
+        <tr><td>Admission year</td><td>{{ s.admission_year|default:"—" }}</td></tr>
         <tr><td>State of origin</td><td>{{ s.state_of_origin|default:"—" }}</td></tr>
         <tr><td>Previous school</td><td>{{ s.previous_school|default:"—" }}</td></tr>
         {% if can_manage or can_family %}<tr><td>Address</td><td>{{ s.address|default:"—" }}</td></tr>{% endif %}

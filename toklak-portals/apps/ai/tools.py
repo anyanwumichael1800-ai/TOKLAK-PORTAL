@@ -299,7 +299,7 @@ def student_history(m, student):
     from .actions import find_student
     s = find_student(m, student)
     out = {"student": f"{s.full_name} ({s.admission_number})", "status": s.status,
-           "admitted": s.admission_date.isoformat() if s.admission_date else None,
+           "admission_year": s.admission_year,
            "classes": [{"year": e.academic_year.name, "class": e.school_class.name, "status": e.status}
                        for e in Enrollment.objects.filter(student=s).select_related("academic_year", "school_class")
                        .order_by("academic_year__start_date")]}

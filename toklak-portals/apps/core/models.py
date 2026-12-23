@@ -87,7 +87,7 @@ class StoredFile(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     purpose = models.CharField(max_length=20)  # "message", "activity", ...
     original_name = models.CharField(max_length=150)
-    content_type = models.CharField(max_length=60)
+    content_type = models.CharField(max_length=120)  # Office types are ~75 chars
     kind = models.CharField(max_length=10)  # image / pdf / video
     size = models.PositiveIntegerField()
     storage_key = models.CharField(max_length=200, unique=True)

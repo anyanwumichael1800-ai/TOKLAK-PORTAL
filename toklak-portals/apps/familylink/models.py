@@ -33,6 +33,7 @@ class Guardian(TenantScopedModel):
     full_name = models.CharField(max_length=150)
     email = models.EmailField(blank=True)
     phone = models.CharField(max_length=30, blank=True)
+    phone_2 = models.CharField("Other phone", max_length=30, blank=True)
     occupation = models.CharField(max_length=100, blank=True)
     address = models.CharField(max_length=255, blank=True)
     family = models.ForeignKey(Family, null=True, blank=True, on_delete=models.SET_NULL, related_name="guardians")

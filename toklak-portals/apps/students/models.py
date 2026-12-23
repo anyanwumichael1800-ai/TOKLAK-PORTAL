@@ -18,7 +18,7 @@ class Student(TenantScopedModel):
     gender = models.CharField(max_length=10, choices=GENDER_CHOICES)
     date_of_birth = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=ACTIVE, db_index=True)
-    admission_date = models.DateField(null=True, blank=True)
+    admission_year = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Year the student was admitted, e.g. 2024.")
     # Interim free-text class until Academics (Phase C) adds classes and enrollments.
     current_class = models.CharField("Class", max_length=60, blank=True)
     address = models.CharField(max_length=255, blank=True)

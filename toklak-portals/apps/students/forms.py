@@ -15,8 +15,17 @@ class StudentForm(forms.ModelForm):
     class Meta:
         model = Student
         fields = ["first_name", "middle_name", "last_name", "gender", "date_of_birth",
-                  "admission_date", "address", "state_of_origin", "previous_school"]
-        widgets = {"date_of_birth": DATE, "admission_date": DATE}
+                  "admission_year", "address", "state_of_origin", "previous_school"]
+        widgets = {"date_of_birth": DATE,
+                   "admission_year": forms.NumberInput(attrs={"min": 1950, "max": 2100, "step": 1, "placeholder": "e.g. 2024"})}
+        labels = {"admission_year": "Admission year"}
+
+    def clean_admission_year(self):
+        import datetime
+        y = self.cleaned_data.get("admission_year")
+        if y and not (1950 <= y <= datetime.date.today().year + 1):
+            raise forms.ValidationError("Enter a year like 2024.")
+        return y
 
 
 class RegisterStudentForm(StudentForm):
@@ -29,7 +38,9 @@ class RegisterStudentForm(StudentForm):
     guardian_name = forms.CharField(required=False, max_length=150, label="Parent/guardian name")
     guardian_relationship = forms.ChoiceField(choices=GuardianRelationship.RELATIONSHIP_CHOICES, initial="mother",
                                               label="Relationship to student", required=False)
-    guardian_phone = forms.CharField(required=False, max_length=30, label="Parent/guardian phone")
+    guardian_phone = forms.CharField(required=False, max_length=30, label="Parent/guardian phone",
+                                     help_text="The emergency contact number on most admission forms.")
+    guardian_phone_2 = forms.CharField(required=False, max_length=30, label="Other phone (optional)")
     guardian_email = forms.EmailField(required=False, label="Parent/guardian email")
 
     class Meta(StudentForm.Meta):

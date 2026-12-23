@@ -9,7 +9,7 @@
   </div>
   <div class="card">
     <h2>Guardians</h2>
-    <table class="table"><tbody>{% for g in guardians %}<tr><td><a href="{% url 'familylink:guardian' g.pk %}">{{ g.full_name }}</a><div class="small muted">{{ g.phone }} {{ g.email }}</div></td><td>{% if g.is_verified %}<span class="badge badge-ok">Verified</span>{% else %}<span class="badge badge-warn">Not verified</span>{% endif %}</td></tr>{% empty %}<tr><td class="empty">No guardians yet.</td></tr>{% endfor %}</tbody></table>
+    <table class="table"><tbody>{% for g in guardians %}<tr><td><a href="{% url 'familylink:guardian' g.pk %}">{{ g.full_name }}</a><div class="small muted">{{ g.phone }}{% if g.phone_2 %}, {{ g.phone_2 }}{% endif %} {{ g.email }}</div></td><td>{% if g.is_verified %}<span class="badge badge-ok">Verified</span>{% else %}<span class="badge badge-warn">Not verified</span>{% endif %}</td></tr>{% empty %}<tr><td class="empty">No guardians yet.</td></tr>{% endfor %}</tbody></table>
     <details style="margin-top:1rem" {% if gform.errors %}open{% endif %}><summary class="btn btn-sm">Add a guardian</summary>
       <form method="post" novalidate style="margin-top:.75rem">{% csrf_token %}{% with form=gform %}{% include "partials/form.html" %}{% endwith %}<button class="btn btn-primary btn-sm">Add guardian</button></form>
     </details>

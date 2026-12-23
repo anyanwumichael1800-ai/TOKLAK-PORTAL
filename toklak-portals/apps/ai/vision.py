@@ -12,7 +12,7 @@ from PIL import Image, UnidentifiedImageError
 
 from apps.core.integrations import is_configured
 
-MAX_BYTES = 6 * 1024 * 1024
+MAX_BYTES = 20 * 1024 * 1024  # phone photos are often 8-12 MB; we shrink them before sending
 
 
 class VisionError(Exception):
@@ -25,14 +25,16 @@ def available():
 
 def _prepare(upload):
     if upload.size > MAX_BYTES:
-        raise VisionError("That image is too big (6 MB max).")
+        raise VisionError("That image is too big (20 MB max).")
+    from apps.core.files import _register_heif
+    _register_heif()  # iPhone photos
     try:
         img = Image.open(upload)
         img.verify()
         upload.seek(0)
         img = Image.open(upload).convert("RGB")
     except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise VisionError("Attach a photo or screenshot (JPG or PNG) of the document.") from exc
+        raise VisionError("Attach a photo or screenshot (JPG, PNG, WebP or iPhone photo).") from exc
     img.thumbnail((2000, 2000))
     out = io.BytesIO()
     img.save(out, format="JPEG", quality=85)  # re-encoding drops EXIF/GPS
@@ -60,8 +62,10 @@ def _openai(jpeg):
     data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
     try:
         out = llm.chat([{"role": "user", "content": [
-            {"type": "text", "text": "Transcribe all the text in this document image exactly, keeping tables as "
-                                     "rows separated by ' | '. Output only the text."},
+            {"type": "text", "text": "If this image is a document, register, list, letter or screenshot, transcribe "
+                                     "all its text exactly, keeping tables as rows separated by ' | '. If it is a "
+                                     "photo with little or no text, describe clearly what it shows (people, place, "
+                                     "objects, anything written). Output only the transcription or description."},
             {"type": "image_url", "image_url": {"url": data_url}}]}])
     except llm.LLMError as exc:
         raise VisionError(str(exc)) from exc
@@ -69,13 +73,25 @@ def _openai(jpeg):
 
 
 def read_document(upload):
+    """Google Cloud Vision first (if set up), then OpenAI. If Google refuses (API switched off, billing,
+    key restrictions) or finds no text (e.g. a photo of a person), OpenAI reads/describes it instead."""
+    import logging
     jpeg = _prepare(upload)
+    problem = None
     if is_configured("gcv"):
-        text, engine = _google(jpeg), "Google Cloud Vision"
-    elif is_configured("openai"):
-        text, engine = _openai(jpeg), "OpenAI"
-    else:
+        try:
+            text = _google(jpeg)
+            if text:
+                return text[:12000], "Google Cloud Vision"
+        except VisionError as exc:
+            problem = exc
+            logging.getLogger(__name__).warning("Google Cloud Vision failed, trying OpenAI: %s", exc)
+    if is_configured("openai"):
+        text = _openai(jpeg)
+        if text:
+            return text[:12000], "OpenAI"
+    if problem:
+        raise problem
+    if not available():
         raise VisionError("Document reading isn't set up yet.")
-    if not text:
-        raise VisionError("No readable text was found in that image.")
-    return text[:12000], engine
+    raise VisionError("No readable text was found in that image.")

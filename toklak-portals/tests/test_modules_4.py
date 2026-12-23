@@ -278,3 +278,34 @@ class SupabaseKeyTests(LearningBase):
         self.assertIn("Invalid JWT", str(cm.exception))
         self.assertNotIn("Authorization", post.call_args.kwargs["headers"])
         self.assertEqual(post.call_args.kwargs["headers"]["Content-Type"], "image/jpeg")
+
+
+class VisionFallbackTests(LearningBase):
+    def _photo(self):
+        import io
+
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new("RGB", (50, 50), "red").save(buf, "JPEG")
+        return SimpleUploadedFile("p.jpg", buf.getvalue(), "image/jpeg")
+
+    def test_google_refusal_falls_back_to_openai(self):
+        from unittest import mock
+
+        from apps.ai import vision
+        env = {"GOOGLE_CLOUD_VISION_API_KEY": "k", "OPENAI_API_KEY": "o"}
+        with mock.patch.dict("os.environ", env), \
+                mock.patch.object(vision, "_google", side_effect=vision.VisionError("Permission denied")), \
+                mock.patch.object(vision, "_openai", return_value="A red square") as oa:
+            text, engine = vision.read_document(self._photo())
+        self.assertEqual((text, engine), ("A red square", "OpenAI"))
+        oa.assert_called_once()
+
+    def test_google_refusal_without_openai_shows_reason(self):
+        from unittest import mock
+
+        from apps.ai import vision
+        with mock.patch.dict("os.environ", {"GOOGLE_CLOUD_VISION_API_KEY": "k", "OPENAI_API_KEY": ""}), \
+                mock.patch.object(vision, "_google", side_effect=vision.VisionError("Permission denied")):
+            with self.assertRaises(vision.VisionError):
+                vision.read_document(self._photo())

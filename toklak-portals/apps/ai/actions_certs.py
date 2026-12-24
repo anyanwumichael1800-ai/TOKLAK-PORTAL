@@ -203,5 +203,21 @@ def run_email_alumni(m, args, request=None):
     return {"message": f"Sent to {sent} alumni."}
 
 
+@tool("remove_test_students", "When the Head Admin wants to DELETE students added as tests or by mistake: open the "
+      "Remove test students page (only students with no attendance, scores, fees or other records can be removed; "
+      "the Head Admin ticks them and types the number to confirm there). Real students who leave are marked "
+      "withdrawn/transferred with set_student_status instead.",
+      {"added": {"type": "string", "enum": ["today", "7days", "30days", "all"],
+                 "description": "which students to list: added today, in the last 7 or 30 days, or all"}},
+      perm="students.manage", module="students")
+def remove_test_students(m, added="7days"):
+    if not m.is_head:
+        raise ToolError("Only the Head Admin can remove test students.")
+    url = reverse("students:remove_test") + f"?since={added if added in ('today', '7days', '30days', 'all') else '7days'}"
+    return {"_navigate": url, "opened": "Remove test students",
+            "note": "Tell the user: tick the test students (only ones without records can be removed), type the "
+                    "number to confirm, and press Remove. Nothing is removed until they do."}
+
+
 RUNNERS = {"issue_certificate": run_issue_certificate, "revoke_certificate": run_revoke_certificate,
            "add_alumnus": run_add_alumnus, "email_alumni": run_email_alumni}

@@ -4,6 +4,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.academics import services as academic_services
@@ -320,3 +321,29 @@ def application_detail(request, pk):
         "app": app, "match": match, "accept_form": AcceptForm(), "reject_form": RejectForm(),
     })
 
+
+
+@require_perm("students.manage")
+def remove_test_students(request):
+    """Head Admin: remove test students who have no real records yet."""
+    from django.core.exceptions import PermissionDenied
+
+    from . import cleanup
+    if not request.membership.is_head:
+        raise PermissionDenied
+    when = request.GET.get("since") or request.POST.get("since") or "7days"
+    if request.method == "POST":
+        try:
+            removed, kept = cleanup.remove(membership=request.membership, student_ids=request.POST.getlist("ids"),
+                                           typed_count=request.POST.get("confirm", ""), request=request)
+        except cleanup.CleanupError as exc:
+            messages.error(request, str(exc))
+        else:
+            if removed:
+                messages.success(request, f"Removed {len(removed)} test student(s).")
+            for k in kept[:10]:
+                messages.warning(request, f"Kept {k}.")
+        return redirect(f"{reverse('students:remove_test')}?since={when}")
+    rows = cleanup.candidates(request.school, cleanup.since_for(when))
+    return render(request, "students/remove_test.html", {
+        "rows": rows, "since": when, "removable": sum(1 for r in rows if not r["history"])})

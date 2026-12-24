@@ -1,0 +1,33 @@
+{% extends "app_base.html" %}
+{% block page_title %}Remove test students{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'students:list' %}">Students</a></div><h1>Remove test students</h1>
+<p class="muted small" style="margin:0">For students added while trying TOKLAK out. Only students with <strong>no real records</strong> (no attendance, scores, fees, results and so on) can be removed. Real students who leave should be marked withdrawn or transferred instead, so their history is kept.</p></div></div>
+<form method="get" class="toolbar">
+  <label class="small">Show students added <select name="since" onchange="this.form.submit()">
+    <option value="today" {% if since == "today" %}selected{% endif %}>today</option>
+    <option value="7days" {% if since == "7days" %}selected{% endif %}>in the last 7 days</option>
+    <option value="30days" {% if since == "30days" %}selected{% endif %}>in the last 30 days</option>
+    <option value="all" {% if since == "all" %}selected{% endif %}>any time</option></select></label>
+</form>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="since" value="{{ since }}">
+<div class="table-wrap"><table class="table">
+<thead><tr><th><input type="checkbox" id="all" title="Tick all that can be removed"></th><th>Student</th><th>Admission no.</th><th>Added</th><th>Can it be removed?</th></tr></thead>
+<tbody>{% for r in rows %}<tr>
+<td>{% if not r.history %}<input type="checkbox" name="ids" value="{{ r.student.pk }}" class="pick">{% endif %}</td>
+<td><a href="{% url 'students:detail' r.student.pk %}">{{ r.student.full_name }}</a></td><td class="small">{{ r.student.admission_number }}</td>
+<td class="small">{{ r.student.created_at|date:"j M Y H:i" }}</td>
+<td class="small">{% if r.history %}<span class="badge badge-warn">No</span> has {{ r.history|join:", " }}{% else %}<span class="badge badge-ok">Yes</span>{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="5" class="empty">No students added in this period.</td></tr>{% endfor %}</tbody></table></div>
+{% if removable %}
+<p class="small">Their class places, parent links (and parents added only for them), invitations and uploaded forms are removed with them. This can't be undone.</p>
+<label>To confirm, type how many students you ticked: <input name="confirm" inputmode="numeric" size="5" autocomplete="off" required></label>
+<button class="btn btn-danger" style="margin-left:.5rem">Remove ticked students</button>
+{% endif %}
+</form>
+<script>
+document.getElementById("all") && document.getElementById("all").addEventListener("change", function () {
+  var on = this.checked; document.querySelectorAll(".pick").forEach(function (b) { b.checked = on; });
+});
+</script>
+{% endblock %}

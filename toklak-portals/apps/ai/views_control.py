@@ -129,3 +129,42 @@ def briefing_page(request):
     """Everyone sees only the items their own role covers."""
     return render(request, "ai/briefing.html", {"items": briefing.build(request.membership),
                                                 "greeting": briefing.greeting()})
+
+
+@require_perm("school.settings")
+def school_setup(request):
+    """The guided 'Set up my school with Omega' page. Answers become one setup proposal to confirm."""
+    from . import setup, tools
+    from .models import AIConversation
+    cal = setup.nigerian_calendar()
+    if request.method == "POST":
+        try:
+            spec = setup.spec_from_form(request.POST)
+            out = tools.TOOLS["setup_school"]["fn"](request.membership, **spec)
+        except Exception as exc:  # noqa: BLE001 - SetupError / ToolError: show the reason, keep their answers
+            messages.error(request, str(exc))
+            return render(request, "ai/setup.html", _setup_ctx(request, cal, request.POST))
+        conv = AIConversation.objects.create(school=request.school, user=request.user, title="School setup")
+        from .models import AIAction
+        AIAction.objects.create(school=request.school, conversation=conv, user=request.user, tool="setup_school",
+                                args=out["args"], summary=out["summary"], steps=[])
+        messages.info(request, "Here is your setup. Read it, then press Confirm to create everything.")
+        return redirect("ai:conversation", pk=conv.pk)
+    return render(request, "ai/setup.html", _setup_ctx(request, cal, None))
+
+
+def _setup_ctx(request, cal, post):
+    from . import setup
+    school = request.school
+    groups = [(g, label, setup.COMMON_SUBJECTS[g]) for g, label in (
+        ("nursery", "Nursery"), ("primary", "Primary"), ("jss", "Junior secondary (JSS)"),
+        ("sss", "Senior secondary (SS)"))]
+    return {"cal": cal, "groups": groups, "core": setup.CORE, "post": post, "school": school,
+            "grading_choices": [(k, v[0]) for k, v in setup.GRADING_CHOICES.items()],
+            "days": [("mon", "Mon"), ("tue", "Tue"), ("wed", "Wed"), ("thu", "Thu"), ("fri", "Fri"), ("sat", "Sat")]}
+
+
+@require_perm("school.settings")
+def setup_done(request):
+    from . import setup
+    return render(request, "ai/setup_done.html", {"steps": setup.next_steps(request.school)})

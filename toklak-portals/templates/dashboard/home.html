@@ -14,7 +14,8 @@
 <div class="card setup-card" style="margin-bottom:1rem">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap">
     <h3 style="margin:0">Get your school ready: {{ setup.done }} of {{ setup.total }} done</h3>
-    <form method="post" action="{% url 'growth:setup_dismiss' %}">{% csrf_token %}<button class="btn btn-sm" title="Hide this checklist">Hide</button></form>
+    <div class="toolbar" style="margin:0"><a class="btn btn-sm btn-primary" href="{% url 'ai:school_setup' %}">✦ Let Omega set it up</a>
+    <form method="post" action="{% url 'growth:setup_dismiss' %}">{% csrf_token %}<button class="btn btn-sm" title="Hide this checklist">Hide</button></form></div>
   </div>
   <div class="setup-bar" role="progressbar" aria-valuenow="{{ setup.percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ setup.percent }}%"></span></div>
   <ul class="setup-list">

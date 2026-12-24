@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.1 — 2026-12-24 — Set up my school with Omega
+- Guided page (`/app/ai/setup/`, Head Admin / `school.settings`; button on the dashboard setup checklist and the Omega page): school details, sections and arms, school year and terms (Nigerian calendar filled in), subjects per section, score split, grading (WAEC A1–F9, A–F or custom), staff clock-in times, working days and gates, fees.
+- Omega tool `setup_school` (also usable from a chat interview). One Confirm creates everything in one transaction; re-running never duplicates; each fee follows as its own proposal. A "what's next" page lists the remaining human steps.
+
 ## 0.15.0 — 2026-12-24 — Omega in control (safely)
 - **School instructions & lessons** (Omega → Omega settings, Head Admin / `school.settings`): standing rules for every chat; lessons Omega learns from corrections (`remember_for_school`, confirmed) are used in chats and when reading forms.
 - **Batch admission forms** (Omega → Batch admission forms): up to 30 photos or a scanned PDF, read one by one (1 AI credit each), one editable review table with unclear fields highlighted, register all ticked; the form is kept on each student's Documents.

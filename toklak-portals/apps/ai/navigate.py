@@ -15,6 +15,7 @@ PAGES = {
     "batch_forms": ("ai:batch", "Batch admission forms: read many forms at once and register them together", None),
     "omega_settings": ("ai:settings", "Omega settings: school instructions, lessons, trusted tasks, briefing", None),
     "briefing": ("ai:briefing", "Today's morning briefing", None),
+    "school_setup": ("ai:school_setup", "Set up my school with Omega (guided questions for a new school)", None),
     "academics": ("academics:home", "Academics: classes and subjects", None),
     "academic_setup": ("academics:setup", "Academic years and terms (make a term or year current/active)", None),
     "terms": ("academics:setup", "Academic years and terms", None),

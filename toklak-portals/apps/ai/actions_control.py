@@ -113,3 +113,61 @@ def run_remember_for_school(m, args, request=None):
 
 
 RUNNERS = {"propose_plan": run_plan, "remember_for_school": run_remember_for_school}
+
+
+SETUP_PERMS = {"profile": "school.settings", "year": "academics.manage", "classes": "academics.manage",
+               "subjects": "academics.manage", "grading": "results.manage", "components": "results.manage",
+               "clocking": "clocking.manage"}
+
+
+@tool("setup_school", "Set up a NEW school in one go after interviewing the Head Admin: school details, the school "
+      "year and terms, classes, subjects for the classes, grading, score split, staff clock-in times and gates, "
+      "and fees. Ask simple questions first (one or two at a time) and use the Nigerian defaults when they say "
+      "'standard'. Or open the guided page (open_page school_setup). Everything is created on one Confirm; fees ask "
+      "for their own Confirm after.",
+      {"profile": {"type": "object", "description": "motto, address, phone, email, state, admission_number_prefix"},
+       "year": {"type": "object", "description": "{name: '2026/2027', start: 'YYYY-MM-DD', end: 'YYYY-MM-DD'}"},
+       "terms": {"type": "array", "items": {"type": "object"},
+                 "description": "[{name, start, end, current: bool}] inside the year"},
+       "classes": {"type": "array", "items": {"type": "string"}, "description": "e.g. ['JSS 1A','JSS 1B']"},
+       "subjects": {"type": "array", "items": {"type": "string"}},
+       "subjects_for": {"type": "object", "description": "optional {'JSS': [...], 'SS': [...]}; default all classes"},
+       "grading": {"type": "array", "items": {"type": "object"},
+                   "description": "[{grade:'A1', min:75, remark:'Excellent'}, ..., {grade:'F9', min:0}]"},
+       "components": {"type": "array", "items": {"type": "object"},
+                      "description": "[{name:'1st CA', max:20}, {name:'Exam', max:60}]"},
+       "clocking": {"type": "object", "description": "{resumption:'07:30', closing:'15:30', grace:10, "
+                                                    "students_late:'07:45', days:['mon',...], gates:['Main gate']}"},
+       "fees": {"type": "array", "items": {"type": "object"},
+                "description": "[{name:'Tuition', amount:'85000', classes:['JSS 1A']}] (classes empty = all)"}},
+      perm="school.settings", module="dashboard", action=True)
+def setup_school(m, **spec):
+    from . import setup
+    try:
+        clean = setup.normalise(m, spec)
+    except (setup.SetupError, ValueError, TypeError, AttributeError) as exc:
+        raise ToolError(str(exc) or "Some setup answers weren't clear.") from None
+    for part, perm in SETUP_PERMS.items():
+        if clean.get(part) and not m.has_perm(perm):
+            raise ToolError(f"You don't have permission to set up {part}.")
+    if not any(clean[k] for k in clean if k != "subjects_for"):
+        raise ToolError("Tell me what to set up first (for example the school year, classes and subjects).")
+    return {"args": clean, "summary": setup.summary(clean, m.school), "steps": []}
+
+
+def run_setup_school(m, args, request=None):
+    from . import setup
+    try:
+        done = setup.apply(m, args, request=request)
+    except setup.SetupError as exc:
+        raise ToolError(str(exc)) from exc
+    follow, problems = setup.follow_ups(m, args)
+    msg = "School set up:\n" + "\n".join(f"✓ {d}" for d in done)
+    if follow:
+        msg += f"\n{len(follow)} fee(s) are next: confirm each one."
+    if problems:
+        msg += "\n" + "\n".join(f"⚠ {p}" for p in problems)
+    return {"message": msg, "url": reverse("ai:setup_done"), "_follow_up": follow}
+
+
+RUNNERS["setup_school"] = run_setup_school

@@ -56,6 +56,11 @@ FILE_RULES = (
     "understood something that will come up again, offer to remember it for the school (remember_for_school, if "
     "you have it). Some routine tasks may be done straight away (the result says so): then say it is done and "
     "that they can press Undo for a few minutes.\n"
+    "17. NEW SCHOOL SETUP. If the school is new or the user asks to set the school up (years, terms, classes, "
+    "subjects, grading, clock-in, fees), offer two ways: the guided page (open_page school_setup) or a short "
+    "interview with you. In the interview ask one or two simple questions at a time (sections and arms, term dates, "
+    "subjects, score split, grading, staff resumption time and gates, fees), suggest the usual Nigerian choices, "
+    "then call setup_school once with everything.\n"
 )
 
 EXAMPLES = {

@@ -1,0 +1,9 @@
+{% extends "app_base.html" %}
+{% block page_title %}Setup: what's next{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>✦ Your school is set up</h1><p class="muted small" style="margin:0">Here is what's done and what is left for you to do.</p></div></div>
+<div class="card"><ul class="activity">{% for label, url, done in steps %}<li>{% if done %}✅{% else %}⬜{% endif %} {{ label }} {% if not done %}<a class="btn btn-sm" href="{{ url }}">Do it</a>{% endif %}</li>{% endfor %}
+<li>⬜ Add students: <a href="{% url 'ai:batch' %}">batch admission forms</a>, <a href="{% url 'ai:import_home' %}">a spreadsheet</a> or <a href="{% url 'students:create' %}">one by one</a></li>
+<li>⬜ Print gate QR codes and student ID cards (Gate Clocking)</li>
+<li>⬜ Add a few school rules for Omega (<a href="{% url 'ai:settings' %}">Omega settings</a>)</li></ul></div>
+{% endblock %}

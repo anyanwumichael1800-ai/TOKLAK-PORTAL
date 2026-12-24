@@ -1,0 +1,77 @@
+{% extends "app_base.html" %}
+{% block page_title %}Set up my school with Omega{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>✦ Set up my school with Omega</h1><p class="muted small" style="margin:0">Answer what you can; the usual Nigerian choices are already filled in. Omega turns your answers into one setup for you to check and confirm. You can change everything later.</p></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'ai:home' %}">Ask Omega instead</a></div></div>
+<form method="post" class="grid" style="gap:1rem">{% csrf_token %}
+
+<div class="card"><h2>1. About the school</h2>
+  <div class="grid grid-2">
+    <label>Motto<br><input name="motto" value="{{ post.motto|default:school.motto }}" maxlength="200" placeholder="e.g. Second to None"></label>
+    <label>State<br><input name="state" value="{{ post.state|default:school.state }}" maxlength="60" placeholder="e.g. Lagos"></label>
+    <label>Address<br><input name="address" value="{{ post.address|default:school.address }}" maxlength="255"></label>
+    <label>School phone<br><input name="phone" value="{{ post.phone|default:school.phone }}" maxlength="30"></label>
+    <label>School email<br><input type="email" name="email" value="{{ post.email|default:school.email }}"></label>
+    <label>Admission number starts with<br><input name="admission_number_prefix" value="{{ post.admission_number_prefix|default:school.admission_number_prefix }}" maxlength="20" placeholder="e.g. TCC/"> <span class="small muted">then year and number, e.g. TCC/2026/0001</span></label>
+  </div>
+</div>
+
+<div class="card"><h2>2. Classes</h2>
+  <p class="small muted">Which sections does the school have?</p>
+  {% for g, label, subs in groups %}<label style="display:block"><input type="checkbox" name="level_{{ g }}" value="1" {% if g == "jss" or g == "sss" %}checked{% endif %}> {{ label }}</label>{% endfor %}
+  <label>Arms (class groups) <input name="arms" value="{{ post.arms|default:'A, B' }}" placeholder="A, B"></label> <span class="small muted">Leave empty if each level is one class. "A, B" gives JSS 1A, JSS 1B, …</span>
+</div>
+
+<div class="card"><h2>3. School year and terms</h2>
+  <div class="grid grid-2">
+    <label>School year name<br><input name="year_name" value="{{ post.year_name|default:cal.name }}"></label>
+    <span></span>
+    <label>Year starts<br><input type="date" name="year_start" value="{{ post.year_start|default:cal.start|date:'Y-m-d' }}"></label>
+    <label>Year ends<br><input type="date" name="year_end" value="{{ post.year_end|default:cal.end|date:'Y-m-d' }}"></label>
+  </div>
+  <table class="table small"><thead><tr><th>Term</th><th>Starts</th><th>Ends</th><th>Current now?</th></tr></thead><tbody>
+  {% for name, start, end in cal.terms %}<tr>
+    <td><input name="term{{ forloop.counter }}_name" value="{{ name }}"></td>
+    <td><input type="date" name="term{{ forloop.counter }}_start" value="{{ start|date:'Y-m-d' }}"></td>
+    <td><input type="date" name="term{{ forloop.counter }}_end" value="{{ end|date:'Y-m-d' }}"></td>
+    <td><input type="radio" name="current_term" value="{{ forloop.counter }}" {% if forloop.first %}checked{% endif %}></td></tr>{% endfor %}
+  </tbody></table>
+</div>
+
+<div class="card"><h2>4. Subjects</h2>
+  <p class="small muted">Tick the subjects each section offers. They are added to every class in that section; you can add teachers later.</p>
+  {% for g, label, subs in groups %}<details {% if g == "jss" %}open{% endif %} style="margin:.4rem 0"><summary><strong>{{ label }}</strong></summary>
+    <div class="grid grid-3 small">{% for s in subs %}<label><input type="checkbox" name="subjects_{{ g }}" value="{{ s }}" {% if s in core %}checked{% endif %}> {{ s }}</label>{% endfor %}</div>
+    <label class="small">Other subjects (comma separated) <input name="other_{{ g }}" style="width:100%"></label></details>{% endfor %}
+</div>
+
+<div class="card"><h2>5. Scores and grades</h2>
+  <label>Score parts each term<br><input name="components" value="{{ post.components|default:'1st CA: 20, 2nd CA: 20, Exam: 60' }}" style="width:100%"></label>
+  <p class="small muted">They usually add up to 100.</p>
+  {% for key, label in grading_choices %}<label style="display:block"><input type="radio" name="grading" value="{{ key }}" {% if forloop.first %}checked{% endif %}> {{ label }}</label>{% endfor %}
+  <label style="display:block"><input type="radio" name="grading" value="custom"> My own: <input name="grading_custom" placeholder="A: 70, B: 60, C: 50, P: 40, F: 0" style="width:60%"></label>
+</div>
+
+<div class="card"><h2>6. Staff clock-in</h2>
+  <label style="display:block"><input type="checkbox" name="clocking_on" value="1" checked> Set up clock-in now</label>
+  <div class="grid grid-2">
+    <label>Staff resume at<br><input type="time" name="resumption" value="07:30"></label>
+    <label>Staff close at<br><input type="time" name="closing" value="15:30"></label>
+    <label>Not late for the first (minutes)<br><input type="number" name="grace" value="10" min="0" max="120"></label>
+    <label>Students are late after<br><input type="time" name="students_late" value="07:45"></label>
+  </div>
+  <p class="small">Working days: {% for k, label in days %}<label><input type="checkbox" name="days" value="{{ k }}" {% if k != "sat" %}checked{% endif %}> {{ label }}</label> {% endfor %}</p>
+  <label>Gates (comma separated)<br><input name="gates" value="Main gate" style="width:100%"></label>
+  <p class="small muted">After setup, print each gate's QR code from Gate Clocking → Gates.</p>
+</div>
+
+<div class="card"><h2>7. School fees (optional)</h2>
+  <p class="small muted">Fees for the current term, for every student. Each fee asks for its own Confirm. Fees are records only: parents pay at the bank or bursary.</p>
+  <table class="table small"><thead><tr><th>Fee</th><th>Amount (₦)</th></tr></thead><tbody>
+  {% for i in "12345" %}<tr><td><input name="fee{{ i }}_name" placeholder="{% if i == '1' %}Tuition{% elif i == '2' %}Development levy{% endif %}"></td><td><input name="fee{{ i }}_amount" inputmode="numeric" placeholder="{% if i == '1' %}85000{% endif %}"></td></tr>{% endfor %}
+  </tbody></table>
+</div>
+
+<div><button class="btn btn-primary">Prepare my setup</button> <span class="small muted">Nothing is created until you confirm on the next page.</span></div>
+</form>
+{% endblock %}

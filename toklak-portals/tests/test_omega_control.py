@@ -477,3 +477,36 @@ class CertificateToolTests(OmegaControlBase):
         sp = system_prompt(self.head)
         self.assertIn("YOU CAN DO ANYTHING", sp)
         self.assertIn("fill_form", sp)
+
+
+class BatchRobustnessTests(OmegaControlBase):
+    def test_big_photos_are_shrunk_before_storing(self):
+        from apps.ai import batch
+        from apps.core.models import StoredFile
+        big = jpeg("white", (4000, 3000))
+        job = batch.start(membership=self.head, uploads=[SimpleUploadedFile("big.jpg", big, "image/jpeg")])
+        stored = StoredFile.objects.get(pk=job.files[0]["file_id"])
+        self.assertLess(stored.size, len(big) + 1)
+        from PIL import Image
+        from apps.core.files import open_file
+        with open_file(stored) as fh:
+            self.assertLessEqual(max(Image.open(fh).size), 2000)
+
+    def test_failed_read_uses_no_credit_and_explains(self):
+        from apps.ai import batch, llm
+        from apps.ai.models import AIUsage
+        job = batch.start(membership=self.head, uploads=[SimpleUploadedFile("a.jpg", jpeg(), "image/jpeg")])
+        with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "x"}), \
+                mock.patch("apps.ai.llm.chat", side_effect=llm.LLMError("Omega took too long.")):
+            with self.assertRaises(batch.BatchError) as cm:
+                batch.read_one(membership=self.head, job=job, n=0)
+        self.assertIn("No credit was used", str(cm.exception))
+        self.assertFalse(AIUsage.objects.filter(school=self.school).exists())
+
+    def test_non_picture_is_refused_clearly(self):
+        from apps.ai import batch
+        self.login(self.head.user)
+        r = self.client.post(reverse("ai:batch"), {"forms": [SimpleUploadedFile("x.txt", b"hello", "text/plain")]},
+                             follow=True)
+        self.assertNotEqual(r.status_code, 500)
+        self.assertFalse(BatchJob.objects.filter(school=self.school).exists())

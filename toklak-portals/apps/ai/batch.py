@@ -16,6 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 MAX_FORMS = 30
+READ_TIMEOUT = 50  # below the server's request limit, so a slow read fails cleanly instead of being cut off
 FIELDS = ["first_name", "middle_name", "last_name", "gender", "date_of_birth", "address", "state_of_origin",
           "previous_school", "guardian_name", "guardian_relationship", "guardian_phone", "guardian_phone_2",
           "guardian_email"]
@@ -58,6 +59,27 @@ def _pdf_pages(upload):
     return out
 
 
+def _shrink_form(up):
+    """Phone photos are 3-12 MB; a form reads just as well at 2000 px. Smaller files upload to storage quickly,
+    use far less memory and read faster. Returns JPEG bytes, or None if it isn't a picture we can open."""
+    from PIL import Image, ImageOps
+
+    from apps.core.files import _register_heif
+    _register_heif()
+    try:
+        up.seek(0)
+        im = Image.open(up)
+        im.draft("RGB", (2400, 2400))  # JPEGs decode at reduced size: much less memory
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        im.thumbnail((2000, 2000))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=85)
+        return buf.getvalue()
+    except Exception:  # noqa: BLE001 - store_upload will explain what's wrong with the file
+        up.seek(0)
+        return None
+
+
 def start(*, membership, uploads, class_id=None, admission_year=None):
     from apps.core.files import store_upload
 
@@ -78,7 +100,11 @@ def start(*, membership, uploads, class_id=None, admission_year=None):
     files = []
     for piece in pieces:
         name, data = piece[0], piece[1]
-        up = piece[2] if len(piece) > 2 else SimpleUploadedFile(f"{name}.jpg", data, content_type="image/jpeg")
+        if len(piece) > 2:
+            small = _shrink_form(piece[2])
+            up = SimpleUploadedFile(f"{name}.jpg", small, content_type="image/jpeg") if small else piece[2]
+        else:
+            up = SimpleUploadedFile(f"{name}.jpg", data, content_type="image/jpeg")
         stored = store_upload(up, school=membership.school, owner=membership.user, purpose="batch_form",
                               allowed_kinds=("image",))
         files.append({"file_id": str(stored.pk), "name": name})
@@ -131,11 +157,11 @@ def read_one(*, membership, job, n):
                                             "detail": "high"}}]}]
     try:
         try:
-            resp = llm.chat(msgs, model=llm.vision_model_name(), timeout=90, json_mode=True)
+            resp = llm.chat(msgs, model=llm.vision_model_name(), timeout=READ_TIMEOUT, json_mode=True)
         except llm.LLMError:
-            resp = llm.chat(msgs, timeout=90, json_mode=True)
+            resp = llm.chat(msgs, timeout=READ_TIMEOUT, json_mode=True)
     except llm.LLMError as exc:
-        raise BatchError(str(exc)) from exc
+        raise BatchError(f"{exc} No credit was used. Reload the page to try this form again.") from exc
     usage = resp.get("usage") or {}
     AIUsage.objects.create(school=membership.school, user=membership.user, model=str(resp.get("model", ""))[:60],
                            charged_to=charge, prompt_tokens=int(usage.get("prompt_tokens") or 0),

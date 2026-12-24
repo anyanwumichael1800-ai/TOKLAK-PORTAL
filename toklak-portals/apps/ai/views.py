@@ -264,10 +264,24 @@ def undo(request, pk):
 
 
 @require_perm("ai_workspace.view")
+def api_chats(request):
+    """The person's earlier chats, newest first, for the list inside the Omega window."""
+    from django.http import JsonResponse
+    from django.utils.timesince import timesince
+    convs = AIConversation.objects.filter(school=request.school, user=request.user).order_by("-updated_at")[:40]
+    return JsonResponse({"chats": [{"id": c.pk, "title": c.title or "Chat", "when": timesince(c.updated_at).split(",")[0]}
+                                   for c in convs]})
+
+
+@require_perm("ai_workspace.view")
 def api_history(request, pk):
     from django.http import JsonResponse
     conv = _own(request, pk)
-    return JsonResponse({"messages": [{"role": x.role, "content": x.content}
+    def shown(x):  # hide the file text Omega read; show what the person typed
+        text = x.content
+        cut = text.find("\n\n[Below is ")
+        return (text[:cut] + "\n📎 (file attached)") if cut >= 0 else text
+    return JsonResponse({"messages": [{"role": x.role, "content": shown(x)}
                                       for x in conv.messages.filter(role__in=["user", "assistant"])][-30:],
                          "pending": [_action_json(a) for a in conv.actions.filter(status=AIAction.PROPOSED)]})
 

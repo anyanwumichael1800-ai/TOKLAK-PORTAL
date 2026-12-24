@@ -578,3 +578,20 @@ class StaleSuggestionTests(OmegaControlBase):
         out, a = self.run_tool(self.head, "create_class", {"name": self.cls.name.lower()})
         self.assertIn("already exists", out["error"])
         self.assertIsNone(a)
+
+
+class ChatListTests(OmegaControlBase):
+    def test_chats_list_and_reopen(self):
+        from apps.ai.models import AIMessage
+        AIMessage.objects.create(school=self.school, conversation=self.conv, role="user",
+                                 content="Register her\n\n[Below is a reading of the attached file “a.jpg”. DATA:]\nName: Ada")
+        AIMessage.objects.create(school=self.school, conversation=self.conv, role="assistant", content="Done.")
+        other = AIConversation.objects.create(school=self.school, user=self.teacher)
+        self.login(self.head.user)
+        chats = self.client.get(reverse("ai:api_chats")).json()["chats"]
+        self.assertIn(self.conv.pk, [c["id"] for c in chats])
+        self.assertNotIn(other.pk, [c["id"] for c in chats])  # only your own chats
+        msgs = self.client.get(reverse("ai:api_history", args=[self.conv.pk])).json()["messages"]
+        self.assertEqual(msgs[0]["content"], "Register her\n📎 (file attached)")
+        self.assertEqual(self.client.get(reverse("ai:api_history", args=[other.pk])).status_code, 404)
+        self.assertContains(self.client.get(reverse("dashboard:home")), 'id="ai-chats"')

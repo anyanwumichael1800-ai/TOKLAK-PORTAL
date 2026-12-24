@@ -566,3 +566,12 @@ span.avatar { background: linear-gradient(135deg, #1D4ED8, #0B1A3A); border: 2px
   color: var(--ink, #111); border-radius: 12px; padding: .8rem .9rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 .tour-actions { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; }
 .tour-actions .tour-count { margin-right: auto; }
+/* chat list inside the Omega window */
+.ai-chat-head { display: flex; align-items: center; gap: .4rem; margin-bottom: .5rem; }
+.ai-chat-head strong { margin-right: auto; }
+.ai-chat-item { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; width: 100%; text-align: left;
+  padding: .6rem .7rem; margin: 0 0 .4rem; border: 1px solid var(--line, #E5E7EB); border-radius: 10px;
+  background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.ai-chat-item:hover, .ai-chat-item:focus-visible { border-color: var(--gold, #D4A017); }
+.ai-chat-item.is-current { border-color: var(--gold, #D4A017); }
+.ai-chat-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

@@ -33,6 +33,7 @@ urlpatterns = [
     path("voice/own/", views.own_voice_create, name="own_voice_create"),
     path("voice/own/delete/", views.own_voice_delete, name="own_voice_delete"),
     path("api/history/<int:pk>/", views.api_history, name="api_history"),
+    path("api/chats/", views.api_chats, name="api_chats"),
     path("import/", views.import_home, name="import_home"),
     path("import/<int:pk>/", views.import_job, name="import_job"),
 ]

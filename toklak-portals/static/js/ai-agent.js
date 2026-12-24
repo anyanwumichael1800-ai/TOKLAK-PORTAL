@@ -95,6 +95,59 @@
     state = { open: true }; save(); $("ai-log").innerHTML = ""; render("assistant", "New chat. What should I do?");
   };
 
+  // Earlier chats, inside the Omega window: tap one to open it and carry on where you left off.
+  function openChat(id) {
+    $("ai-log").innerHTML = "";
+    render("assistant", "Opening the chat…");
+    fetch(dock.dataset.history.replace(/0\/$/, id + "/"), { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        state = { open: true, conv: id, log: [], queue: [] };
+        $("ai-log").innerHTML = "";
+        (res.messages || []).forEach(function (m) {
+          state.log.push({ role: m.role, text: m.content });
+          render(m.role, m.content);
+        });
+        if (!(res.messages || []).length) render("assistant", "This chat is empty. What should I do?");
+        state.queue = (res.pending || []).map(function (a) { return { id: a.id, summary: a.summary, steps: a.steps || [], i: 0 }; });
+        save();
+        $("ai-text").focus();
+        if (state.queue.length) resume();
+      }, function () { render("assistant", "⚠ Couldn't open that chat. Check your connection and try again."); });
+  }
+  if ($("ai-chats")) $("ai-chats").onclick = function () {
+    $("ai-log").innerHTML = "";
+    render("assistant", "Loading your chats…");
+    fetch(dock.dataset.chats, { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        var box = $("ai-log");
+        box.innerHTML = "";
+        var head = document.createElement("div");
+        head.className = "ai-chat-head";
+        head.innerHTML = "<strong>Your chats</strong>";
+        var back = document.createElement("button");
+        back.type = "button"; back.className = "btn btn-sm"; back.textContent = "← Back";
+        back.onclick = function () { box.innerHTML = ""; (state.log || []).forEach(function (m) { render(m.role, m.text); }); };
+        var fresh = document.createElement("button");
+        fresh.type = "button"; fresh.className = "btn btn-sm btn-primary"; fresh.textContent = "＋ New chat";
+        fresh.onclick = function () { $("ai-new").onclick(); };
+        head.appendChild(back); head.appendChild(fresh);
+        box.appendChild(head);
+        if (!(res.chats || []).length) { render("assistant", "No earlier chats yet."); return; }
+        (res.chats || []).forEach(function (c) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "ai-chat-item" + (c.id === state.conv ? " is-current" : "");
+          var t = document.createElement("span"); t.className = "ai-chat-title"; t.textContent = c.title;
+          var w = document.createElement("span"); w.className = "small muted"; w.textContent = c.when + " ago";
+          b.appendChild(t); b.appendChild(w);
+          b.onclick = function () { openChat(c.id); };
+          box.appendChild(b);
+        });
+      }, function () { render("assistant", "⚠ Couldn't load your chats. Check your connection and try again."); });
+  };
+
   function post(url, data) {
     return fetch(url, {
       method: "POST", credentials: "same-origin",

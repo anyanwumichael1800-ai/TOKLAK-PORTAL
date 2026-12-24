@@ -195,6 +195,13 @@ def build_preview(*, membership, job, mapping):
                 found = match_class(SchoolClass.objects.filter(school=membership.school, is_active=True),
                                     d["class_name"])
                 real = found[0].name if len(found) == 1 else None
+                if not found and membership.has_perm("academics.manage"):
+                    from .actions import standard_class
+                    std = standard_class(d["class_name"])
+                    if std:
+                        real = "new:" + std[0]
+                        if not any(w.startswith(f"New class {std[0]}") for w in warnings):
+                            warnings.append(f"New class {std[0]} will be created.")
                 if len(found) > 1:
                     warnings.append(f"“{d['class_name']}” could be " + ", ".join(c.name for c in found[:6])
                                     + "; the student will be added without a class.")
@@ -241,7 +248,14 @@ def execute(*, membership, job_id, include_duplicates=False, request=None):
             skipped += 1
             continue
         d = dict(r["data"])
-        cls = classes.get(d.pop("class_name", "") or "")
+        cname = d.pop("class_name", "") or ""
+        cls = classes.get(cname)
+        if cls is None and cname.startswith("new:") and membership.has_perm("academics.manage"):
+            from .actions import create_standard_class, standard_class
+            std = standard_class(cname[4:])
+            if std:
+                cls = create_standard_class(membership, std, request=request)
+                classes[cls.name] = classes[cname] = cls
         adm = d.pop("admission_number", "")
         if d.get("date_of_birth"):
             d["date_of_birth"] = datetime.date.fromisoformat(d["date_of_birth"])

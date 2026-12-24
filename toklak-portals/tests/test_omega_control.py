@@ -660,3 +660,49 @@ class ClassSpellingTests(OmegaControlBase):
         self.assertEqual(match_class(qs, "SS 8"), [])
         self.assertEqual([c.name for c in match_class(qs, "junior secondary eight")], ["JSS 8"])
         self.assertEqual([c.name for c in match_class(qs, "jss 8")], ["JSS 8"])
+
+
+class AutoCreateClassTests(OmegaControlBase):
+    def test_standard_names(self):
+        from apps.ai.actions import standard_class
+        self.assertEqual(standard_class("jss two")[0], "JSS 2")
+        self.assertEqual(standard_class("SSS III a")[0], "SS 3A")
+        self.assertEqual(standard_class("Primary Four")[0], "Primary 4")
+        self.assertIsNone(standard_class("Blue room"))
+
+    def test_register_creates_missing_class(self):
+        from apps.academics.models import SchoolClass
+        out, a = self.run_tool(self.head, "register_student", {"first_name": "New", "last_name": "Classy",
+                                                               "gender": "male", "class_name": "SSS eleven"})
+        self.assertEqual(out["status"], "proposed", out)
+        self.assertIn("SS 11", a.summary)
+        a = self.confirm(a)
+        c = SchoolClass.objects.get(school=self.school, name="SS 11")
+        self.assertEqual(c.level, "SS 11")
+        from apps.students.models import Student
+        s = Student.objects.get(first_name="New", last_name="Classy")
+        self.assertTrue(s.enrollments.filter(school_class=c).exists())
+
+    def test_teacher_cannot_create_classes_this_way(self):
+        conv = AIConversation.objects.create(school=self.school, user=self.tm.user)
+        from apps.ai.actions import class_or_new
+        from apps.ai.tools import ToolError
+        with self.assertRaises(ToolError):
+            class_or_new(self.tm, "SSS eleven")
+
+    def test_batch_plans_and_creates_class(self):
+        from apps.academics.models import SchoolClass
+        from apps.ai import batch
+        job = batch.start(membership=self.head, uploads=[SimpleUploadedFile("a.jpg", jpeg(), "image/jpeg")])
+        form = dict(BatchTests.FORM, class_written="Primary Eleven")
+        with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "x"}), \
+                mock.patch("apps.ai.llm.chat", return_value=chat_reply(json.dumps(form))):
+            row = batch.read_one(membership=self.head, job=job, n=0)
+        self.assertEqual(row["class_id"], "new:Primary 11")
+        job.refresh_from_db()
+        self.login(self.head.user)
+        self.assertContains(self.client.get(reverse("ai:batch_review", args=[job.pk])), "Primary 11 (new)")
+        rows = [dict(job.rows[0], include=True)]
+        res = batch.register(membership=self.head, job=job, rows=rows)
+        self.assertEqual(len(res["registered"]), 1, res)
+        self.assertTrue(SchoolClass.objects.filter(school=self.school, name="Primary 11").exists())

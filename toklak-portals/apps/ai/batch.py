@@ -176,9 +176,12 @@ def read_one(*, membership, job, n):
     if row["class_written"] and not job.class_id:
         from apps.academics.models import SchoolClass
 
-        from .actions import match_class
+        from .actions import match_class, standard_class
         found = match_class(SchoolClass.objects.filter(school=membership.school, is_active=True), row["class_written"])
         row["class_id"] = str(found[0].pk) if len(found) == 1 else ""
+        std = standard_class(row["class_written"]) if not found else None
+        if std and membership.has_perm("academics.manage"):
+            row["class_id"] = "new:" + std[0]  # created when the forms are registered
     row["include"] = True
     row["warnings"] = check_row(membership.school, row)
     with transaction.atomic():
@@ -287,8 +290,15 @@ def register(*, membership, job, rows, request=None):
                                            request=request)
                 class_id = row.get("class_id") or job.class_id
                 if class_id and year:
-                    ac.enroll(student=s, school_class=SchoolClass.objects.get(pk=class_id, school=membership.school),
-                              year=year, request=request)
+                    if str(class_id).startswith("new:"):
+                        from .actions import create_standard_class, standard_class
+                        std = standard_class(str(class_id)[4:])
+                        if not std or not membership.has_perm("academics.manage"):
+                            raise BatchError(f"class {str(class_id)[4:]} doesn't exist yet")
+                        cls = create_standard_class(membership, std, request=request)
+                    else:
+                        cls = SchoolClass.objects.get(pk=class_id, school=membership.school)
+                    ac.enroll(student=s, school_class=cls, year=year, request=request)
                 stored = StoredFile.objects.filter(pk=job.files[i]["file_id"], school=membership.school).first()
                 if stored:
                     stored.purpose = "student_doc"

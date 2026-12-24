@@ -93,7 +93,8 @@ def batch_review(request, pk):
         rows = batch.rows_from_post(job, request.POST)
         allowed = set(_classes(request).values_list("pk", flat=True))
         for r in rows:
-            if r and r.get("class_id") and int(r["class_id"]) not in allowed:
+            cid = str((r or {}).get("class_id") or "")
+            if r and cid and not cid.startswith("new:") and (not cid.isdigit() or int(cid) not in allowed):
                 r["class_id"] = ""
         if request.POST.get("do") == "recheck":
             for r in rows:

@@ -18,7 +18,7 @@
 <td><input name="r{{ i }}_last_name" value="{{ r.last_name }}" size="10" {% if "last_name" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
 <td><select name="r{{ i }}_gender" {% if "gender" in r.uncertain %}style="background:#f9dca4"{% endif %}><option value="">?</option><option value="female" {% if r.gender == "female" %}selected{% endif %}>F</option><option value="male" {% if r.gender == "male" %}selected{% endif %}>M</option></select></td>
 <td><input type="date" name="r{{ i }}_date_of_birth" value="{{ r.date_of_birth }}" {% if "date_of_birth" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
-<td><select name="r{{ i }}_class"><option value="">{% if job.class_id %}(batch class){% else %}—{% endif %}</option>{% for c in classes %}<option value="{{ c.pk }}" {% if r.class_id|stringformat:"s" == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></td>
+<td><select name="r{{ i }}_class"><option value="">{% if job.class_id %}(batch class){% else %}—{% endif %}</option>{% if r.class_id|slice:":4" == "new:" %}<option value="{{ r.class_id }}" selected>➕ {{ r.class_id|slice:"4:" }} (new)</option>{% endif %}{% for c in classes %}<option value="{{ c.pk }}" {% if r.class_id|stringformat:"s" == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></td>
 <td><input name="r{{ i }}_guardian_name" value="{{ r.guardian_name }}" size="12" {% if "guardian_name" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
 <td><input name="r{{ i }}_guardian_phone" value="{{ r.guardian_phone }}" size="11" {% if "guardian_phone" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
 <td><input name="r{{ i }}_guardian_phone_2" value="{{ r.guardian_phone_2 }}" size="11"></td>

@@ -51,7 +51,28 @@ def school_detail(request, pk):
         "members": Membership.objects.filter(school=school, status=Membership.ACTIVE).count(),
         "recent": AuditLog.objects.filter(school=school).select_related("actor")[:15],
         "st": billing_state(school), "plans": Plan.objects.filter(scope=Plan.SCHOOL),
+        "erasures": school.erasures.all()[:5],
     })
+
+
+@platform_admin_required
+@require_POST
+def erasure_action(request, pk, eid):
+    from apps.accounts import erasure as er
+    from apps.accounts.models import DataErasure
+    e = get_object_or_404(DataErasure, pk=eid, school_id=pk)
+    try:
+        if request.POST.get("do") == "cancel":
+            er.cancel(erasure=e, user=request.user, request=request)
+            messages.success(request, "Cancelled.")
+        elif request.POST.get("do") == "run" and e.pending:
+            er.run(e)
+            messages.success(request, "Done." if DataErasure.objects.get(pk=e.pk).done_at else "It didn't finish; see the result.")
+            if e.kind == DataErasure.CLOSE:
+                return redirect("platform_admin:schools")
+    except er.ErasureError as exc:
+        messages.error(request, str(exc))
+    return redirect("platform_admin:school_detail", pk=pk)
 
 
 @platform_admin_required

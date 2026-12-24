@@ -71,11 +71,43 @@ def backup_status():
 
 @require_perm("school.settings")
 def data_management(request):
+    from . import erasure
     st = backup_status()
     age = (timezone.localdate() - st["latest"]).days if st["latest"] else None
     return render(request, "accounts/data_management.html", {
         "backup": st, "age": age, "can_export": request.membership.is_head,
-        "has_2fa": request.user.has_2fa})
+        "has_2fa": request.user.has_2fa, "erasure": erasure.pending_for(request.school),
+        "exported": erasure.exported_recently(request.school, request.user),
+        "can_cancel": request.membership.is_head or request.membership.has_perm("school.settings")})
+
+
+@require_perm("school.settings")
+def erasure_request(request):
+    from . import erasure
+    if request.method == "POST":
+        try:
+            e = erasure.request(membership=request.membership, kind=request.POST.get("kind", ""),
+                                typed_name=request.POST.get("typed_name", ""), request=request)
+        except erasure.ErasureError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.warning(request, f"Scheduled for {timezone.localtime(e.run_after):%d %b %Y at %H:%M}. Until then "
+                                      "any admin can cancel it on this page.")
+    return redirect("accounts:data_management")
+
+
+@require_perm("school.settings")
+def erasure_cancel(request):
+    from . import erasure
+    if request.method == "POST":
+        e = erasure.pending_for(request.school)
+        if e:
+            try:
+                erasure.cancel(erasure=e, user=request.user, membership=request.membership, request=request)
+                messages.success(request, "Cancelled. Nothing was deleted.")
+            except erasure.ErasureError as exc:
+                messages.error(request, str(exc))
+    return redirect("accounts:data_management")
 
 
 def _write(zf, name, header, rows):

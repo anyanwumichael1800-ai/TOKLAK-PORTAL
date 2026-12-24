@@ -45,6 +45,9 @@ def home(request):
     ctx = {"widgets": []}
     from apps.growth.setup import checklist
     ctx["setup"] = checklist(request)
+    if request.membership.is_head or request.membership.has_perm("school.settings"):
+        from apps.accounts.erasure import pending_for
+        ctx["erasure"] = pending_for(request.school)
     m = request.membership
     if m.is_head or m.has_perm("reports.view") or m.has_perm("attendance.take") or m.has_perm("finance.manage"):
         try:

@@ -53,4 +53,6 @@ urlpatterns = [
     path("settings/academic/", settings_more.academic_settings, name="academic_settings"),
     path("settings/data/", settings_more.data_management, name="data_management"),
     path("settings/data/export/", settings_more.export_data, name="export_data"),
+    path("settings/data/erase/", settings_more.erasure_request, name="erasure_request"),
+    path("settings/data/erase/cancel/", settings_more.erasure_cancel, name="erasure_cancel"),
 ]

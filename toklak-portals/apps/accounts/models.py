@@ -222,3 +222,29 @@ class StaffJoinCode(TimeStampedModel):
     def value(self):
         """The code people type."""
         return self.school.teacher_join_code if self.is_teacher else (self.code or "")
+
+
+class DataErasure(models.Model):
+    """A school's request to clear its data ('start over') or close its account, carried out after a waiting
+    period so anyone with admin rights can cancel it. Kept after the school is gone, as a record."""
+    START_OVER, CLOSE = "start_over", "close"
+    KINDS = [(START_OVER, "Start over (clear data, keep the account)"), (CLOSE, "Close the school account")]
+    school = models.ForeignKey("tenants.School", null=True, on_delete=models.SET_NULL, related_name="erasures")
+    school_name = models.CharField(max_length=200)
+    kind = models.CharField(max_length=12, choices=KINDS)
+    keep_staff = models.BooleanField(default=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    run_after = models.DateTimeField()
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name="+")
+    done_at = models.DateTimeField(null=True, blank=True)
+    result = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def pending(self):
+        return self.cancelled_at is None and self.done_at is None

@@ -1,5 +1,10 @@
 {% extends "platform_admin/base.html" %}
-{% block page_title %}{{ school.name }}{% endblock %}
+{% block page_title %}{{ school.name }}{% if erasures %}<div class="card" style="margin-top:1rem"><h2>Data clearing requests</h2><ul class="activity">{% for e in erasures %}<li><strong>{{ e.get_kind_display }}</strong> · asked by {{ e.requested_by.email|default:"—" }} {{ e.created_at|timesince }} ago · runs after {{ e.run_after|date:"j M Y H:i" }}
+{% if e.done_at %}<span class="badge badge-ok">done</span>{% elif e.cancelled_at %}<span class="badge">cancelled</span>{% else %}<span class="badge badge-warn">waiting</span>
+<form method="post" action="{% url 'platform_admin:erasure_action' school.pk e.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm" name="do" value="cancel">Cancel</button></form>
+<form method="post" action="{% url 'platform_admin:erasure_action' school.pk e.pk %}" class="inline-form" onsubmit="return confirm('Run it now, without waiting? This deletes data.')">{% csrf_token %}<button class="btn btn-sm btn-danger" name="do" value="run">Run now</button></form>{% endif %}
+{% if e.result %}<br><span class="small muted">{{ e.result }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+{% endblock %}
 {% block content %}
 <div class="page-head">
   <div><div class="breadcrumbs"><a href="{% url 'platform_admin:schools' %}">Schools</a></div><h1>{{ school.name }}</h1>

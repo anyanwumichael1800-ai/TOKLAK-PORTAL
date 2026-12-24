@@ -30,6 +30,12 @@ def run_all():
         except Exception:  # never let one bad job stop the others next hour
             log.exception("scheduled jobs failed")
             out["error"] = True
+        try:
+            from apps.accounts.erasure import run_due as run_erasures
+            out["erasures"] = run_erasures()
+        except Exception:  # noqa: BLE001
+            log.exception("scheduled erasures failed")
+            out["erasures"] = "error"
         for name, job in (("omega_briefings", "send_due"), ("early_warnings", "send_weekly_warnings")):
             try:
                 from apps.ai import briefing

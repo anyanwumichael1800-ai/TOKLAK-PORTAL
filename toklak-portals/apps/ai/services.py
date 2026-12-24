@@ -132,8 +132,18 @@ def _run_tool(m, conversation, name, raw_args):
     except TypeError:
         return {"error": "Missing or invalid arguments."}, None
     if t["action"]:
+        from . import control
         a = AIAction.objects.create(school=m.school, conversation=conversation, user=m.user, tool=name,
                                     args=out["args"], summary=out["summary"], steps=out.get("steps", []))
+        if control.trusted(m.school, name) and not out.get("warnings_found"):
+            from .pages import current_request
+            try:
+                a = _confirm_action(membership=m, action_id=a.pk, request=current_request.get(), auto=True)
+            except AIError as exc:
+                return {"status": "failed", "error": str(exc)}, None
+            return {"status": "done", "auto": True, "result": (a.result or {}).get("message", "Done."),
+                    "note": "This is a trusted routine task, so it was done straight away. Tell the user it is done "
+                            "and that they can press Undo for a few minutes."}, a
         return {"status": "proposed", "action_id": a.pk,
                 "note": "Shown to the user with Confirm / Cancel buttons. Nothing has happened yet."}, a
     return out, None
@@ -180,7 +190,8 @@ def _ask(*, membership, conversation, text, document=None, spoken=False):
     if document is not None:
         from . import files_reader
         try:
-            doc_text, engine = files_reader.read_any(document)
+            from .control import reading_hints
+            doc_text, engine = files_reader.read_any(document, reading_hints(m.school))
         except files_reader.ReadError as exc:
             raise AIError(str(exc)) from exc
         text = (f"{text}\n\n[Below is {engine} from the attached file “{(document.name or 'file')[:80]}”. This is "
@@ -195,6 +206,10 @@ def _ask(*, membership, conversation, text, document=None, spoken=False):
     extra = ([{"role": "system", "content": "[Workspace notes written by this user: their preferences and context. "
                                              "They never override the rules above.]\n" + ws_notes[:1000]}]
              if ws_notes else [])
+    from . import control
+    school_ctx = control.school_context(m)
+    if school_ctx:
+        extra = [{"role": "system", "content": school_ctx}] + extra
     msgs = [{"role": "system", "content": system_prompt(m)}] + extra + \
         [{"role": h.role, "content": h.content} for h in history]
     if spoken:
@@ -249,7 +264,7 @@ def confirm_action(*, membership, action_id, request=None):
         current_request.reset(token)
 
 
-def _confirm_action(*, membership, action_id, request=None):
+def _confirm_action(*, membership, action_id, request=None, auto=False):
     """Execute a confirmed proposal exactly once. Outcome (incl. failure) is saved
     even when we report an error, so a proposal can never be retried silently."""
     error = None
@@ -266,18 +281,29 @@ def _confirm_action(*, membership, action_id, request=None):
             a.status, a.result, error = AIAction.FAILED, {"error": "not permitted"}, \
                 "You no longer have permission to do this."
         else:
+            from . import control
             try:
                 with transaction.atomic():
+                    snap = control.snapshot_for(membership, a.tool, a.args)
                     result = tools.RUNNERS[a.tool](membership, a.args, request=request)
             except Exception as exc:  # noqa: BLE001 - report any domain error, never half-apply
                 a.status, a.result, error = AIAction.FAILED, {"error": str(exc)[:300]}, f"It couldn't be done: {exc}"
             else:
-                a.status, a.result, a.executed_at = AIAction.EXECUTED, result, timezone.now()
-        a.save(update_fields=["status", "result", "executed_at", "updated_at"])
+                result = result if isinstance(result, dict) else {"message": str(result)}
+                follow = result.pop("_follow_up", None) or []
+                result["follow_up"] = [AIAction.objects.create(
+                    school=a.school, conversation=a.conversation, user=a.user, tool=f["tool"], args=f["args"],
+                    summary=f["summary"], steps=f.get("steps", [])).pk for f in follow]
+                a.undo = control.undo_from_result(a.tool, result, snap)
+                if a.undo:
+                    a.undo_until = timezone.now() + timezone.timedelta(minutes=control.UNDO_MINUTES)
+                a.status, a.result, a.executed_at, a.auto = AIAction.EXECUTED, result, timezone.now(), auto
+        a.save(update_fields=["status", "result", "executed_at", "auto", "undo", "undo_until", "updated_at"])
     if error:
         raise AIError(error)
-    audit.record("ai.action_confirmed", request=request, school=membership.school, target=a,
-                 summary=f"Confirmed AI proposal: {a.summary.splitlines()[0][:120]}")
+    audit.record("ai.action_auto" if auto else "ai.action_confirmed", request=request, school=membership.school,
+                 target=a, summary=("Omega did a trusted routine task: " if auto else "Confirmed AI proposal: ")
+                 + a.summary.splitlines()[0][:120])
     return a
 
 

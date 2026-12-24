@@ -1,0 +1,53 @@
+{% extends "app_base.html" %}
+{% block page_title %}Check the forms{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>✦ Check the forms</h1><p class="muted small" style="margin:0">{% if job.status == "done" %}Done. {{ job.results.registered|length }} registered.{% else %}Fix anything Omega misread (yellow boxes were unclear), untick any form you don't want, then register.{% endif %}</p></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'ai:batch' %}">New batch</a></div></div>
+{% if job.results.registered %}<div class="card"><h2>Registered</h2><ul class="activity">{% for s in job.results.registered %}<li><a href="{% url 'students:detail' s.id %}">{{ s.name }}</a> <span class="small muted">{{ s.admission_number }}</span></li>{% endfor %}</ul></div>{% endif %}
+{% if unread %}<div class="alert alert-info" id="reading">Omega is reading the forms: <span id="read-count">0</span> of {{ unread|length }} done. Keep this page open.</div>{% endif %}
+<form method="post">{% csrf_token %}
+<div class="table-wrap"><table class="table small">
+<thead><tr><th>✓</th><th>Form</th><th>First name</th><th>Middle</th><th>Surname</th><th>Gender</th><th>Date of birth</th><th>Class</th><th>Parent / guardian</th><th>Phone</th><th>Other phone</th><th>Address</th><th>Checks</th></tr></thead>
+<tbody>{% for i, f, r in rows %}<tr id="row{{ i }}">
+{% if r %}
+<td><input type="checkbox" name="r{{ i }}_include" value="1" {% if r.include %}checked{% endif %} {% if job.status == "done" %}disabled{% endif %}></td>
+<td><a href="{% url 'file' f.file_id %}" target="_blank" rel="noopener">{{ forloop.counter }}. view</a>{% if r.class_written %}<br><span class="muted">wrote: {{ r.class_written }}</span>{% endif %}</td>
+<td><input name="r{{ i }}_first_name" value="{{ r.first_name }}" size="10" {% if "first_name" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
+<td><input name="r{{ i }}_middle_name" value="{{ r.middle_name }}" size="8" {% if "middle_name" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
+<td><input name="r{{ i }}_last_name" value="{{ r.last_name }}" size="10" {% if "last_name" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
+<td><select name="r{{ i }}_gender" {% if "gender" in r.uncertain %}style="background:#f9dca4"{% endif %}><option value="">?</option><option value="female" {% if r.gender == "female" %}selected{% endif %}>F</option><option value="male" {% if r.gender == "male" %}selected{% endif %}>M</option></select></td>
+<td><input type="date" name="r{{ i }}_date_of_birth" value="{{ r.date_of_birth }}" {% if "date_of_birth" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
+<td><select name="r{{ i }}_class"><option value="">{% if job.class_id %}(batch class){% else %}—{% endif %}</option>{% for c in classes %}<option value="{{ c.pk }}" {% if r.class_id|stringformat:"s" == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></td>
+<td><input name="r{{ i }}_guardian_name" value="{{ r.guardian_name }}" size="12" {% if "guardian_name" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
+<td><input name="r{{ i }}_guardian_phone" value="{{ r.guardian_phone }}" size="11" {% if "guardian_phone" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
+<td><input name="r{{ i }}_guardian_phone_2" value="{{ r.guardian_phone_2 }}" size="11"></td>
+<td><input name="r{{ i }}_address" value="{{ r.address }}" size="14"></td>
+<td>{% for w in r.warnings %}<div style="color:var(--bad)">⚠ {{ w }}</div>{% empty %}<span class="muted">✓</span>{% endfor %}
+<input type="hidden" name="r{{ i }}_guardian_email" value="{{ r.guardian_email }}"><input type="hidden" name="r{{ i }}_guardian_relationship" value="{{ r.guardian_relationship }}"><input type="hidden" name="r{{ i }}_state_of_origin" value="{{ r.state_of_origin }}"><input type="hidden" name="r{{ i }}_previous_school" value="{{ r.previous_school }}"></td>
+{% else %}<td></td><td>{{ forloop.counter }}. {{ f.name }}</td><td colspan="11" class="muted" data-read="{{ i }}">Waiting to be read…</td>{% endif %}
+</tr>{% endfor %}</tbody></table></div>
+{% if job.status != "done" and not unread %}<div class="toolbar"><button class="btn" name="do" value="recheck">Check again</button><button class="btn btn-primary" name="do" value="register">Register ticked students</button></div>{% endif %}
+</form>
+{% if unread %}<script>
+(function () {
+  var todo = [{% for i in unread %}{{ i }}{% if not forloop.last %},{% endif %}{% endfor %}], done = 0;
+  var csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  function next() {
+    if (!todo.length) { location.reload(); return; }
+    var n = todo.shift(), cell = document.querySelector("[data-read='" + n + "']");
+    if (cell) cell.textContent = "Reading…";
+    fetch("{% url 'ai:batch_read' job.pk 0 %}".replace(/0\/$/, n + "/"), {method: "POST", credentials: "same-origin",
+      headers: {"X-CSRFToken": csrf}}).then(function (r) { return r.json(); }).then(function (res) {
+      done += 1; document.getElementById("read-count").textContent = done;
+      if (!res.ok) {
+        if (cell) { cell.textContent = "⚠ " + res.error; cell.style.color = "var(--bad)"; }
+        document.getElementById("reading").textContent = "Reading stopped: " + res.error + " Fix this, then reload the page to carry on.";
+        return;
+      }
+      next();
+    }, function () { if (cell) cell.textContent = "⚠ Network problem. Reload the page to try again."; });
+  }
+  next();
+})();
+</script>{% endif %}
+{% endblock %}

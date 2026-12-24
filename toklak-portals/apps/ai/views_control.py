@@ -1,0 +1,131 @@
+"""Pages for Omega's settings, learned lessons, batch admission forms and the morning briefing."""
+from django.contrib import messages
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from apps.accounts.decorators import require_perm
+from apps.core import audit
+
+from . import batch, briefing, control
+from .models import BatchJob, OmegaLesson, OmegaSettings
+
+
+@require_perm("school.settings")
+def omega_settings(request):
+    s = OmegaSettings.for_school(request.school)
+    if request.method == "POST":
+        s.instructions = (request.POST.get("instructions") or "").strip()[:3000]
+        s.trusted_tools = [t for t in request.POST.getlist("trusted") if t in control.TRUSTABLE]
+        s.briefing_on = request.POST.get("briefing_on") == "1"
+        try:
+            s.briefing_hour = min(12, max(5, int(request.POST.get("briefing_hour") or 7)))
+        except ValueError:
+            s.briefing_hour = 7
+        s.briefing_email = request.POST.get("briefing_email") == "1"
+        s.warnings_on = request.POST.get("warnings_on") == "1"
+        s.whatsapp_staff = request.POST.get("whatsapp_staff") == "1"
+        s.updated_by = request.user
+        s.save()
+        lesson = (request.POST.get("new_lesson") or "").strip()[:300]
+        if lesson:
+            OmegaLesson.objects.create(school=request.school, text=lesson, created_by=request.user)
+        audit.record("ai.settings_changed", request=request, school=request.school, target=s,
+                     summary=f"Omega settings changed (trusted tasks: {', '.join(s.trusted_tools) or 'none'})")
+        messages.success(request, "Omega's settings are saved.")
+        return redirect("ai:settings")
+    return render(request, "ai/settings.html", {
+        "s": s, "trustable": control.TRUSTABLE.items(), "lessons": OmegaLesson.objects.filter(school=request.school,
+                                                                                            active=True)[:100],
+        "hours": range(5, 13)})
+
+
+@require_perm("school.settings")
+@require_POST
+def delete_lesson(request, pk):
+    lesson = get_object_or_404(OmegaLesson, pk=pk, school=request.school)
+    lesson.active = False
+    lesson.save(update_fields=["active", "updated_at"])
+    audit.record("ai.lesson_removed", request=request, school=request.school, target=lesson,
+                 summary=f"Omega will forget: {lesson.text[:100]}")
+    messages.success(request, "Omega will no longer use that.")
+    return redirect("ai:settings")
+
+
+def _classes(request):
+    from apps.academics.access import visible_classes
+    return visible_classes(request.membership).filter(is_active=True).order_by("level_order", "name")
+
+
+@require_perm("students.manage")
+def batch_home(request):
+    import datetime
+    if request.method == "POST":
+        try:
+            year = int(request.POST.get("admission_year") or 0) or None
+        except ValueError:
+            year = None
+        cls = request.POST.get("class_id") or None
+        if cls and not _classes(request).filter(pk=cls).exists():
+            cls = None
+        try:
+            job = batch.start(membership=request.membership, uploads=request.FILES.getlist("forms"),
+                              class_id=int(cls) if cls else None, admission_year=year)
+        except Exception as exc:  # noqa: BLE001 - BatchError / FileRejected: show the reason
+            messages.error(request, str(exc))
+            return redirect("ai:batch")
+        return redirect("ai:batch_review", pk=job.pk)
+    jobs = BatchJob.objects.filter(school=request.school, user=request.user)[:10]
+    return render(request, "ai/batch_home.html", {"classes": _classes(request), "jobs": jobs,
+                                                  "this_year": datetime.date.today().year})
+
+
+@require_perm("students.manage")
+def batch_review(request, pk):
+    job = get_object_or_404(BatchJob, pk=pk, school=request.school)
+    if request.method == "POST":
+        rows = batch.rows_from_post(job, request.POST)
+        allowed = set(_classes(request).values_list("pk", flat=True))
+        for r in rows:
+            if r and r.get("class_id") and int(r["class_id"]) not in allowed:
+                r["class_id"] = ""
+        if request.POST.get("do") == "recheck":
+            for r in rows:
+                if r:
+                    r["warnings"] = batch.check_row(request.school, r)
+            job.rows = rows
+            job.save(update_fields=["rows", "updated_at"])
+            messages.info(request, "Checked again with your changes.")
+            return redirect("ai:batch_review", pk=job.pk)
+        try:
+            res = batch.register(membership=request.membership, job=job, rows=rows, request=request)
+        except batch.BatchError as exc:
+            messages.error(request, str(exc))
+            return redirect("ai:batch_review", pk=job.pk)
+        if res["registered"]:
+            messages.success(request, f"Registered {len(res['registered'])} student(s).")
+        for e in res["errors"][:10]:
+            messages.error(request, e)
+        return redirect("ai:batch_review", pk=job.pk)
+    rows = [(i, f, job.rows[i] if i < len(job.rows) else None) for i, f in enumerate(job.files)]
+    return render(request, "ai/batch_review.html", {
+        "job": job, "rows": rows, "classes": _classes(request), "fields": batch.FIELDS,
+        "unread": [i for i, f, r in rows if not r]})
+
+
+@require_perm("students.manage")
+@require_POST
+def batch_read(request, pk, n):
+    job = get_object_or_404(BatchJob, pk=pk, school=request.school)
+    try:
+        row = batch.read_one(membership=request.membership, job=job, n=n)
+    except Exception as exc:  # noqa: BLE001 - shown next to that form
+        return JsonResponse({"ok": False, "error": str(exc)[:300]})
+    return JsonResponse({"ok": True, "row": row})
+
+
+@require_perm("dashboard.view")
+def briefing_page(request):
+    """Everyone sees only the items their own role covers."""
+    return render(request, "ai/briefing.html", {"items": briefing.build(request.membership),
+                                                "greeting": briefing.greeting()})

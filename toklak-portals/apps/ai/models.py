@@ -52,9 +52,19 @@ class AIAction(TenantScopedModel):
     status = models.CharField(max_length=10, default=PROPOSED)
     result = models.JSONField(default=dict, blank=True)
     executed_at = models.DateTimeField(null=True, blank=True)
+    auto = models.BooleanField(default=False)            # ran without asking (a trusted routine task)
+    undo = models.JSONField(default=dict, blank=True)    # how to reverse it, if it can be reversed
+    undo_until = models.DateTimeField(null=True, blank=True)
+    undone_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
+
+    @property
+    def can_undo(self):
+        from django.utils import timezone
+        return (self.status == self.EXECUTED and bool(self.undo) and self.undone_at is None
+                and self.undo_until is not None and timezone.now() < self.undo_until)
 
 
 class AIUsage(models.Model):
@@ -127,3 +137,49 @@ class AITask(TenantScopedModel):
 
     class Meta:
         ordering = ["position", "pk"]
+
+
+class OmegaSettings(models.Model):
+    """How Omega works in one school (set by the Head Admin / school settings)."""
+    school = models.OneToOneField("tenants.School", on_delete=models.CASCADE, related_name="omega_settings")
+    instructions = models.TextField(blank=True, max_length=3000,
+                                    help_text="Standing rules Omega follows in every chat in this school.")
+    trusted_tools = models.JSONField(default=list, blank=True)  # routine tasks Omega may do without asking
+    briefing_on = models.BooleanField(default=True)
+    briefing_hour = models.PositiveSmallIntegerField(default=7)
+    briefing_email = models.BooleanField(default=False)
+    warnings_on = models.BooleanField(default=True)      # weekly early-warning notes to class teachers
+    whatsapp_staff = models.BooleanField(default=False)  # staff may use Omega on WhatsApp
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def for_school(cls, school):
+        obj = cls.objects.filter(school=school).first()
+        return obj or cls(school=school)
+
+
+class OmegaLesson(TenantScopedModel):
+    """Something Omega learned for this school, usually from a correction ("that's DEC, not AEC")."""
+    text = models.CharField(max_length=300)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class BatchJob(TenantScopedModel):
+    """Many admission forms read at once, then reviewed in one table and registered together."""
+    READING, REVIEW, DONE = "reading", "review", "done"
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    class_id = models.PositiveIntegerField(null=True, blank=True)
+    admission_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    files = models.JSONField(default=list)     # [{"file_id", "name"}] one entry per form
+    rows = models.JSONField(default=list)      # one dict per form once read
+    status = models.CharField(max_length=10, default=READING)
+    results = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]

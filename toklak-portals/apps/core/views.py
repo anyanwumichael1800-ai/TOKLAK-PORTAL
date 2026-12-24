@@ -82,6 +82,9 @@ def _may_view_file(request, stored):
     if stored.purpose == "homework":
         from apps.homework.services import may_view_file
         return may_view_file(getattr(request, "membership", None), request.user, stored)
+    if stored.purpose == "batch_form":  # admission forms waiting in an Omega batch
+        m = getattr(request, "membership", None)
+        return m is not None and m.has_perm("students.manage")
     return False
 
 

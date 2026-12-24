@@ -49,7 +49,13 @@ FILE_RULES = (
     "goes in guardian_phone_2) unless the user says it belongs to someone else. Health details (blood group, "
     "genotype, allergies, conditions) go on the student's health profile in the health module (ops_list / "
     "ops_add_record), never in the registration. Details the user typed win over what the file says. Before "
-    "proposing, mention anything you read with (?) so they can correct it.\n"
+    "proposing, mention anything you read with (?) so they can correct it. For MORE THAN ONE admission form at "
+    "once, open the batch_forms page (open_page) instead of registering them one by one.\n"
+    "16. For a job that needs two or more changes, use propose_plan (one approval, steps in order). If a proposal "
+    "comes back with ⚠ warnings, tell the user about them in plain words. When the user corrects how you read or "
+    "understood something that will come up again, offer to remember it for the school (remember_for_school, if "
+    "you have it). Some routine tasks may be done straight away (the result says so): then say it is done and "
+    "that they can press Undo for a few minutes.\n"
 )
 
 EXAMPLES = {

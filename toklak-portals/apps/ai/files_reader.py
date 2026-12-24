@@ -32,17 +32,20 @@ def kind_of(upload):
     return None
 
 
-def read_any(upload):
-    """Returns (text for the prompt, what read it)."""
+def read_any(upload, notes=""):
+    """Returns (text for the prompt, what read it). `notes` = what this school taught Omega about its forms."""
     kind = kind_of(upload)
     if kind == "image":
         from . import vision
         try:
-            return vision.read_document(upload)
+            return vision.read_document(upload, notes)
         except vision.VisionError as exc:
             raise ReadError(str(exc)) from exc
     if kind == "pdf":
-        return read_pdf(upload), "the PDF's text"
+        try:
+            return read_pdf(upload), "the PDF's text"
+        except ScannedPDF:
+            return read_scanned_pdf(upload, notes), "a reading of the scanned PDF pages"
     if kind == "excel":
         return analyse_rows(_excel_rows(upload)), "a spreadsheet summary"
     if kind == "text":
@@ -71,8 +74,34 @@ def read_pdf(upload):
         raise ReadError("I couldn't open that PDF.") from exc
     text = "\n".join(parts).strip()
     if not text:
-        raise ReadError("That PDF has no text in it (it may be a scan). Send a photo of the page instead.")
+        raise ScannedPDF("That PDF has no text in it (it may be a scan).")
     return text[:MAX_CHARS]
+
+
+class ScannedPDF(ReadError):
+    pass
+
+
+def read_scanned_pdf(upload, notes="", max_pages=3):
+    """A scanned PDF: read the picture on each of the first pages with the vision reader."""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from . import vision
+    from .batch import BatchError, _pdf_pages
+    upload.seek(0)
+    try:
+        pages = _pdf_pages(io.BytesIO(upload.read()))[:max_pages]
+    except BatchError as exc:
+        raise ReadError("That PDF has no text or scanned pages I can read. Send a photo of the page instead.") \
+            from exc
+    out = []
+    for label, data in pages:
+        try:
+            text, _ = vision.read_document(SimpleUploadedFile("page.jpg", data, content_type="image/jpeg"), notes)
+        except vision.VisionError as exc:
+            raise ReadError(str(exc)) from exc
+        out.append(f"--- {label} ---\n{text}")
+    return "\n\n".join(out)[:MAX_CHARS]
 
 
 def _excel_rows(upload):

@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.decorators import require_perm
 from apps.billing.services import credits_status
 
-from . import imports, llm, services, tools
+from . import control, imports, llm, services, tools
 from .models import AIAction, AIConversation, ImportJob
 
 
@@ -35,6 +35,8 @@ def home(request, pk=None):
         "tool_names": [t["schema"]["function"]["description"] for n, t in tools.TOOLS.items()
                        if tools.allowed(request.membership, n)],
         "can_import": request.membership.has_perm("students.manage"),
+        "can_settings": request.membership.has_perm("school.settings"),
+        "whatsapp_staff": control.settings_for(request.school).whatsapp_staff,
     })
 
 
@@ -131,7 +133,14 @@ def import_job(request, pk):
 # ------------------------------------------------------------------ JSON API for the on-screen assistant dock
 
 def _action_json(a):
-    return {"id": a.pk, "summary": a.summary, "steps": a.steps, "status": a.status}
+    return {"id": a.pk, "summary": a.summary, "steps": a.steps, "status": a.status, "auto": a.auto,
+            "message": (a.result or {}).get("message", "") if a.status == AIAction.EXECUTED else "",
+            "undo": a.can_undo}
+
+
+def _follow_ups(a):
+    ids = (a.result or {}).get("follow_up") or [] if isinstance(a.result, dict) else []
+    return [_action_json(x) for x in AIAction.objects.filter(pk__in=ids, status=AIAction.PROPOSED).order_by("pk")]
 
 
 @require_perm("ai_workspace.view")
@@ -224,7 +233,34 @@ def api_action(request, pk):
     except services.AIError as exc:
         return JsonResponse({"ok": False, "error": str(exc)})
     url = a.result.get("url", "") if isinstance(a.result, dict) else ""
-    return JsonResponse({"ok": True, "message": a.result.get("message", "Done."), "url": url if url.startswith("/") else ""})
+    return JsonResponse({"ok": True, "message": a.result.get("message", "Done."), "url": url if url.startswith("/") else "",
+                         "undo": a.can_undo, "id": a.pk, "pending": _follow_ups(a)})
+
+
+@require_perm("ai_workspace.view")
+@require_POST
+def api_undo(request, pk):
+    from django.http import JsonResponse
+
+    from . import control
+    a = get_object_or_404(AIAction, pk=pk, school=request.school, user=request.user)
+    try:
+        msg = control.undo(membership=request.membership, action=a, request=request)
+    except Exception as exc:  # noqa: BLE001 - explain why it can't be undone
+        return JsonResponse({"ok": False, "error": str(exc)[:300]})
+    return JsonResponse({"ok": True, "message": msg})
+
+
+@require_perm("ai_workspace.view")
+@require_POST
+def undo(request, pk):
+    from . import control
+    a = get_object_or_404(AIAction, pk=pk, school=request.school, user=request.user)
+    try:
+        messages.success(request, control.undo(membership=request.membership, action=a, request=request))
+    except Exception as exc:  # noqa: BLE001
+        messages.error(request, str(exc)[:300])
+    return redirect("ai:conversation", pk=a.conversation_id)
 
 
 @require_perm("ai_workspace.view")

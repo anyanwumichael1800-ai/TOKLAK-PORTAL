@@ -26,3 +26,10 @@ You already have the WhatsApp Business Cloud API from notifications (`WHATSAPP_A
 5. **Test.** Sign in as a verified parent → My children → Omega on WhatsApp → Get my code → send it from your phone → you should get "✅ Linked!". Then send `1`.
 
 Replies are free-form messages, which Meta allows within 24 hours of the parent's own message. Omega only ever replies, so no template is needed. Check Meta's current pricing for service conversations before going live.
+
+
+## Staff mode (0.15)
+When a school ticks "Let staff use Omega from WhatsApp" in Omega settings, staff can link their number on the
+Omega on WhatsApp page. A linked staff number gets the full Omega with that person's permissions. Proposals are
+confirmed by replying YES (NO cancels). Money, results, roles, student status, invitations and announcements are
+never confirmed from WhatsApp; they wait in the app. Status: configured, not verified with a live number.

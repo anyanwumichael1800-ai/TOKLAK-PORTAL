@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.15.0 — 2026-12-24 — Omega in control (safely)
+- **School instructions & lessons** (Omega → Omega settings, Head Admin / `school.settings`): standing rules for every chat; lessons Omega learns from corrections (`remember_for_school`, confirmed) are used in chats and when reading forms.
+- **Batch admission forms** (Omega → Batch admission forms): up to 30 photos or a scanned PDF, read one by one (1 AI credit each), one editable review table with unclear fields highlighted, register all ticked; the form is kept on each student's Documents.
+- **Checks before saving:** possible duplicate students, odd Nigerian phone numbers, existing families, unlikely ages; possible double fee payments.
+- **Multi-step jobs:** `propose_plan` — one approval, steps run in order in one transaction; money, results, roles, student status and announcements pause for their own Confirm.
+- **Undo** (10 minutes) for registers, scores, student registration (removes a new parent too), classes, events and lessons.
+- **Trusted routine tasks:** the school may let Omega do a short fixed list of low-risk jobs without asking; each is logged ("ai.action_auto") and can be undone. Risky tools can never be trusted.
+- **Morning briefing:** dashboard card and `/app/ai/briefing/`; delivered hourly-check on school days at the school's hour (in-app, optional email). Rule-based, no AI cost.
+- **Early warnings:** Monday digest to early-warning viewers about serious flags.
+- **Omega on WhatsApp for staff** (school switch): same permissions as the app; reply YES/NO to proposals; risky actions must be confirmed in the app. Configured, not verified live.
+- Scanned PDFs attached to Omega are now read page by page.
+
 ## 0.14.0 — 2026-12-19 — Every module completed
 - **Fix:** iPhone (HEIC) photos were refused for student photos, profile pictures and school logos ("Only photos (JPEG, PNG or WebP) can be uploaded"). HEIC is now read and converted to JPG; the photo size limit is 15 MB.
 - **Scheduled jobs** (`apps/core/scheduled.py`): event reminders, scheduled reports and planned plan changes. Run hourly by `.github/workflows/scheduled.yml` calling `/internal/run-scheduled/` with `CRON_SECRET`, or `python manage.py run_scheduled`. Set-up guide: `docs/SCHEDULED_JOBS.md`.

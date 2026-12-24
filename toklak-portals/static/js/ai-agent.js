@@ -33,6 +33,22 @@
     p.textContent = text;
     $("ai-log").appendChild(p);
     $("ai-log").scrollTop = $("ai-log").scrollHeight;
+    return p;
+  }
+  // A short-lived Undo button under a message (the server decides whether it may still be undone).
+  function undoButton(msgEl, actionId) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn btn-sm ai-undo"; b.textContent = "↶ Undo";
+    b.onclick = function () {
+      b.disabled = true;
+      post(dock.dataset.action.replace(/0\/$/, actionId + "/undo/"), {}).then(function (res) {
+        b.remove();
+        log("assistant", res.ok ? "↶ " + res.message : "⚠ " + (res.error || "That couldn't be undone."));
+      }, function () { b.disabled = false; });
+    };
+    msgEl.appendChild(document.createElement("br"));
+    msgEl.appendChild(b);
+    setTimeout(function () { b.remove(); }, 10 * 60 * 1000);
   }
   function open(show) {
     $("ai-panel").hidden = !show;
@@ -114,7 +130,15 @@
       if (res.conversation) state.conv = res.conversation;
       if (res.error) { log("assistant", "⚠ " + res.error); V.talk = false; save(); return; }
       log("assistant", res.reply || "");
-      state.queue = (res.actions || []).map(function (a) { return { id: a.id, summary: a.summary, steps: a.steps || [], i: 0 }; });
+      (res.actions || []).forEach(function (a) {
+        if (a.status === "executed") {  // a trusted routine task Omega did straight away
+          state.log = (state.log || []).concat([{ role: "assistant", text: "✓ Done automatically: " + a.summary.split("\n")[0] }]);
+          var el = render("assistant", "✓ Done automatically: " + a.summary.split("\n")[0] + (a.message ? "\n" + a.message : ""));
+          if (a.undo) undoButton(el, a.id);
+        }
+      });
+      state.queue = (res.actions || []).filter(function (a) { return a.status === "proposed"; })
+        .map(function (a) { return { id: a.id, summary: a.summary, steps: a.steps || [], i: 0 }; });
       save();
       var nav = res.navigate && res.navigate.charAt(0) === "/" && res.navigate.charAt(1) !== "/";
       function after() {
@@ -375,10 +399,15 @@
     $("ai-yes").disabled = $("ai-no").disabled = true;
     post(dock.dataset.action.replace(/0\/$/, job.id + "/"), { decision: decision }).then(function (res) {
       $("ai-yes").disabled = $("ai-no").disabled = false;
-      state.queue.shift(); save();
+      state.queue.shift();
+      (res.pending || []).slice().reverse().forEach(function (a) {  // next steps of a plan that paused
+        state.queue.unshift({ id: a.id, summary: a.summary, steps: a.steps || [], i: 0 });
+      });
+      save();
       log("assistant", res.ok ? "✓ " + (res.message || "Done.") : "⚠ " + (res.error || "That didn't work."));
+      if (res.ok && res.undo) undoButton($("ai-log").lastChild, res.id);
       open(true);
-      if (res.ok && res.url && decision === "confirm" && !state.queue.length) { location.href = res.url; return; }
+      if (res.ok && res.url && decision === "confirm" && !state.queue.length && !res.undo) { location.href = res.url; return; }
       next();
     }).catch(function () { $("ai-yes").disabled = $("ai-no").disabled = false; log("assistant", "⚠ Couldn't reach the server."); });
   }

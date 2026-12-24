@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import views, views_control
 
 app_name = "ai"
 
@@ -15,6 +15,14 @@ urlpatterns = [
     path("actions/<int:pk>/", views.action, name="action"),
     path("api/ask/", views.api_ask, name="api_ask"),
     path("api/actions/<int:pk>/", views.api_action, name="api_action"),
+    path("api/actions/<int:pk>/undo/", views.api_undo, name="api_undo"),
+    path("actions/<int:pk>/undo/", views.undo, name="undo"),
+    path("settings/", views_control.omega_settings, name="settings"),
+    path("lessons/<int:pk>/delete/", views_control.delete_lesson, name="delete_lesson"),
+    path("batch/", views_control.batch_home, name="batch"),
+    path("batch/<int:pk>/", views_control.batch_review, name="batch_review"),
+    path("batch/<int:pk>/read/<int:n>/", views_control.batch_read, name="batch_read"),
+    path("briefing/", views_control.briefing_page, name="briefing"),
     path("api/speak/<int:pk>/", views.api_speak, name="api_speak"),
     path("voice/", views.voice_settings, name="voice_settings"),
     path("voice/preview/<str:name>/", views.voice_preview, name="voice_preview"),

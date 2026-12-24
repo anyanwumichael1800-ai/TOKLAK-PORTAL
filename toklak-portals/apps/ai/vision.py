@@ -74,11 +74,12 @@ READ_PROMPT = (
     "Output only the reading.")
 
 
-def _openai(jpeg, hint=""):
+def _openai(jpeg, hint="", notes=""):
     from . import llm
     data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
     text = READ_PROMPT + (f"\n\nA plain OCR scan found this text (it can misread handwriting and misses ticks; "
-                          f"use it only as a hint):\n{hint[:6000]}" if hint else "")
+                          f"use it only as a hint):\n{hint[:6000]}" if hint else "") + \
+        (f"\n\nNotes this school taught you about its forms and handwriting:\n{notes[:2000]}" if notes else "")
     msgs = [{"role": "user", "content": [
         {"type": "text", "text": text},
         {"type": "image_url", "image_url": {"url": data_url, "detail": "high"}}]}]
@@ -94,7 +95,7 @@ def _openai(jpeg, hint=""):
     return (out["message"].get("content") or "").strip()
 
 
-def read_document(upload):
+def read_document(upload, notes=""):
     """Handwriting and tick boxes need an AI that *understands* the page, so OpenAI's vision model reads it,
     with Google Cloud Vision's OCR (if set up and working) passed in as a hint. Without OpenAI, Google alone."""
     import logging
@@ -107,7 +108,7 @@ def read_document(upload):
             problem = exc
             logging.getLogger(__name__).warning("Google Cloud Vision failed: %s", exc)
     if is_configured("openai"):
-        text = _openai(jpeg, hint)
+        text = _openai(jpeg, hint, notes)
         if text:
             return text[:12000], "OpenAI"
     if hint:

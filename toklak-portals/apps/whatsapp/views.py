@@ -105,18 +105,23 @@ def parent(request):
     m = getattr(request, "membership", None)
     if m is None:
         raise PermissionDenied
+    from .staff import staff_membership
     is_parent = bool(facts.parent_schools(request.user))
+    is_staff = staff_membership(request.user) is not None
     link = WhatsAppLink.objects.filter(user=request.user).first()
     code = request.session.pop("wa_link_code", None)
     number = "".join(ch for ch in os.environ.get("WHATSAPP_DISPLAY_NUMBER", "") if ch.isdigit())
     return render(request, "whatsapp/parent.html", {
-        "on": bot.enabled(), "is_parent": is_parent, "link": link, "code": code, "number": number})
+        "on": bot.enabled(), "is_parent": is_parent, "is_staff": is_staff, "link": link, "code": code,
+        "number": number})
 
 
 @school_required
 @require_POST
 def new_code(request):
-    if getattr(request, "membership", None) is None or not facts.parent_schools(request.user):
+    from .staff import staff_membership
+    if getattr(request, "membership", None) is None or not (facts.parent_schools(request.user)
+                                                             or staff_membership(request.user)):
         raise PermissionDenied
     request.session["wa_link_code"] = WhatsAppLinkCode.issue(request.user)
     return redirect("whatsapp:parent")

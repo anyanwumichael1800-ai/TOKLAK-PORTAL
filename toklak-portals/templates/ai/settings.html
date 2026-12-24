@@ -1,0 +1,34 @@
+{% extends "app_base.html" %}
+{% block page_title %}Omega settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>✦ Omega settings</h1><p class="muted small" style="margin:0">Shape how Omega works in {{ request.school.name }}. Omega still only sees what each person is allowed to see.</p></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'ai:home' %}">Back to Omega</a></div></div>
+<form method="post" class="grid" style="gap:1rem">{% csrf_token %}
+<div class="card"><h2>School instructions</h2>
+  <p class="small muted">Standing rules Omega follows in every chat in this school. One per line works best.</p>
+  <textarea name="instructions" rows="7" maxlength="3000" style="width:100%" placeholder="e.g.&#10;CA is out of 20 and the exam is out of 60.&#10;JSS 1 has arms A, B and C.&#10;On our admission forms the emergency number is the father's phone.">{{ s.instructions }}</textarea>
+</div>
+<div class="card"><h2>What Omega has learned</h2>
+  <p class="small muted">Lessons Omega keeps for this school, usually from corrections ("that's DEC, not AEC"). Omega uses them when reading forms and answering.</p>
+  <ul class="activity">{% for l in lessons %}<li>{{ l.text }} <span class="small muted">· {{ l.created_at|date:"j M Y" }}{% if l.created_by %} by {{ l.created_by.full_name|default:l.created_by.email }}{% endif %}</span> <button class="btn btn-sm" form="del{{ l.pk }}">Forget</button></li>{% empty %}<li class="small muted">Nothing yet. When you correct Omega, it offers to remember the correction.</li>{% endfor %}</ul>
+  <label class="small">Add a lesson yourself <input name="new_lesson" maxlength="300" style="width:100%" placeholder="e.g. Mrs Bello writes 1 with a long tail; it is not a 7."></label>
+</div>
+<div class="card"><h2>Trusted routine tasks</h2>
+  <p class="small muted">Omega may do these without asking each time. Each one is logged and can be undone for {{ 10 }} minutes. Money, results, roles, student status, invitations and announcements <strong>always</strong> need someone to press Confirm.</p>
+  {% for key, label in trustable %}<label class="small" style="display:block"><input type="checkbox" name="trusted" value="{{ key }}" {% if key in s.trusted_tools %}checked{% endif %}> {{ label }}</label>{% endfor %}
+</div>
+<div class="card"><h2>Morning briefing and early warnings</h2>
+  <label class="small" style="display:block"><input type="checkbox" name="briefing_on" value="1" {% if s.briefing_on %}checked{% endif %}> Send the Head Admin and school leaders a morning briefing on school days</label>
+  <label class="small">At <select name="briefing_hour">{% for h in hours %}<option value="{{ h }}" {% if h == s.briefing_hour %}selected{% endif %}>{{ h }}:00</option>{% endfor %}</select></label>
+  <label class="small" style="display:block"><input type="checkbox" name="briefing_email" value="1" {% if s.briefing_email %}checked{% endif %}> Also by email (WhatsApp/SMS follow your notification channel settings)</label>
+  <label class="small" style="display:block"><input type="checkbox" name="warnings_on" value="1" {% if s.warnings_on %}checked{% endif %}> Every Monday, tell class teachers about students on the early-warning list</label>
+  <p class="small"><a href="{% url 'ai:briefing' %}">See today's briefing</a></p>
+</div>
+<div class="card"><h2>Omega on WhatsApp</h2>
+  <label class="small" style="display:block"><input type="checkbox" name="whatsapp_staff" value="1" {% if s.whatsapp_staff %}checked{% endif %}> Let staff use Omega from WhatsApp (they link their number in Omega on WhatsApp). Parents can already ask about their own children.</label>
+  <p class="small muted">On WhatsApp Omega has the same permissions as in the app. Anything about money, results, roles or student status must still be confirmed in the app.</p>
+</div>
+<div><button class="btn btn-primary">Save</button></div>
+</form>
+{% for l in lessons %}<form id="del{{ l.pk }}" method="post" action="{% url 'ai:delete_lesson' l.pk %}">{% csrf_token %}</form>{% endfor %}
+{% endblock %}

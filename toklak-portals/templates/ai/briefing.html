@@ -1,0 +1,6 @@
+{% extends "app_base.html" %}
+{% block page_title %}Today's briefing{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ greeting }}</h1><p class="muted small" style="margin:0">Today's briefing for {{ request.school.name }}: what needs attention, from live school data.</p></div></div>
+{% include "ai/_briefing_items.html" %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% block page_title %}Batch admission forms{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>✦ Batch admission forms</h1><p class="muted small" style="margin:0">Upload photos of many admission forms (or one PDF of scanned forms). Omega reads them all, then you check one table and register everyone at once.</p></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'ai:home' %}">Back to Omega</a></div></div>
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}
+  <label>Forms (up to 30 photos, or a PDF)<br><input type="file" name="forms" accept="image/*,.pdf" multiple required></label>
+  <label>Put them in class (you can change each one later)<br><select name="class_id"><option value="">Choose later</option>{% for c in classes %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></label>
+  <label>Admission year<br><input type="number" name="admission_year" min="1950" max="2100" value="{{ this_year }}"></label>
+  <p class="small muted">Each form uses one AI credit. Health answers on the forms are ignored here; record them in Health &amp; Welfare.</p>
+  <button class="btn btn-primary">Upload and read</button>
+</form>
+{% if jobs %}<div class="card"><h2>Recent batches</h2><ul class="activity">{% for j in jobs %}<li><a href="{% url 'ai:batch_review' j.pk %}">{{ j.files|length }} form{{ j.files|length|pluralize }} · {{ j.created_at|date:"j M Y H:i" }}</a> <span class="small muted">{{ j.status }}</span></li>{% endfor %}</ul></div>{% endif %}
+{% endblock %}

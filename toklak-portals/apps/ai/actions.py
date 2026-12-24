@@ -240,7 +240,9 @@ def run_event(m, args, request=None):
             "end_time": None, "location": args.get("location", ""), "audience": args["audience"],
             "description": args.get("description", "")}
     e = ev.save_event(membership=m, data=data, classes=[], notify_audience=args.get("notify", False), request=request)
-    return {"message": "Event added.", "url": reverse("events:detail", args=[e.pk])}
+    return {"message": "Event added." + (" (Anyone already notified about it was not un-notified if you undo.)"
+                                         if args.get("notify") else ""),
+            "url": reverse("events:detail", args=[e.pk]), "_created": {"model": "events.Event", "pk": e.pk}}
 
 
 # ================================================================== students & people
@@ -294,6 +296,9 @@ def register_student(m, first_name, last_name, gender, middle_name="", date_of_b
             "guardian_name": str(guardian_name).strip()[:150], "guardian_relationship": rel,
             "guardian_phone": phones[0] if phones else "", "guardian_phone_2": phones[1] if len(phones) > 1 else "",
             "guardian_email": str(guardian_email).strip()[:254]}
+    from . import control
+    warnings = control.student_warnings(m.school, args["first_name"], args["last_name"], dob,
+                                        [args["guardian_phone"], args["guardian_phone_2"]])
     who = args["guardian_name"] or ("a parent" if args["guardian_phone"] or args["guardian_email"] else "")
     contact = ", ".join(x for x in (args["guardian_phone"], args["guardian_phone_2"], args["guardian_email"]) if x)
     steps = [go(reverse("students:create"), "Opening student registration"),
@@ -303,11 +308,11 @@ def register_student(m, first_name, last_name, gender, middle_name="", date_of_b
              typ("#id_address", args["address"]), typ("#id_guardian_name", args["guardian_name"]),
              typ("#id_guardian_phone", args["guardian_phone"]), typ("#id_guardian_phone_2", args["guardian_phone_2"]),
              point("form .btn-primary", "Ready to register")]
-    return proposal(args, f"Register {args['first_name']} {args['last_name']} ({gender}"
+    return proposal(args, control.with_warnings(f"Register {args['first_name']} {args['last_name']} ({gender}"
                           f"{f', born {dob:%d %b %Y}' if dob else ''}){f' in {cls.name}' if cls else ''}"
                           f"{f', admitted {year}' if year else ''}"
                           f"{'' if admission_number else ' with the next admission number'}"
-                          f"{f'. Parent/guardian: {who} ({contact}), emergency contact' if who else ''}.",
+                          f"{f'. Parent/guardian: {who} ({contact}), emergency contact' if who else ''}.", warnings),
                     [s for s in steps if s])
 
 
@@ -322,14 +327,19 @@ def run_register_student(m, args, request=None):
         data["date_of_birth"] = _date(args["date_of_birth"])
     s = stu.register_student(school=m.school, data=data, admission_number=args.get("admission_number", ""),
                              request=request)
+    also = []
     if args.get("guardian_name") or args.get("guardian_phone") or args.get("guardian_email"):
-        stu.add_first_guardian(student=s, name=args.get("guardian_name", ""), phone=args.get("guardian_phone", ""),
-                               phone_2=args.get("guardian_phone_2", ""), email=args.get("guardian_email", ""),
-                               relationship=args.get("guardian_relationship", "guardian"), request=request)
+        g, g_new = stu.add_first_guardian(student=s, name=args.get("guardian_name", ""),
+                                          phone=args.get("guardian_phone", ""),
+                                          phone_2=args.get("guardian_phone_2", ""), email=args.get("guardian_email", ""),
+                                          relationship=args.get("guardian_relationship", "guardian"), request=request)
+        if g is not None and g_new:
+            also.append({"model": "familylink.Guardian", "pk": g.pk})
     if args.get("class_id") and current_year(m.school):
         ac.enroll(student=s, school_class=SchoolClass.objects.get(pk=args["class_id"], school=m.school),
                   year=current_year(m.school), request=request)
-    return {"message": f"Registered {s.full_name} ({s.admission_number}).", "url": reverse("students:detail", args=[s.pk])}
+    return {"message": f"Registered {s.full_name} ({s.admission_number}).", "url": reverse("students:detail", args=[s.pk]),
+            "_created": {"model": "students.Student", "pk": s.pk, "also_delete": also}}
 
 
 @tool("move_student_class", "Move a student to another class for this year.",
@@ -481,7 +491,8 @@ def run_create_class(m, args, request=None):
     if args.get("teacher_id"):
         data["class_teacher"] = User.objects.get(pk=args["teacher_id"])
     c = ac.save_class(school=m.school, data=data, request=request)
-    return {"message": f"Class {c.name} created.", "url": reverse("academics:home")}
+    return {"message": f"Class {c.name} created.", "url": reverse("academics:home"),
+            "_created": {"model": "academics.SchoolClass", "pk": c.pk}}
 
 
 @tool("take_attendance", "Take today's (or a past day's) register for a class. Everyone not listed is present.",
@@ -624,9 +635,12 @@ def record_fee_payment(m, student, amount, method, reference):
     k = _kobo(amount)
     if k > inv.balance_kobo:
         raise ToolError(f"That's more than the balance ({_naira(inv.balance_kobo)}).")
+    from . import control
     return proposal({"invoice_id": inv.pk, "amount_kobo": k, "method": method, "reference": str(reference)[:100]},
-                    f"Record {_naira(k)} ({method}, ref {reference}) for {s.full_name} on {inv.number}. "
-                    f"Balance after: {_naira(inv.balance_kobo - k)}.",
+                    control.with_warnings(
+                        f"Record {_naira(k)} ({method}, ref {reference}) for {s.full_name} on {inv.number}. "
+                        f"Balance after: {_naira(inv.balance_kobo - k)}.",
+                        control.payment_warnings(m.school, s.pk, k)),
                     [go(reverse("finance:invoice", args=[inv.pk]), f"Opening invoice {inv.number}"),
                      typ("form:has(input[value=payment]) [name=amount]", k / 100),
                      pick("form:has(input[value=payment]) [name=method]", method),

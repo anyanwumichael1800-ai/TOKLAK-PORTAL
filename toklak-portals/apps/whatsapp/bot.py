@@ -64,6 +64,14 @@ def handle(phone, text):
                      summary="Parent stopped Omega on WhatsApp")
         link.delete()
         return "Done. Omega won't answer on this number any more. You can link it again from TOKLAK PORTALS."
+    from . import staff
+    sm = staff.staff_membership(link.user)
+    if sm is not None:  # staff: full Omega with their own permissions
+        if word in {"HI", "HELLO", "MENU", "HELP", "START"}:
+            return (f"Hello {link.user.full_name.split(' ')[0] if link.user.full_name else ''}! I'm Omega for "
+                    f"{sm.school.name}. Ask me anything you could ask in the app, e.g. \"Who is absent in JSS 2A "
+                    f"today?\" or \"Take JSS 1A's register: Chidi absent\". UNLINK to stop.")
+        return staff.handle(sm, text)
     if word in {"HI", "HELLO", "MENU", "HELP", "START", "0"}:
         return f"Hello {link.user.full_name.split(' ')[0] if link.user.full_name else ''}! " + MENU
     data = facts.gather(link.user)
@@ -88,8 +96,11 @@ def _link(phone, code):
              .select_related("user").first())
         if c is None or not c.user.is_active:
             return "That code is wrong or has expired. Get a new one in TOKLAK PORTALS → Omega on WhatsApp."
-        if not facts.parent_schools(c.user):
-            return "Omega on WhatsApp is for parents whose school has verified them. Please contact the school."
+        from . import staff
+        is_staff = staff.staff_membership(c.user) is not None
+        if not facts.parent_schools(c.user) and not is_staff:
+            return ("Omega on WhatsApp is for parents whose school has verified them, and for staff whose school "
+                    "has switched it on. Please contact the school.")
         c.used_at = now
         c.save(update_fields=["used_at"])
         WhatsAppLink.objects.filter(phone=phone).exclude(user=c.user).delete()
@@ -98,6 +109,9 @@ def _link(phone, code):
     audit.record("whatsapp.linked", school=None, target=c.user, actor=c.user,
                  summary=f"WhatsApp number ending {phone[-4:]} linked to Omega")
     name = c.user.full_name.split(" ")[0] if c.user.full_name else ""
+    if is_staff:
+        return (f"✅ Linked! Hello {name}. I'm Omega, with the same access you have in the app. Ask me anything. "
+                "When I prepare a change, reply YES to do it or NO to cancel.")
     return f"✅ Linked! Hello {name}. I can tell you about your children.\n" + MENU
 
 

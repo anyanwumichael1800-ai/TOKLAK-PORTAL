@@ -522,6 +522,7 @@ from . import actions_bus  # noqa: E402,F401  (bus_status, start_trip, mark_bus_
 from . import actions_clocking  # noqa: E402,F401  (clocking_status, my_clocking, corrections, duty)
 from . import actions_joining  # noqa: E402,F401  (join codes and staff waiting for approval)
 from . import actions_more  # noqa: E402,F401
+from . import actions_control  # noqa: E402,F401  (propose_plan, remember_for_school)
 from . import knowledge  # noqa: E402,F401  (app_guide, school_insights)
 RUNNERS = {**actions.RUNNERS, **actions_more.RUNNERS, **actions_bus.RUNNERS, **actions_clocking.RUNNERS,
-           **actions_joining.RUNNERS}
+           **actions_joining.RUNNERS, **actions_control.RUNNERS}

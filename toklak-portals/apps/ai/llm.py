@@ -34,11 +34,13 @@ def vision_model_name():
     return os.environ.get("OPENAI_VISION_MODEL", "").strip() or VISION_DEFAULT
 
 
-def chat(messages, tools=None, model=None, timeout=60):
+def chat(messages, tools=None, model=None, timeout=60, json_mode=False):
     """Returns {"message": {...}, "usage": {...}, "model": str}."""
     if not enabled():
         raise LLMError("Omega isn't configured on this platform yet.")
     body = {"model": model or model_name(), "messages": messages, "temperature": 0.2}
+    if json_mode:
+        body["response_format"] = {"type": "json_object"}
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"

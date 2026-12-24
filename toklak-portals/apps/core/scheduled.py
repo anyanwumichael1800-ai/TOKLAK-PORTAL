@@ -17,18 +17,26 @@ def run_all():
         return {"skipped": "already running"}
     out = {}
     try:
-        from apps.events.services import send_reminders
-        out["event_reminders"] = send_reminders()
-        from apps.billing.services import apply_plan_changes
-        out["plan_changes"] = apply_plan_changes()
         try:
-            from apps.reports.scheduled import send_due_reports
-            out["scheduled_reports"] = send_due_reports()
-        except ImportError:
-            pass
-    except Exception:  # never let one bad job stop the others next hour
-        log.exception("scheduled jobs failed")
-        out["error"] = True
+            from apps.events.services import send_reminders
+            out["event_reminders"] = send_reminders()
+            from apps.billing.services import apply_plan_changes
+            out["plan_changes"] = apply_plan_changes()
+            try:
+                from apps.reports.scheduled import send_due_reports
+                out["scheduled_reports"] = send_due_reports()
+            except ImportError:
+                pass
+        except Exception:  # never let one bad job stop the others next hour
+            log.exception("scheduled jobs failed")
+            out["error"] = True
+        for name, job in (("omega_briefings", "send_due"), ("early_warnings", "send_weekly_warnings")):
+            try:
+                from apps.ai import briefing
+                out[name] = getattr(briefing, job)()
+            except Exception:  # noqa: BLE001 - each job on its own
+                log.exception("scheduled job %s failed", name)
+                out[name] = "error"
     finally:
         cache.delete("scheduled-jobs-running")
     return out

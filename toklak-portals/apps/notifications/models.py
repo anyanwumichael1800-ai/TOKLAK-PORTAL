@@ -13,6 +13,8 @@ CATEGORIES = [
     ("transport", "School bus"),
     ("gate", "Gate arrivals"),
     ("account", "Account & security"),
+    ("briefing", "Omega morning briefing"),
+    ("early_warning", "Early warnings"),
 ]
 CHANNELS = [("in_app", "In-app"), ("email", "Email"), ("sms", "SMS"), ("whatsapp", "WhatsApp"), ("push", "Push")]
 

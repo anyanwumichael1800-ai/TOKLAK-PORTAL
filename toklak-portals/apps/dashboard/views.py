@@ -45,6 +45,14 @@ def home(request):
     ctx = {"widgets": []}
     from apps.growth.setup import checklist
     ctx["setup"] = checklist(request)
+    m = request.membership
+    if m.is_head or m.has_perm("reports.view") or m.has_perm("attendance.take") or m.has_perm("finance.manage"):
+        try:
+            from apps.ai import briefing
+            ctx["briefing_items"] = briefing.build(m)[:6]
+            ctx["briefing_greeting"] = briefing.greeting()
+        except Exception:  # noqa: BLE001 - the dashboard must always load
+            ctx["briefing_items"] = None
 
     if m.has_perm("users.manage"):
         counts = dict(

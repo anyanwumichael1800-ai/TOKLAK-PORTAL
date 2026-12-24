@@ -188,10 +188,21 @@ def build_preview(*, membership, job, mapping):
             seen_adm.add(adm.lower())
         if d.get("class_name"):
             real = classes.get(d["class_name"].lower())
+            if not real:  # 'JSS2', 'jss two', 'Junior Secondary 2', 'Basic 8' all mean JSS 2
+                from apps.academics.models import SchoolClass
+
+                from .actions import match_class
+                found = match_class(SchoolClass.objects.filter(school=membership.school, is_active=True),
+                                    d["class_name"])
+                real = found[0].name if len(found) == 1 else None
+                if len(found) > 1:
+                    warnings.append(f"“{d['class_name']}” could be " + ", ".join(c.name for c in found[:6])
+                                    + "; the student will be added without a class.")
             if real:
                 d["class_name"] = real
             else:
-                warnings.append(f"No class called “{d['class_name']}”; the student will be added without a class.")
+                if not any(w.startswith(f"“{d['class_name']}” could be") for w in warnings):
+                    warnings.append(f"No class called “{d['class_name']}”; the student will be added without a class.")
                 d["class_name"] = ""
         key = (d.get("first_name", "").lower(), d.get("last_name", "").lower(), d.get("date_of_birth", ""))
         status = "error" if errors else "ok"

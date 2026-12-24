@@ -114,7 +114,9 @@ def batch_review(request, pk):
             messages.error(request, e)
         return redirect("ai:batch_review", pk=job.pk)
     rows = [(i, f, job.rows[i] if i < len(job.rows) else None) for i, f in enumerate(job.files)]
+    from apps.academics.access import current_year
     return render(request, "ai/batch_review.html", {
+        "no_year": current_year(request.school) is None,
         "job": job, "rows": rows, "classes": _classes(request), "fields": batch.FIELDS,
         "unread": [i for i, f, r in rows if not r]})
 

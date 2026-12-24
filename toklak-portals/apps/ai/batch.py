@@ -173,6 +173,12 @@ def read_one(*, membership, job, n):
     row = clean_row(got)
     row["uncertain"] = [k for k in (got.get("uncertain") or []) if k in FIELDS][:10]
     row["class_written"] = str(got.get("class_written") or "")[:40]
+    if row["class_written"] and not job.class_id:
+        from apps.academics.models import SchoolClass
+
+        from .actions import match_class
+        found = match_class(SchoolClass.objects.filter(school=membership.school, is_active=True), row["class_written"])
+        row["class_id"] = str(found[0].pk) if len(found) == 1 else ""
     row["include"] = True
     row["warnings"] = check_row(membership.school, row)
     with transaction.atomic():
@@ -251,6 +257,9 @@ def register(*, membership, job, rows, request=None):
     if job.status == BatchJob.DONE:
         raise BatchError("These forms were already registered.")
     year = current_year(membership.school)
+    if year is None and any(r and r.get("include") and (r.get("class_id") or job.class_id) for r in rows):
+        raise BatchError("No school year is set, so students can't be put in classes. Set the school year and "
+                         "current term first (Omega → Set up my school, or Academics), then register them.")
     done, skipped, errors = [], 0, []
     for i, row in enumerate(rows):
         if not row or not row.get("include"):

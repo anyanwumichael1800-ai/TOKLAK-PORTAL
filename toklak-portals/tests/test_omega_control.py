@@ -595,3 +595,68 @@ class ChatListTests(OmegaControlBase):
         self.assertEqual(msgs[0]["content"], "Register her\n📎 (file attached)")
         self.assertEqual(self.client.get(reverse("ai:api_history", args=[other.pk])).status_code, 404)
         self.assertContains(self.client.get(reverse("dashboard:home")), 'id="ai-chats"')
+
+
+class ClassPlacementTests(OmegaControlBase):
+    def test_class_spellings_match(self):
+        from apps.ai.actions import class_key
+        self.assertEqual(class_key("JSS2"), class_key("JSS 2"))
+        self.assertEqual(class_key("J.S.S 2"), class_key("jss 2"))
+        self.assertEqual(class_key("JS2"), class_key("JSS 2"))
+        self.assertEqual(class_key("SSS 1"), class_key("SS 1"))
+        self.assertEqual(class_key("Pry 4"), class_key("Primary 4"))
+
+    def test_find_class_without_space_and_with_arms(self):
+        from apps.academics.models import SchoolClass
+        from apps.ai.actions import find_class
+        from apps.ai.tools import ToolError
+        SchoolClass.objects.create(school=self.school, name="Primary 9")
+        self.assertEqual(find_class(self.head, "primary9").name, "Primary 9")
+        SchoolClass.objects.create(school=self.school, name="KG 7A")
+        SchoolClass.objects.create(school=self.school, name="KG 7B")
+        with self.assertRaises(ToolError) as cm:
+            find_class(self.head, "KG7")
+        self.assertIn("KG 7A", str(cm.exception))
+
+    def test_no_school_year_is_said_out_loud(self):
+        from apps.academics.models import AcademicYear
+        AcademicYear.objects.filter(school=self.school).update(is_current=False)
+        out = tools.TOOLS["register_student"]["fn"](self.head, first_name="Yearless", last_name="Kid", gender="female",
+                                                    class_name=self.cls.name)
+        self.assertIn("No school year is set", out["summary"])
+        out, a = self.run_tool(self.head, "register_student", {"first_name": "Yearless", "last_name": "Kid",
+                                                               "gender": "female", "class_name": self.cls.name})
+        a = self.confirm(a)
+        self.assertIn("Not put in", a.result["message"])
+        out, a = self.run_tool(self.head, "move_student_class", {"student": "Yearless Kid", "class_name": self.cls.name})
+        self.assertIn("No school year", out["error"])
+
+    def test_batch_uses_class_written_on_form(self):
+        from apps.ai import batch
+        job = batch.start(membership=self.head, uploads=[SimpleUploadedFile("a.jpg", jpeg(), "image/jpeg")])
+        form = dict(BatchTests.FORM, class_written=self.cls.name.replace(" ", ""))
+        with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "x"}), \
+                mock.patch("apps.ai.llm.chat", return_value=chat_reply(json.dumps(form))):
+            row = batch.read_one(membership=self.head, job=job, n=0)
+        self.assertEqual(row["class_id"], str(self.cls.pk))
+
+
+class ClassSpellingTests(OmegaControlBase):
+    def test_every_way_of_writing_a_class(self):
+        from apps.ai.actions import class_key
+        for written in ("JSS2", "jss two", "JSS II", "JSSII", "J.S.S 2", "JS2", "Junior Secondary School Two",
+                        "Basic 8", "JSS-2", "J S S 2"):
+            self.assertEqual(class_key(written), "jss2", written)
+        for written in ("SS3", "S.S.S 3", "SSS three", "SSS III", "Senior Secondary School Three", "SS iii"):
+            self.assertEqual(class_key(written), "ss3", written)
+        for written in ("Pry 4", "Primary Four", "Basic 4"):
+            self.assertEqual(class_key(written), "primary4", written)
+
+    def test_ss1_never_matches_jss1(self):
+        from apps.academics.models import SchoolClass
+        from apps.ai.actions import match_class
+        SchoolClass.objects.create(school=self.school, name="JSS 8")
+        qs = SchoolClass.objects.filter(school=self.school, name="JSS 8")
+        self.assertEqual(match_class(qs, "SS 8"), [])
+        self.assertEqual([c.name for c in match_class(qs, "junior secondary eight")], ["JSS 8"])
+        self.assertEqual([c.name for c in match_class(qs, "jss 8")], ["JSS 8"])

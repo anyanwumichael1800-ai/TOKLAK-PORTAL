@@ -81,12 +81,87 @@ def find_student(m, text):
     return _one(qs.filter(q), "student", t, lambda s: f"{s.full_name} ({s.admission_number})")
 
 
+_NUM_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+              "ten": 10, "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "1st": 1,
+              "2nd": 2, "3rd": 3, "4th": 4, "5th": 5, "6th": 6}
+_ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6}
+_LEVEL_WORDS = [  # longest first; spelled-out names -> short prefix
+    (r"junior\s*secondary(\s*school)?", "jss"), (r"senior\s*secondary(\s*school)?", "ss"),
+    (r"junior\s*sec(ondary)?", "jss"), (r"senior\s*sec(ondary)?", "ss"),
+    (r"j\.?\s*s\.?\s*s\.?", "jss"), (r"s\.?\s*s\.?\s*s\.?", "ss"), (r"j\.?\s*s\.?(?=\s*\d)", "jss"),
+    (r"kindergarten", "kg"), (r"nursery", "nursery"), (r"primary", "primary"),
+]
+
+
+def class_key(text):
+    """One spelling for every way people write a class, so they all match:
+    'JSS2', 'Jss 2', 'J.S.S 2', 'JS2', 'JSS two', 'JSS II', 'Junior Secondary School Two', 'Basic 8' -> 'jss2';
+    'SS3', 'S.S.S 3', 'SSS three', 'Senior Secondary 3', 'SS III' -> 'ss3';
+    'Pry 4', 'Primary Four', 'Basic 4' -> 'primary4'; 'Nur 1', 'Nursery One' -> 'nursery1'.
+    An arm letter stays at the end: 'JSS 2 A' -> 'jss2a'."""
+    import re
+    t = " " + str(text or "").lower().replace("-", " ").replace("/", " ") + " "
+    for pat, rep in _LEVEL_WORDS:
+        t = re.sub(pat, f" {rep} ", t)
+    words = t.split()
+    out = []
+    for i, w in enumerate(words):
+        bare = w.strip(".,")
+        if bare in _NUM_WORDS:
+            out.append(str(_NUM_WORDS[bare]))
+        elif bare in _ROMAN and i > 0 and re.fullmatch(r"[a-z]+", words[i - 1].strip(".,") or "") and \
+                words[i - 1].strip(".,") in ("jss", "ss", "primary", "nursery", "kg", "basic", "pry", "class",
+                                             "year", "grade", "js", "sss", "pri", "nur"):
+            out.append(str(_ROMAN[bare]))
+        else:
+            out.append(bare)
+    t = re.sub(r"[^a-z0-9]", "", "".join(out))
+    # 'jssii' / 'ssiii' written without spaces
+    m = re.fullmatch(r"(jss|ss|sss|js|primary|pry|nursery|kg)(iii|ii|iv|vi|v|i)([a-z]?)", t)
+    if m:
+        t = m.group(1) + str(_ROMAN[m.group(2)]) + m.group(3)
+    for pat, rep in ((r"^js(?=\d)", "jss"), (r"^sss(?=\d)", "ss"), (r"^sec(?=\d)", "ss"),
+                     (r"^(pry|pri|prim)(?=\d)", "primary"), (r"^(nur|nurs)(?=\d)", "nursery"),
+                     (r"^grade(?=\d)", "primary"), (r"^(class|year)(?=\d)", "primary")):
+        t = re.sub(pat, rep, t)
+    b = re.fullmatch(r"basic(\d+)([a-z]?)", t)  # Nigerian Basic 1-6 = Primary 1-6, Basic 7-9 = JSS 1-3
+    if b:
+        n = int(b.group(1))
+        t = (f"jss{n - 6}" if 7 <= n <= 9 else f"primary{n}") + b.group(2)
+    return t
+
+
+def match_class(qs, text):
+    """Best class for what someone wrote: exact name, then the same ignoring spaces and spelling variants
+    ('JSS2' = 'JSS 2'), then a level with arms ('JSS2' -> JSS 2A/2B: returns all of them)."""
+    t = str(text or "").strip()
+    if not t:
+        return []
+    exact = list(qs.filter(name__iexact=t))
+    if exact:
+        return exact
+    k = class_key(t)
+    classes = list(qs)
+    same = [c for c in classes if class_key(c.name) == k]
+    if same:
+        return same
+    # a level written without its arm ('JSS 2' when the school has JSS 2A and 2B): those arms, never a
+    # different level that merely contains the letters ('SS1' must not match 'JSS 1')
+    import re
+    return [c for c in classes if re.fullmatch(re.escape(k) + r"[a-z]", class_key(c.name) or "")]
+
+
 def find_class(m, text):
     from apps.academics.access import visible_classes
     t = str(text).strip()
     qs = visible_classes(m).filter(is_active=True)
-    exact = qs.filter(name__iexact=t)
-    return exact.first() if exact.exists() else _one(qs.filter(name__icontains=t), "class", t, lambda c: c.name)
+    found = match_class(qs, t)
+    if len(found) == 1:
+        return found[0]
+    if not found:
+        raise ToolError(f"No class called '{t}'. Classes: " + ", ".join(c.name for c in qs.order_by("level_order",
+                                                                                                    "name")[:30]))
+    raise ToolError(f"'{t}' could be " + ", ".join(c.name for c in found[:10]) + ". Ask which one.")
 
 
 def find_member(m, text, contacts_only=False):
@@ -286,6 +361,8 @@ def register_student(m, first_name, last_name, gender, middle_name="", date_of_b
         if not 1950 <= year <= TODAY().year + 1:
             raise ToolError("Admission year should be a year like 2024.")
     cls = find_class(m, class_name) if class_name else None
+    from apps.academics.access import current_year
+    no_year = cls is not None and current_year(m.school) is None
     phones = split_phones(guardian_phone) + split_phones(guardian_phone_2)
     rel = guardian_relationship if guardian_relationship in dict(GuardianRelationship.RELATIONSHIP_CHOICES) else "guardian"
     args = {"first_name": first_name.strip()[:80], "last_name": last_name.strip()[:80],
@@ -299,6 +376,9 @@ def register_student(m, first_name, last_name, gender, middle_name="", date_of_b
     from . import control
     warnings = control.student_warnings(m.school, args["first_name"], args["last_name"], dob,
                                         [args["guardian_phone"], args["guardian_phone_2"]])
+    if no_year:
+        warnings.insert(0, f"No school year is set, so the student can't be put in {cls.name} yet. Set the school "
+                           "year and term first (Set up my school), then move the student into the class.")
     who = args["guardian_name"] or ("a parent" if args["guardian_phone"] or args["guardian_email"] else "")
     contact = ", ".join(x for x in (args["guardian_phone"], args["guardian_phone_2"], args["guardian_email"]) if x)
     steps = [go(reverse("students:create"), "Opening student registration"),
@@ -335,10 +415,16 @@ def run_register_student(m, args, request=None):
                                           relationship=args.get("guardian_relationship", "guardian"), request=request)
         if g is not None and g_new:
             also.append({"model": "familylink.Guardian", "pk": g.pk})
-    if args.get("class_id") and current_year(m.school):
-        ac.enroll(student=s, school_class=SchoolClass.objects.get(pk=args["class_id"], school=m.school),
-                  year=current_year(m.school), request=request)
-    return {"message": f"Registered {s.full_name} ({s.admission_number}).", "url": reverse("students:detail", args=[s.pk]),
+    note = ""
+    if args.get("class_id"):
+        cls = SchoolClass.objects.get(pk=args["class_id"], school=m.school)
+        if current_year(m.school):
+            ac.enroll(student=s, school_class=cls, year=current_year(m.school), request=request)
+            note = f" in {cls.name}"
+        else:
+            note = (f". ⚠ Not put in {cls.name}: no school year is set. Set the school year (Set up my school), "
+                    f"then say 'move {s.first_name} to {cls.name}'")
+    return {"message": f"Registered {s.full_name} ({s.admission_number}){note}.", "url": reverse("students:detail", args=[s.pk]),
             "_created": {"model": "students.Student", "pk": s.pk, "also_delete": also}}
 
 
@@ -346,7 +432,11 @@ def run_register_student(m, args, request=None):
       {"student": {"type": "string"}, "class_name": {"type": "string"}, "reason": {"type": "string"}},
       perm="academics.manage", module="academics", action=True, required=("student", "class_name"))
 def move_student_class(m, student, class_name, reason="Class change"):
+    from apps.academics.access import current_year
     s, c = find_student(m, student), find_class(m, class_name)
+    if current_year(m.school) is None:
+        raise ToolError("No school year is set yet, so nobody can be put in a class. First set the school year and "
+                        "term (setup_school with year and terms, or the Set up my school page), then move them.")
     return proposal({"student_id": s.pk, "class_id": c.pk, "reason": str(reason)[:120] or "Class change"},
                     f"Move {s.full_name} ({s.admission_number}) to {c.name}.",
                     [go(reverse("students:detail", args=[s.pk]), f"Opening {s.full_name}'s record"),

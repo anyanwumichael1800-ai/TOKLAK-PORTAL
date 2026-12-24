@@ -2,6 +2,7 @@
 from django.contrib import messages
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import require_perm
@@ -68,12 +69,17 @@ def batch_home(request):
         cls = request.POST.get("class_id") or None
         if cls and not _classes(request).filter(pk=cls).exists():
             cls = None
+        wants_json = request.headers.get("x-requested-with") == "fetch"
         try:
             job = batch.start(membership=request.membership, uploads=request.FILES.getlist("forms"),
                               class_id=int(cls) if cls else None, admission_year=year)
         except Exception as exc:  # noqa: BLE001 - BatchError / FileRejected: show the reason
+            if wants_json:
+                return JsonResponse({"ok": False, "error": str(exc)})
             messages.error(request, str(exc))
             return redirect("ai:batch")
+        if wants_json:
+            return JsonResponse({"ok": True, "url": reverse("ai:batch_review", args=[job.pk])})
         return redirect("ai:batch_review", pk=job.pk)
     jobs = BatchJob.objects.filter(school=request.school, user=request.user)[:10]
     return render(request, "ai/batch_home.html", {"classes": _classes(request), "jobs": jobs,

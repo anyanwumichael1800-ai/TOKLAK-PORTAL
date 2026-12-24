@@ -20,6 +20,7 @@ from . import llm, tools
 from .prompts import FILE_RULES
 from .models import AIAction, AIConversation, AIMessage, AIUsage
 
+MAX_CALLS_PER_ROUND = 8
 MAX_ROUNDS = 10
 MAX_TOOL_CHARS = 12000
 RATE_LIMIT = (30, 3600)  # requests per user per hour
@@ -230,8 +231,15 @@ def _ask(*, membership, conversation, text, document=None, spoken=False):
                 answer = (msg.get("content") or "").strip()
                 break
             msgs.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls})
-            for c in calls[:6]:
+            for i, c in enumerate(calls):
                 fn = c.get("function") or {}
+                if i >= MAX_CALLS_PER_ROUND:
+                    # Every tool call MUST get an answer, or OpenAI refuses the whole conversation.
+                    msgs.append({"role": "tool", "tool_call_id": c.get("id", ""), "content": json.dumps({
+                        "status": "skipped", "error": f"Too many changes at once (limit {MAX_CALLS_PER_ROUND}). "
+                        "Nothing was done for this one. Put them all in ONE propose_plan (or setup_school for "
+                        "classes, subjects, terms) instead of separate calls."})})
+                    continue
                 result, action = _run_tool(m, conversation, fn.get("name", ""), fn.get("arguments"))
                 if action:
                     actions.append(action)

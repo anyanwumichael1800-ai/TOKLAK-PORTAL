@@ -510,3 +510,48 @@ class BatchRobustnessTests(OmegaControlBase):
                              follow=True)
         self.assertNotEqual(r.status_code, 500)
         self.assertFalse(BatchJob.objects.filter(school=self.school).exists())
+
+
+class ManyToolCallsTests(OmegaControlBase):
+    def test_every_tool_call_gets_an_answer(self):
+        calls = [("create_class", {"name": f"Primary {i}"}) for i in range(1, 16)]
+        sent = []
+
+        def fake(msgs, tools=None, **kw):
+            sent.append([dict(x) for x in msgs])
+            return chat_reply("Done preparing.") if len(sent) > 1 else chat_reply("", calls)
+        with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "x"}), mock.patch("apps.ai.llm.chat", side_effect=fake):
+            reply, actions = services.ask(membership=self.head, conversation=self.conv, text="create 15 classes")
+        second = sent[1]
+        asked = [c["id"] for m in second if m.get("tool_calls") for c in m["tool_calls"]]
+        answered = [m["tool_call_id"] for m in second if m["role"] == "tool"]
+        self.assertEqual(sorted(asked), sorted(answered))  # OpenAI's rule
+        self.assertEqual(len(actions), services.MAX_CALLS_PER_ROUND)
+        self.assertTrue(any("propose_plan" in m["content"] for m in second if m["role"] == "tool"))
+
+    def test_classes_only_setup_for_existing_school(self):
+        from apps.academics.models import SchoolClass
+        out, a = self.run_tool(self.head, "setup_school", {"classes": ["Primary 1", "Primary 2", "Primary 3"]})
+        self.assertEqual(out["status"], "proposed", out)
+        self.confirm(a)
+        self.assertEqual(SchoolClass.objects.filter(school=self.school, name__startswith="Primary ").count(), 3)
+
+
+class BatchProgressTests(OmegaControlBase):
+    def test_upload_answers_json_for_progress_uploader(self):
+        self.login(self.head.user)
+        r = self.client.post(reverse("ai:batch"), {"forms": [SimpleUploadedFile("a.jpg", jpeg(), "image/jpeg")]},
+                             HTTP_X_REQUESTED_WITH="fetch")
+        job = BatchJob.objects.get(school=self.school)
+        self.assertEqual(r.json(), {"ok": True, "url": reverse("ai:batch_review", args=[job.pk])})
+        r = self.client.post(reverse("ai:batch"), {"forms": [SimpleUploadedFile("x.txt", b"hi", "text/plain")]},
+                             HTTP_X_REQUESTED_WITH="fetch")
+        self.assertFalse(r.json()["ok"])
+        page = self.client.get(reverse("ai:batch_review", args=[job.pk]))
+        self.assertContains(page, "read-left")
+        self.assertContains(self.client.get(reverse("ai:batch")), "batch-progress")
+
+    def test_dock_has_chats_button(self):
+        self.login(self.head.user)
+        r = self.client.get(reverse("dashboard:home"))
+        self.assertContains(r, "🕘")

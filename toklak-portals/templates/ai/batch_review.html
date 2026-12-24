@@ -4,7 +4,7 @@
 <div class="page-head"><div><h1>✦ Check the forms</h1><p class="muted small" style="margin:0">{% if job.status == "done" %}Done. {{ job.results.registered|length }} registered.{% else %}Fix anything Omega misread (yellow boxes were unclear), untick any form you don't want, then register.{% endif %}</p></div>
 <div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'ai:batch' %}">New batch</a></div></div>
 {% if job.results.registered %}<div class="card"><h2>Registered</h2><ul class="activity">{% for s in job.results.registered %}<li><a href="{% url 'students:detail' s.id %}">{{ s.name }}</a> <span class="small muted">{{ s.admission_number }}</span></li>{% endfor %}</ul></div>{% endif %}
-{% if unread %}<div class="alert alert-info" id="reading">Omega is reading the forms: <span id="read-count">0</span> of {{ unread|length }} done. Keep this page open.</div>{% endif %}
+{% if unread %}<div class="alert alert-info" id="reading"><div>Omega is reading the forms: <strong><span id="read-count">0</span> of {{ unread|length }}</strong> done · <span id="read-left">working out the time left…</span></div><div class="setup-bar" style="margin-top:.4rem"><span id="read-bar" style="width:0%"></span></div><div class="small muted">Keep this page open. Each form takes about 10–20 seconds.</div></div>{% endif %}
 <form method="post">{% csrf_token %}
 <div class="table-wrap"><table class="table small">
 <thead><tr><th>✓</th><th>Form</th><th>First name</th><th>Middle</th><th>Surname</th><th>Gender</th><th>Date of birth</th><th>Class</th><th>Parent / guardian</th><th>Phone</th><th>Other phone</th><th>Address</th><th>Checks</th></tr></thead>
@@ -31,6 +31,18 @@
 {% if unread %}<script>
 (function () {
   var todo = [{% for i in unread %}{{ i }}{% if not forloop.last %},{% endif %}{% endfor %}], done = 0;
+  var total = todo.length, started = Date.now();
+  function fmt(sec) {
+    sec = Math.max(1, Math.round(sec));
+    return sec < 60 ? sec + " seconds" : Math.floor(sec / 60) + " min " + (sec % 60 ? (sec % 60) + " s" : "");
+  }
+  function progress() {
+    document.getElementById("read-bar").style.width = Math.round(100 * done / total) + "%";
+    var per = done ? (Date.now() - started) / 1000 / done : 15;  // first guess: 15 s a form
+    var left = (total - done) * per;
+    document.getElementById("read-left").textContent = done >= total ? "finishing…" : "about " + fmt(left) + " left";
+  }
+  progress();
   var csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
   function next() {
     if (!todo.length) { location.reload(); return; }
@@ -38,7 +50,7 @@
     if (cell) cell.textContent = "Reading…";
     fetch("{% url 'ai:batch_read' job.pk 0 %}".replace(/0\/$/, n + "/"), {method: "POST", credentials: "same-origin",
       headers: {"X-CSRFToken": csrf}}).then(function (r) { return r.json(); }).then(function (res) {
-      done += 1; document.getElementById("read-count").textContent = done;
+      done += 1; document.getElementById("read-count").textContent = done; progress();
       if (!res.ok) {
         if (cell) { cell.textContent = "⚠ " + res.error; cell.style.color = "var(--bad)"; }
         document.getElementById("reading").textContent = "Reading stopped: " + res.error + " Fix this, then reload the page to carry on.";

@@ -3,13 +3,80 @@
 {% block content %}
 <div class="page-head"><div><h1>✦ Batch admission forms</h1><p class="muted small" style="margin:0">Upload photos of many admission forms (or one PDF of scanned forms). Omega reads them all, then you check one table and register everyone at once.</p></div>
 <div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'ai:home' %}">Back to Omega</a></div></div>
-<form method="post" enctype="multipart/form-data" class="card" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Uploading… please wait (this can take a minute)';">{% csrf_token %}
+<form method="post" enctype="multipart/form-data" class="card" id="batch-form">{% csrf_token %}
   <label>Forms (up to 30 photos, or a PDF)<br><input type="file" name="forms" accept="image/*,.pdf" multiple required></label>
   <p class="small muted">Tip: on a phone, tap the box and choose several photos from your gallery at once. On a slow connection, send 10 at a time.</p>
   <label>Put them in class (you can change each one later)<br><select name="class_id"><option value="">Choose later</option>{% for c in classes %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></label>
   <label>Admission year<br><input type="number" name="admission_year" min="1950" max="2100" value="{{ this_year }}"></label>
   <p class="small muted">Each form uses one AI credit. Health answers on the forms are ignored here; record them in Health &amp; Welfare.</p>
-  <button class="btn btn-primary">Upload and read</button>
+  <button class="btn btn-primary" id="batch-go">Upload and read</button>
+  <div id="batch-progress" hidden style="margin-top:.7rem">
+    <div class="setup-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span id="batch-bar" style="width:0%"></span></div>
+    <p class="small" id="batch-status" aria-live="polite" style="margin:.4rem 0 0"></p>
+  </div>
 </form>
+<script>
+(function () {
+  var form = document.getElementById("batch-form");
+  if (!window.FormData || !window.XMLHttpRequest) return;  // very old phones: normal upload
+  function fmt(sec) {
+    sec = Math.max(1, Math.round(sec));
+    return sec < 60 ? sec + " s" : Math.floor(sec / 60) + " min " + (sec % 60 ? (sec % 60) + " s" : "");
+  }
+  function status(pct, text) {
+    document.getElementById("batch-bar").style.width = pct + "%";
+    document.getElementById("batch-status").textContent = text;
+  }
+  // Make each photo small (2000 px) on the phone before sending: much faster on mobile data.
+  function shrink(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) return Promise.resolve(file);
+    return createImageBitmap(file, {imageOrientation: "from-image"}).then(function (bmp) {
+      var scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      var c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      return new Promise(function (ok) {
+        c.toBlob(function (b) { ok(b && b.size < file.size ? new File([b], file.name.replace(/\.\w+$/, "") + ".jpg", {type: "image/jpeg"}) : file); }, "image/jpeg", 0.85);
+      });
+    }).catch(function () { return file; });
+  }
+  form.addEventListener("submit", function (e) {
+    var files = Array.prototype.slice.call(form.querySelector("[name=forms]").files);
+    if (!files.length) return;
+    e.preventDefault();
+    var btn = document.getElementById("batch-go");
+    btn.disabled = true;
+    document.getElementById("batch-progress").hidden = false;
+    var done = 0;
+    status(2, "Preparing photos: 0 of " + files.length + "…");
+    Promise.all(files.map(function (f) {
+      return shrink(f).then(function (s) { done += 1; status(2 + 8 * done / files.length, "Preparing photos: " + done + " of " + files.length + "…"); return s; });
+    })).then(function (small) {
+      var data = new FormData(form);
+      data.delete("forms");
+      small.forEach(function (f) { data.append("forms", f, f.name); });
+      var xhr = new XMLHttpRequest(), started = Date.now();
+      xhr.open("POST", form.action || location.href);
+      xhr.setRequestHeader("X-Requested-With", "fetch");
+      xhr.upload.onprogress = function (ev) {
+        if (!ev.lengthComputable) return;
+        var frac = ev.loaded / ev.total, secs = (Date.now() - started) / 1000;
+        var left = frac > 0.02 ? secs * (1 - frac) / frac : null;
+        status(10 + 80 * frac, "Uploading " + Math.round(frac * 100) + "%" + (left !== null ? " · about " + fmt(left) + " left" : "…"));
+      };
+      xhr.upload.onload = function () { status(92, "Saving the forms… almost done"); };
+      xhr.onload = function () {
+        var res = null;
+        try { res = JSON.parse(xhr.responseText); } catch (err) { res = null; }
+        if (res && res.ok) { status(100, "Uploaded. Omega is starting to read them…"); location.href = res.url; return; }
+        btn.disabled = false;
+        status(0, "⚠ " + (res && res.error ? res.error : "The upload didn't finish (the server may be busy). Try again with fewer photos."));
+      };
+      xhr.onerror = function () { btn.disabled = false; status(0, "⚠ Network problem. Check your connection and try again."); };
+      xhr.send(data);
+    });
+  });
+})();
+</script>
 {% if jobs %}<div class="card"><h2>Recent batches</h2><ul class="activity">{% for j in jobs %}<li><a href="{% url 'ai:batch_review' j.pk %}">{{ j.files|length }} form{{ j.files|length|pluralize }} · {{ j.created_at|date:"j M Y H:i" }}</a> <span class="small muted">{{ j.status }}</span></li>{% endfor %}</ul></div>{% endif %}
 {% endblock %}

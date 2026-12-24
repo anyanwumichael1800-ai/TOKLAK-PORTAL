@@ -65,3 +65,9 @@ class RemoveTestStudentsTests(LearningBase):
         AttendanceRecord.objects.create(school=self.school, student=t, school_class=self.cls,
                                         date=datetime.date(2026, 11, 2), status="present")
         self.assertIn("attendance", " ".join(cleanup.history_of(t)).lower())
+
+    def test_id_card_and_pickup_pass_do_not_block(self):
+        from apps.clocking.services import card_for
+        t = self._new("Carded", parent=False)
+        card_for(t)
+        self.assertEqual(cleanup.history_of(t), [])

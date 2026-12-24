@@ -14,7 +14,9 @@ from django.utils import timezone
 
 # Records that may be removed together with a test student.
 GOES_WITH = {"academics.enrollment", "familylink.guardianrelationship", "records.studentdocument",
-             "accounts.invitation", "safeguard.pickupperson"}
+             "accounts.invitation", "safeguard.pickupperson",
+             # made automatically just by opening pages (ID cards, pickup passes): not real history
+             "clocking.studentcard", "safeguard.pickupcode"}
 
 
 class CleanupError(Exception):

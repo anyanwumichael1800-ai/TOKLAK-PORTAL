@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.0 — 2026-12-24 — TOKLAK teaches itself; Omega does certificates
+- **Welcome on first login**, different for Head Admin, teacher, bursar, gate officer, parent and other staff, with 2–3 next steps (links or ready Omega prompts), Show me around, What can Omega do?, Maybe later.
+- **Guided tour** (`static/js/tour.js`): bubbles on the menu, briefing, bell, Omega button, page tips, Help and profile; Skip/Done remembered; replay from Help (`?tour=1`).
+- **Omega can help here** tips on many pages (students, attendance, results, finance, academics, clocking, events, announcements, messages, lesson notes, homework, CBT, store, health, early warning, dashboard), filtered by role; hide/show per person.
+- **Helpful empty pages** (students, classes, events, homework, invoices, attendance) point to the Omega way.
+- **What can Omega do?** page (`/app/ai/help/`, the ? button in the top bar): golden rule, attach-file choices, example prompts by area for the person's role, search, Try it buttons.
+- **New in TOKLAK** card for existing users after an update (`apps/ai/onboarding.RELEASES`); new people skip old news.
+- **Certificates & Alumni with Omega:** `issue_certificate` (testimonial, completion, award, transfer, participation; one student or a whole class; opens the printable certificate; undo for one), `list_certificates`, `revoke_certificate`, `add_alumnus`, `email_alumni`.
+- **Rule 18:** Omega must try a specific tool, then the operations tools, then read_page + fill_form on any page, before ever saying something can't be done.
+
 ## 0.15.1 — 2026-12-24 — Set up my school with Omega
 - Guided page (`/app/ai/setup/`, Head Admin / `school.settings`; button on the dashboard setup checklist and the Omega page): school details, sections and arms, school year and terms (Nigerian calendar filled in), subjects per section, score split, grading (WAEC A1–F9, A–F or custom), staff clock-in times, working days and gates, fees.
 - Omega tool `setup_school` (also usable from a chat interview). One Confirm creates everything in one transaction; re-running never duplicates; each fee follows as its own proposal. A "what's next" page lists the remaining human steps.

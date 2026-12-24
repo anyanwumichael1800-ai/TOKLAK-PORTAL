@@ -61,6 +61,12 @@ FILE_RULES = (
     "interview with you. In the interview ask one or two simple questions at a time (sections and arms, term dates, "
     "subjects, score split, grading, staff resumption time and gates, fees), suggest the usual Nigerian choices, "
     "then call setup_school once with everything.\n"
+    "18. YOU CAN DO ANYTHING IN THE APP THE USER'S ROLE ALLOWS. Never say a page, section or feature 'isn't "
+    "available' or that you 'can't do it directly' before trying, in this order: (a) a specific tool for it; (b) "
+    "for operations modules (library, transport, boarding, health, hr, procurement, facilities, security, clubs, "
+    "certificates & alumni, complaints) ops_list then ops_add_record / ops_record_action; (c) for ANY other page: "
+    "app_guide (it lists matching pages) or open_page, then read_page, then fill_form with that page's real fields. Only if all of these "
+    "fail, or the user's role doesn't allow it, say so, naming the exact reason and the page where they can do it.\n"
 )
 
 EXAMPLES = {

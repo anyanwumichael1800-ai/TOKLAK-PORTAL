@@ -10,7 +10,7 @@
     {% if can_manage %}<a href="{% url 'events:new' %}?d={{ c.day|date:'Y-m-d' }}" style="color:inherit" title="Add event">{{ c.day.day }}</a>{% else %}{{ c.day.day }}{% endif %}
     {% for e in c.events %}<a class="ev {{ e.category }}" href="{% url 'events:detail' e.pk %}" title="{{ e.title }}">{{ e.title }}</a>{% endfor %}</td>{% endfor %}</tr>{% endfor %}
   </tbody></table></div>
-  <div class="card"><h2>Coming up</h2><ul class="activity">{% for e in upcoming %}<li><a href="{% url 'events:detail' e.pk %}"><strong>{{ e.title }}</strong></a><br><span class="small muted">{{ e.starts_on|date:"D j M" }}{% if e.ends_on and e.ends_on != e.starts_on %} – {{ e.ends_on|date:"D j M" }}{% endif %}{% if e.start_time %} · {{ e.start_time|time:"g:i A" }}{% endif %}</span></li>{% empty %}<li class="muted small">Nothing in the next 60 days.</li>{% endfor %}</ul></div>
+  <div class="card"><h2>Coming up</h2><ul class="activity">{% for e in upcoming %}<li><a href="{% url 'events:detail' e.pk %}"><strong>{{ e.title }}</strong></a><br><span class="small muted">{{ e.starts_on|date:"D j M" }}{% if e.ends_on and e.ends_on != e.starts_on %} – {{ e.ends_on|date:"D j M" }}{% endif %}{% if e.start_time %} · {{ e.start_time|time:"g:i A" }}{% endif %}</span></li>{% empty %}<li class="muted small">Nothing in the next 60 days.{% if ai_dock %} <button type="button" class="btn btn-sm" data-omega-prompt="Add an event: ">✦ Ask Omega to add one</button>{% endif %}</li>{% endfor %}</ul></div>
 </div>
 <div class="card" id="sync" style="margin-top:1rem;max-width:760px"><h2 style="margin-top:0">Add to my phone calendar</h2>
 {% if feed_url %}<p class="small">Events you can see here will appear in your phone's calendar and stay up to date.</p>

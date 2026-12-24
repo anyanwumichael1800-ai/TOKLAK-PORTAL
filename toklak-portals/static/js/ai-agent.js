@@ -59,6 +59,19 @@
   (state.log || []).forEach(function (m) { render(m.role, m.text); });
   if (state.open) open(true);
   $("ai-fab").onclick = function () { open(true); };
+  // Any button with data-omega-prompt (welcome card, page tips, help page) opens Omega with that prompt ready.
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-omega-prompt]");
+    if (!t) return;
+    e.preventDefault();
+    var p = t.getAttribute("data-omega-prompt") || t.textContent.trim();
+    open(true);
+    var box = $("ai-text");
+    box.value = p; box.focus();
+    var at = p.indexOf("…");
+    if (at >= 0 && box.setSelectionRange) box.setSelectionRange(at, at + 1);
+    else if (box.setSelectionRange) box.setSelectionRange(p.length, p.length);
+  });
   function purposes(show, name) {
     var box = $("ai-purposes");
     if (!box) return;

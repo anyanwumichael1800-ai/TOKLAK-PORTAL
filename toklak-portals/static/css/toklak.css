@@ -555,3 +555,14 @@ span.avatar { background: linear-gradient(135deg, #1D4ED8, #0B1A3A); border: 2px
 .outbox-bar { position: fixed; left: .75rem; right: .75rem; bottom: .75rem; z-index: 60; background: #1E293B; color: #F8FAFC;
   border: 1px solid rgba(243,210,122,.5); border-radius: 12px; padding: .6rem .9rem; font-size: .9rem; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 .outbox-bar > div + div { margin-top: .35rem; }
+
+/* onboarding: welcome, what's new, page tips, tour */
+.onboarding-card { border-left: 4px solid var(--gold, #D4A017); margin-bottom: 1rem; }
+.omega-tips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 1rem; padding: .45rem .6rem;
+  border: 1px dashed var(--line, #E5E7EB); border-radius: 10px; }
+.tour-ring { position: fixed; z-index: 9998; border: 3px solid var(--gold, #D4A017); border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45); pointer-events: none; transition: all .2s ease; }
+.tour-box { position: fixed; z-index: 9999; width: 320px; max-width: calc(100vw - 16px); background: var(--panel, #fff);
+  color: var(--ink, #111); border-radius: 12px; padding: .8rem .9rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.tour-actions { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; }
+.tour-actions .tour-count { margin-right: auto; }

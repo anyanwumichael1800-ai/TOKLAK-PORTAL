@@ -163,5 +163,12 @@ def navigation(request):
     if ai_dock:
         from apps.ai.prompts import purposes_for
         purposes = purposes_for(membership)
-    return {"nav_groups": groups, "other_memberships": other_schools, "ai_dock": ai_dock,
-            "omega_file_purposes": purposes}
+    ctx = {"nav_groups": groups, "other_memberships": other_schools, "ai_dock": ai_dock,
+           "omega_file_purposes": purposes}
+    try:
+        from apps.ai.onboarding import context as onboarding_context
+        ctx.update(onboarding_context(request))
+    except Exception:  # noqa: BLE001 - help cards must never break a page
+        import logging
+        logging.getLogger(__name__).exception("onboarding context failed")
+    return ctx

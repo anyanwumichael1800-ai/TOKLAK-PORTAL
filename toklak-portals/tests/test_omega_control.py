@@ -414,3 +414,66 @@ class WeeklyWarningDeliveryTests(OmegaControlBase):
             briefing.send_weekly_warnings(now=monday)
         self.assertGreaterEqual(n, 1)
         self.assertEqual(Notification.objects.filter(category="early_warning").count(), n)
+
+
+class CertificateToolTests(OmegaControlBase):
+    def test_testimonial_for_one_student_then_undo(self):
+        from apps.ops.models import Certificate
+        out, a = self.run_tool(self.head, "issue_certificate", {"student": self.student.admission_number,
+                                                               "kind": "testimonial"})
+        self.assertEqual(out["status"], "proposed", out)
+        self.assertIn("Testimonial", a.summary)
+        a = self.confirm(a)
+        c = Certificate.objects.get(school=self.school, student=self.student)
+        self.assertEqual((c.kind, c.title), ("testimonial", "Testimonial"))
+        self.assertIn(c.code, a.result["message"])
+        self.assertTrue(a.result["url"].endswith(f"/certificates/{c.pk}/print/"))
+        self.login(self.head.user)
+        self.assertEqual(self.client.get(a.result["url"]).status_code, 200)
+        control.undo(membership=self.head, action=a)
+        self.assertFalse(Certificate.objects.filter(pk=c.pk).exists())
+
+    def test_whole_class_and_list_and_revoke(self):
+        from apps.ops.models import Certificate
+        out, a = self.run_tool(self.head, "issue_certificate", {"class_name": self.cls.name, "kind": "completion",
+                                                               "title": "School Leaving Certificate"})
+        self.assertEqual(out["status"], "proposed", out)
+        self.confirm(a)
+        n = Certificate.objects.filter(school=self.school, title="School Leaving Certificate").count()
+        self.assertGreaterEqual(n, 1)
+        listed = tools.TOOLS["list_certificates"]["fn"](self.head)
+        code = listed["certificates"][0]["code"]
+        out, a = self.run_tool(self.head, "revoke_certificate", {"code": code, "reason": "Issued in error"})
+        self.confirm(a)
+        self.assertIsNotNone(Certificate.objects.get(code=code).revoked_at)
+
+    def test_kind_words_and_future_date(self):
+        out, a = self.run_tool(self.head, "issue_certificate", {"student": self.student.admission_number,
+                                                               "kind": "character testimony"})
+        self.assertEqual(out["status"], "proposed")
+        out, a = self.run_tool(self.head, "issue_certificate", {"student": self.student.admission_number,
+                                                               "kind": "award", "issued_on": "2099-01-01"})
+        self.assertIn("future", out["error"])
+
+    def test_teacher_cannot_issue(self):
+        conv = AIConversation.objects.create(school=self.school, user=self.tm.user)
+        out, a = self.run_tool(self.tm, "issue_certificate", {"student": self.student.admission_number,
+                                                             "kind": "award"}, conv=conv)
+        self.assertIn("error", out)
+
+    def test_alumni(self):
+        from apps.ops.models import AlumniProfile
+        out, a = self.run_tool(self.head, "add_alumnus", {"student": self.student.admission_number,
+                                                         "graduation_year": 2026, "may_contact": True,
+                                                         "email": "old@student.ng"})
+        self.confirm(a)
+        self.assertTrue(AlumniProfile.objects.filter(student=self.student, graduation_year=2026).exists())
+        out, a = self.run_tool(self.head, "email_alumni", {"subject": "Reunion", "body": "Join us!"})
+        self.assertEqual(out["status"], "proposed")
+        self.assertIn("email_alumni", control.RISKY)
+
+    def test_never_give_up_rule_in_prompt(self):
+        from apps.ai.services import system_prompt
+        sp = system_prompt(self.head)
+        self.assertIn("YOU CAN DO ANYTHING", sp)
+        self.assertIn("fill_form", sp)

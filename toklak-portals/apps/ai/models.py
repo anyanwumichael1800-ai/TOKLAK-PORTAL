@@ -183,3 +183,15 @@ class BatchJob(TenantScopedModel):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class OnboardingState(TenantScopedModel):
+    """What one person has already seen in one school: the welcome, the tour, tips, 'New in TOKLAK'."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    welcomed_at = models.DateTimeField(null=True, blank=True)
+    tour_done_at = models.DateTimeField(null=True, blank=True)
+    tips_hidden = models.BooleanField(default=False)
+    seen_release = models.CharField(max_length=40, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["school", "user"], name="uniq_onboarding_per_member")]

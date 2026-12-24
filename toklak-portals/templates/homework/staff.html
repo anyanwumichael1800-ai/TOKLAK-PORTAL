@@ -6,7 +6,7 @@
 <div class="card"><table class="table"><thead><tr><th>Due</th><th>Class · Subject</th><th>Title</th><th>Handed in</th></tr></thead><tbody>
 {% for r in rows %}<tr><td>{{ r.hw.due_at|date:"D j M, H:i" }}</td><td>{{ r.hw.school_class.name }} · {{ r.hw.subject.name }}</td>
 <td><a href="{% url 'homework:detail' r.hw.pk %}">{{ r.hw.title }}</a>{% if r.hw.cancelled_at %} <span class="badge">Cancelled</span>{% endif %}</td><td>{{ r.handed }}</td></tr>
-{% empty %}<tr><td colspan="4" class="muted">No homework yet.</td></tr>{% endfor %}</tbody></table></div>
+{% empty %}<tr><td colspan="4" class="muted">No homework yet.{% if ai_dock %} <button type="button" class="btn btn-sm" data-omega-prompt="Set homework for ">✦ Ask Omega to set homework</button>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 <form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<h2 style="margin-top:0">Set homework</h2>
 {% if pairs %}
   <div class="field"><label>Class and subject</label><select name="pair" required onchange="var v=this.value.split(':');this.form.school_class.value=v[0];this.form.subject.value=v[1]">

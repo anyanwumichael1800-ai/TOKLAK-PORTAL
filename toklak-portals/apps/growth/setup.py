@@ -39,3 +39,8 @@ def checklist(request):
     if done == len(steps):
         return None
     return {"steps": steps, "done": done, "total": len(steps), "percent": round(100 * done / len(steps))}
+
+
+def progress(school):
+    steps = _steps(school)
+    return {"done": sum(1 for s in steps if s[2]), "total": len(steps)}

@@ -1,0 +1,25 @@
+{% extends "app_base.html" %}
+{% block page_title %}What can Omega do?{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>✦ What can Omega do?</h1><p class="muted small" style="margin:0">{% if ai_on %}Tap <strong>Try it</strong> to open Omega with the prompt ready, then change the names or dates and send. Omega only does what your role allows, and always asks you to confirm before changing anything.{% else %}Your role doesn't include Omega yet. Ask your Head Admin if you need it.{% endif %}</p></div>
+<div class="toolbar" style="margin:0"><a class="btn btn-sm" href="?tour=1">▶ Replay the tour</a>
+{% if tips_hidden %}<form method="post" action="{% url 'ai:onboarding' %}" class="inline-form">{% csrf_token %}<input type="hidden" name="what" value="show_tips"><input type="hidden" name="next" value="{% url 'ai:help' %}"><button class="btn btn-sm">Show page tips again</button></form>{% endif %}</div></div>
+<div class="card"><h2>The golden rule</h2><p style="margin:0">Say what you want in plain words, the way you'd ask a helpful colleague. When you attach a photo or file, say what it is <em>for</em>: "This is an admission form. Register the child in JSS 2." You can type or speak in English, Pidgin, Yorùbá, Igbo or Hausa.</p></div>
+<label class="small" style="display:block;margin:.5rem 0">Search <input id="help-search" placeholder="e.g. register, fees, attendance" style="width:100%"></label>
+{% if attach and ai_on %}<div class="card help-area"><h2>When you attach a photo or file</h2><p class="small muted">Tap 📎 in Omega, choose the file, then pick one of these:</p><div class="toolbar">{% for p in attach %}<button type="button" class="btn btn-sm help-item" data-omega-prompt="{{ p.prompt }}">{{ p.label }}</button>{% endfor %}</div></div>{% endif %}
+{% for area, prompts in areas %}<div class="card help-area"><h2>{{ area|capfirst }}</h2><ul class="activity">{% for p in prompts %}<li class="help-item">“{{ p }}”{% if ai_on %} <button type="button" class="btn btn-sm" data-omega-prompt="{{ p }}">Try it</button>{% endif %}</li>{% endfor %}</ul></div>{% endfor %}
+<div class="card help-area"><h2>Ask how to do anything</h2><ul class="activity"><li class="help-item">“How do I print student ID cards?”{% if ai_on %} <button type="button" class="btn btn-sm" data-omega-prompt="How do I print student ID cards?">Try it</button>{% endif %}</li><li class="help-item">“Where do I change the school logo?”{% if ai_on %} <button type="button" class="btn btn-sm" data-omega-prompt="Where do I change the school logo?">Try it</button>{% endif %}</li><li class="help-item">“Open the page for setting fees.”{% if ai_on %} <button type="button" class="btn btn-sm" data-omega-prompt="Open the page for setting fees.">Try it</button>{% endif %}</li></ul></div>
+<script>
+document.getElementById("help-search").addEventListener("input", function () {
+  var q = this.value.trim().toLowerCase();
+  document.querySelectorAll(".help-area").forEach(function (area) {
+    var any = false;
+    area.querySelectorAll(".help-item").forEach(function (it) {
+      var hit = !q || it.textContent.toLowerCase().indexOf(q) >= 0;
+      it.style.display = hit ? "" : "none"; any = any || hit;
+    });
+    area.style.display = any ? "" : "none";
+  });
+});
+</script>
+{% endblock %}

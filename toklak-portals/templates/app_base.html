@@ -47,16 +47,19 @@
       </form>
       {% endif %}
       <button type="button" class="btn btn-sm" id="install-app" hidden>⤓ {% translate "Install app" %}</button>
+      <a class="btn btn-sm" href="{% url 'ai:help' %}" aria-label="Help" title="{% translate "Help: what Omega can do, and the tour" %}" id="help-btn">?</a>
       <a class="btn btn-sm" href="{% url 'notifications:inbox' %}" aria-label="Notifications" title="Notifications">🔔{% if unread_notifications %} <span class="badge badge-bad" style="margin-left:.2rem">{{ unread_notifications }}</span>{% endif %}</a>
       <a class="topbar-user small muted" href="{% url 'accounts:profile' %}" title="{% translate "My profile" %}">{% avatar request.user 30 %}<span>{{ request.user.full_name }}</span></a>
       <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm">{% translate "Log out" %}</button></form>
     </header>
     <main class="content">
       {% include "partials/messages.html" %}
+      {% include "ai/_onboarding.html" %}
       {% block content %}{% endblock %}
     </main>
   </div>
 </div>
 {% if ai_dock %}{% include "ai/_dock.html" %}{% endif %}
 <script defer src="{% static 'js/outbox.js' %}"></script>
+<script defer src="{% static 'js/tour.js' %}" id="tour-js" data-mark="{% url 'ai:onboarding' %}"></script>
 {% endblock %}

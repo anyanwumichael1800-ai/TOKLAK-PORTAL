@@ -16,7 +16,7 @@
     <td><span class="name-cell">{% student_avatar s 32 %}<a href="{% url 'students:detail' s.pk %}">{{ s.full_name }}</a></span></td>
     <td>{{ s.current_class|default:"—" }}</td><td class="small">{{ s.get_gender_display }}</td>
     <td>{% if s.status == "active" %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge">{{ s.get_status_display }}</span>{% endif %}</td>
-  </tr>{% empty %}<tr><td colspan="5" class="empty">{% if q %}No students match “{{ q }}”.{% else %}No students yet.{% if can_manage %} <a href="{% url 'students:create' %}">Register the first one</a>.{% endif %}{% endif %}</td></tr>{% endfor %}</tbody>
+  </tr>{% empty %}<tr><td colspan="5" class="empty">{% if q %}No students match “{{ q }}”.{% else %}No students yet.{% if can_manage %}<div style="margin-top:.6rem">The quickest way: upload photos of your admission forms and Omega registers them all. <div class="toolbar" style="justify-content:center;margin:.5rem 0 0"><a class="btn btn-sm btn-primary" href="{% url 'ai:batch' %}">✦ Register from form photos</a><a class="btn btn-sm" href="{% url 'ai:import_home' %}">Import a spreadsheet</a><a class="btn btn-sm" href="{% url 'students:create' %}">Register one student</a></div></div>{% endif %}{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% if page.has_other_pages %}<p class="small" style="margin-top:.75rem">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&q={{ q|urlencode }}&status={{ status }}">← Prev</a>{% endif %} Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} students {% if page.has_next %}<a href="?page={{ page.next_page_number }}&q={{ q|urlencode }}&status={{ status }}">Next →</a>{% endif %}</p>{% endif %}
 {% endblock %}

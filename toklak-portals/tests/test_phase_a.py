@@ -291,6 +291,8 @@ class PermissionTests(Base):
         from apps.navigation import views as nav_views
         from apps.navigation.registry import PLANNED, Module
         fake = Module("help", "Help & Documentation", "Account", "J", PLANNED, ("Help centre",))
+        from apps.ai.onboarding import mark
+        mark(self.school.memberships.get(user=self.head), "welcomed")  # the first-login welcome card has its own button
         self.login(self.head)
         self.assertRedirects(self.client.get(reverse("navigation:module", args=["help"])), reverse("help:home"))
         with mock.patch.dict(nav_views.MODULES_BY_SLUG, {"help": fake}):

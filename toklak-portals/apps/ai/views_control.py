@@ -168,3 +168,28 @@ def _setup_ctx(request, cal, post):
 def setup_done(request):
     from . import setup
     return render(request, "ai/setup_done.html", {"steps": setup.next_steps(request.school)})
+
+
+@require_perm("dashboard.view")
+@require_POST
+def onboarding_mark(request):
+    from . import onboarding
+    what = request.POST.get("what", "")
+    try:
+        onboarding.mark(request.membership, what)
+    except ValueError:
+        return JsonResponse({"ok": False}, status=400)
+    if request.headers.get("x-requested-with") == "fetch":
+        return JsonResponse({"ok": True})
+    nxt = request.POST.get("next") or ""
+    return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else "dashboard:home")
+
+
+@require_perm("dashboard.view")
+def omega_help(request):
+    from . import onboarding, prompts
+    m = request.membership
+    st = onboarding.state_for(m)
+    return render(request, "ai/help.html", {
+        "areas": onboarding.help_areas(m), "ai_on": m.has_perm("ai_workspace.view"),
+        "attach": prompts.purposes_for(m), "tips_hidden": bool(st and st.tips_hidden)})

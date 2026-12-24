@@ -1,0 +1,26 @@
+{% if onboarding_welcome %}
+<div class="card onboarding-card" id="onboarding-welcome">
+  <h2 style="margin:0 0 .3rem">{{ onboarding_welcome.title }}</h2>
+  <p style="margin:0 0 .7rem">{{ onboarding_welcome.text }}</p>
+  <div class="toolbar" style="margin:0">
+    {% for b in onboarding_welcome.buttons %}{% if b.url %}<a class="btn btn-sm{% if forloop.first %} btn-primary{% endif %}" href="{{ b.url }}" data-onboarding-done>{{ b.label }}</a>{% else %}<button type="button" class="btn btn-sm{% if forloop.first %} btn-primary{% endif %}" data-omega-prompt="{{ b.prompt }}" data-onboarding-done>✦ {{ b.label }}</button>{% endif %}{% endfor %}
+    <button type="button" class="btn btn-sm" data-tour-start>Show me around</button>
+    <a class="btn btn-sm" href="{% url 'ai:help' %}" data-onboarding-done>What can Omega do?</a>
+    <form method="post" action="{% url 'ai:onboarding' %}" class="inline-form">{% csrf_token %}<input type="hidden" name="what" value="welcomed"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm">Maybe later</button></form>
+  </div>
+</div>
+{% endif %}
+{% if onboarding_new %}
+<div class="card onboarding-card" id="onboarding-new">
+  <div style="display:flex;justify-content:space-between;gap:1rem;align-items:start"><h2 style="margin:0 0 .4rem">✨ {{ onboarding_new.title }}</h2>
+  <form method="post" action="{% url 'ai:onboarding' %}" class="inline-form">{% csrf_token %}<input type="hidden" name="what" value="seen_release"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm" title="Got it">Got it</button></form></div>
+  <ul class="activity" style="margin:0">{% for i in onboarding_new.items %}<li>{{ i.text }}{% if i.url %} <a class="small" href="{{ i.url }}">Try it →</a>{% endif %}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if onboarding_tips %}
+<div class="omega-tips no-print" aria-label="Omega can help here">
+  <span class="small"><strong>✦ Omega can help here:</strong></span>
+  {% for t in onboarding_tips %}{% if t.url %}<a class="btn btn-sm" href="{{ t.url }}">{{ t.label }}</a>{% else %}<button type="button" class="btn btn-sm" data-omega-prompt="{{ t.prompt }}">{{ t.label }}</button>{% endif %}{% endfor %}
+  <form method="post" action="{% url 'ai:onboarding' %}" class="inline-form" style="margin-left:auto">{% csrf_token %}<input type="hidden" name="what" value="hide_tips"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm" title="Hide these tips (turn them back on from Help)">✕</button></form>
+</div>
+{% endif %}

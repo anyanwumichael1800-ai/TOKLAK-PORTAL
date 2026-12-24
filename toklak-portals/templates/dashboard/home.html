@@ -8,7 +8,7 @@
   </div>
 </div>
 {% if briefing_items %}
-<div style="margin-bottom:1rem"><h2 style="margin:.2rem 0">✦ {{ briefing_greeting }}: today's briefing <a class="small" href="{% url 'ai:briefing' %}">See all</a></h2>{% with items=briefing_items %}{% include "ai/_briefing_items.html" %}{% endwith %}</div>
+<div style="margin-bottom:1rem" id="briefing"><h2 style="margin:.2rem 0">✦ {{ briefing_greeting }}: today's briefing <a class="small" href="{% url 'ai:briefing' %}">See all</a></h2>{% with items=briefing_items %}{% include "ai/_briefing_items.html" %}{% endwith %}</div>
 {% endif %}
 {% if setup %}
 <div class="card setup-card" style="margin-bottom:1rem">

@@ -430,9 +430,23 @@
     if (e.key === "Escape" && state.queue && state.queue.length) { state.stopped = true; save(); }
   });
 
-  // Resume a walk-through after a page load.
-  if (state.queue && state.queue.length) {
+  // Resume a walk-through after a page load, but only for suggestions that are still waiting on the server
+  // (anything already confirmed, cancelled or replaced by a newer request is dropped).
+  function resume() {
+    if (!(state.queue && state.queue.length)) return;
     var job = state.queue[0];
     if (job.i >= job.steps.length) confirmCard(job); else next();
+  }
+  if (state.queue && state.queue.length && state.conv && dock.dataset.history) {
+    fetch(dock.dataset.history.replace(/0\/$/, state.conv + "/"), {credentials: "same-origin"})
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        var live = {};
+        (res.pending || []).forEach(function (a) { live[a.id] = true; });
+        state.queue = state.queue.filter(function (j) { return live[j.id]; });
+        save(); resume();
+      }, function () { resume(); });
+  } else {
+    resume();
   }
 })();

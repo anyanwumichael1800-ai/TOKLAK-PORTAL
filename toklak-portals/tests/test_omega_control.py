@@ -555,3 +555,26 @@ class BatchProgressTests(OmegaControlBase):
         self.login(self.head.user)
         r = self.client.get(reverse("dashboard:home"))
         self.assertContains(r, "🕘")
+
+
+class StaleSuggestionTests(OmegaControlBase):
+    def test_new_request_replaces_old_unconfirmed_suggestions_but_keeps_plan_next_steps(self):
+        old = AIAction.objects.create(school=self.school, conversation=self.conv, user=self.head.user,
+                                      tool="create_class", args={"name": "KG 2"}, summary="Create class KG 2.")
+        fee = AIAction.objects.create(school=self.school, conversation=self.conv, user=self.head.user,
+                                      tool="add_fee_and_invoice", args={}, summary="Add fee", result={"from": 1})
+        with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "x"}), \
+                mock.patch("apps.ai.llm.chat", return_value=chat_reply("ok")):
+            services.ask(membership=self.head, conversation=self.conv, text="create Primary 5")
+        old.refresh_from_db()
+        fee.refresh_from_db()
+        self.assertEqual(old.status, AIAction.REJECTED)
+        self.assertEqual(fee.status, AIAction.PROPOSED)
+        self.login(self.head.user)
+        pending = self.client.get(reverse("ai:api_history", args=[self.conv.pk])).json()["pending"]
+        self.assertEqual([p["id"] for p in pending], [fee.pk])
+
+    def test_existing_class_is_not_suggested_again(self):
+        out, a = self.run_tool(self.head, "create_class", {"name": self.cls.name.lower()})
+        self.assertIn("already exists", out["error"])
+        self.assertIsNone(a)

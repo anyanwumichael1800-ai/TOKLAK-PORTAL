@@ -478,6 +478,10 @@ def run_verify_guardian(m, args, request=None):
       {"name": {"type": "string"}, "class_teacher": {"type": "string"}},
       perm="academics.manage", module="academics", action=True, required=("name",))
 def create_class(m, name, class_teacher=""):
+    from apps.academics.models import SchoolClass
+    name = " ".join(str(name).split())
+    if SchoolClass.objects.filter(school=m.school, name__iexact=name).exists():
+        raise ToolError(f"{name} already exists, so there's nothing to create. Skip it.")
     t = find_member(m, class_teacher) if class_teacher else None
     return proposal({"name": str(name).strip()[:60], "teacher_id": t.user_id if t else None},
                     f"Create class {name}{f' with {t.user.full_name} as class teacher' if t else ''}.",

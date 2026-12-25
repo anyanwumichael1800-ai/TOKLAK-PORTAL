@@ -79,6 +79,13 @@
     if (show && $("ai-purposes-title") && name) $("ai-purposes-title").textContent = "📎 " + name + ": what should Omega do with it?";
   }
   if ($("ai-file")) $("ai-file").onchange = function () {
+    var fs = this.files, zipped = fs[0] && (/\.zip$/i.test(fs[0].name) || /zip/.test(fs[0].type));
+    if (zipped || fs.length > 1) {  // a pile of forms: the Batch forms page reads up to 200 and registers them together
+      this.value = "";
+      log("assistant", (zipped ? "📦 A zip of forms" : "📎 " + fs.length + " photos") + ": I'll open Batch forms, which reads up to 200 forms and registers them with one Confirm. Choose " + (zipped ? "the zip" : "the photos") + " there, then tap Upload and read.");
+      if (dock.dataset.batch) setTimeout(function () { location.href = dock.dataset.batch + "?from=omega"; }, 1800);
+      return;
+    }
     $("ai-form").classList.toggle("has-file", !!this.files[0]);
     purposes(!!this.files[0], this.files[0] && this.files[0].name);
   };

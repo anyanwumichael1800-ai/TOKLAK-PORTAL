@@ -184,6 +184,7 @@ LIBRARY_FINE_PER_DAY_KOBO = int(os.environ.get("LIBRARY_FINE_PER_DAY_KOBO", "500
 FILE_STORAGE = os.environ.get("FILE_STORAGE", "local").strip().lower()
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "private_media"))
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 8000  # the batch forms table: up to 200 forms x ~20 boxes
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 
 # Database cache: shared by all Gunicorn workers, so login throttling counts every

@@ -543,7 +543,8 @@ class BatchProgressTests(OmegaControlBase):
         r = self.client.post(reverse("ai:batch"), {"forms": [SimpleUploadedFile("a.jpg", jpeg(), "image/jpeg")]},
                              HTTP_X_REQUESTED_WITH="fetch")
         job = BatchJob.objects.get(school=self.school)
-        self.assertEqual(r.json(), {"ok": True, "url": reverse("ai:batch_review", args=[job.pk])})
+        self.assertEqual({k: r.json()[k] for k in ("ok", "url")}, {"ok": True, "url": reverse("ai:batch_review",
+                                                                                          args=[job.pk])})
         r = self.client.post(reverse("ai:batch"), {"forms": [SimpleUploadedFile("x.txt", b"hi", "text/plain")]},
                              HTTP_X_REQUESTED_WITH="fetch")
         self.assertFalse(r.json()["ok"])

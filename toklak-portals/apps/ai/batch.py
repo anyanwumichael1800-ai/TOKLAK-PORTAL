@@ -15,7 +15,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.utils import timezone
 
-MAX_FORMS = 30
+MAX_FORMS = 200
+CHUNK = 10          # photos per upload request
+REGISTER_CHUNK = 15  # forms registered per request (keeps each one well inside the server time limit)
 HEALTH_FIELDS = ("blood_group", "genotype", "allergies", "conditions")
 READ_TIMEOUT = 50  # below the server's request limit, so a slow read fails cleanly instead of being cut off
 FIELDS = ["first_name", "middle_name", "last_name", "gender", "date_of_birth", "address", "state_of_origin",
@@ -81,23 +83,52 @@ def _shrink_form(up):
         return None
 
 
-def start(*, membership, uploads, class_id=None, admission_year=None):
-    from apps.core.files import store_upload
+IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif")
 
-    from .models import BatchJob
-    if not membership.has_perm("students.manage"):
-        raise BatchError("Only staff who register students can do this.")
+
+def _zip_pieces(upload, room):
+    """Photos inside a zip file (sent without the page's phone-side unzipping, e.g. from a computer)."""
+    import zipfile
+    try:
+        zf = zipfile.ZipFile(upload)
+        infos = zf.infolist()
+    except (zipfile.BadZipFile, ValueError, OSError) as exc:
+        raise BatchError("That zip couldn't be opened. If your phone split it into parts, make one normal zip, or "
+                         "just choose the photos themselves.") from exc
+    out = []
+    for info in sorted(infos, key=lambda i: i.filename):
+        name = info.filename.rsplit("/", 1)[-1]
+        if info.is_dir() or name.startswith(".") or "__MACOSX" in info.filename \
+                or not name.lower().endswith(IMAGE_EXT):
+            continue
+        if info.file_size > 40 * 1024 * 1024:
+            continue  # not a phone photo; also guards against zip bombs
+        if len(out) >= room:
+            raise BatchError(f"Up to {MAX_FORMS} forms in one batch, please.")
+        try:
+            data = zf.read(info)
+        except (zipfile.BadZipFile, NotImplementedError, OSError) as exc:
+            raise BatchError("Part of that zip couldn't be read. If your phone split it into parts, make one "
+                             "normal zip, or just choose the photos themselves.") from exc
+        out.append((name[:80], None, SimpleUploadedFile(name[:80], data)))
+    return out
+
+
+def _store_pieces(membership, uploads, room):
+    from apps.core.files import store_upload
     pieces = []
     for up in uploads:
         name = (getattr(up, "name", "") or "form")[:80]
-        if name.lower().endswith(".pdf") or getattr(up, "content_type", "") == "application/pdf":
+        low = name.lower()
+        if low.endswith(".pdf") or getattr(up, "content_type", "") == "application/pdf":
             pieces += [(f"{name} {label}", data) for label, data in _pdf_pages(up)]
+        elif low.endswith(".zip") or getattr(up, "content_type", "") in ("application/zip",
+                                                                          "application/x-zip-compressed"):
+            pieces += _zip_pieces(up, room - len(pieces))
         else:
             pieces.append((name, None, up))
-        if len(pieces) > MAX_FORMS:
-            raise BatchError(f"Up to {MAX_FORMS} forms at a time, please.")
-    if not pieces:
-        raise BatchError("Choose the photos of the forms (or a PDF of them).")
+        if len(pieces) > room:
+            raise BatchError(f"Up to {MAX_FORMS} forms in one batch, please.")
     files = []
     for piece in pieces:
         name, data = piece[0], piece[1]
@@ -109,9 +140,38 @@ def start(*, membership, uploads, class_id=None, admission_year=None):
         stored = store_upload(up, school=membership.school, owner=membership.user, purpose="batch_form",
                               allowed_kinds=("image",))
         files.append({"file_id": str(stored.pk), "name": name})
+    return files
+
+
+def start(*, membership, uploads, class_id=None, admission_year=None, more_coming=False):
+    """A new batch. more_coming=True: the phone sends the photos in groups of CHUNK with add_files."""
+    from .models import BatchJob
+    if not membership.has_perm("students.manage"):
+        raise BatchError("Only staff who register students can do this.")
+    files = _store_pieces(membership, uploads, MAX_FORMS)
+    if not files and not more_coming:
+        raise BatchError("Choose the photos of the forms (or a PDF or zip of them).")
     return BatchJob.objects.create(school=membership.school, user=membership.user, class_id=class_id or None,
                                    admission_year=admission_year or None, files=files,
                                    rows=[None] * len(files))
+
+
+def add_files(*, membership, job, uploads):
+    """The next group of photos for a batch being uploaded in parts."""
+    from .models import BatchJob
+    if job.school_id != membership.school_id or not membership.has_perm("students.manage"):
+        raise BatchError("Not allowed.")
+    if job.status == BatchJob.DONE:
+        raise BatchError("This batch was already registered. Start a new batch.")
+    files = _store_pieces(membership, uploads, MAX_FORMS - len(job.files))
+    with transaction.atomic():
+        j = BatchJob.objects.select_for_update().get(pk=job.pk)
+        j.files = list(j.files) + files
+        j.rows = list(j.rows) + [None] * len(files)
+        if files:
+            j.status = BatchJob.READING
+        j.save(update_fields=["files", "rows", "status", "updated_at"])
+    return j
 
 
 EXTRACT_PROMPT = (
@@ -127,7 +187,8 @@ EXTRACT_PROMPT = (
     "Do not invent anything. Also: blood_group (e.g. 'A+'), genotype (e.g. 'AS'), allergies, conditions (medical "
     "conditions; '' if 'No'), from ticked boxes if the form has them. notes: a list of short plain sentences about "
     "anything you interpreted, e.g. \"Date written 'AEC 10 2015' read as 10 December 2015\" or \"Phone number "
-    "partly crossed out; used 08154832278\".")
+    "partly crossed out; used 08154832278\". is_form: false if the picture is NOT a student admission/"
+    "registration form (e.g. a blank page, the back of a form, a receipt, a selfie), otherwise true.")
 
 
 def read_one(*, membership, job, n):
@@ -194,6 +255,9 @@ def read_one(*, membership, job, n):
             row["class_id"] = "new:" + std[0]  # created when the forms are registered
     row["include"] = True
     row["warnings"] = check_row(membership.school, row)
+    if got.get("is_form") is False:
+        row["include"] = False
+        row["warnings"].insert(0, "This doesn't look like an admission form, so it is left out. Tick it if it is.")
     with transaction.atomic():
         from .models import BatchJob
         j = BatchJob.objects.select_for_update().get(pk=job.pk)
@@ -258,7 +322,7 @@ def rows_from_post(job, post):
         new["include"] = post.get(f"r{i}_include") == "1"
         new["class_id"] = post.get(f"r{i}_class") or ""
         new["action"] = post.get(f"r{i}_action") or old.get("action") or "register"
-        for k in ("uncertain", "class_written", "notes", "health", "dup_id"):
+        for k in ("uncertain", "class_written", "notes", "health", "dup_id", "done_id"):
             new[k] = old.get(k, [] if k in ("uncertain", "notes") else ({} if k == "health" else ""))
         rows.append(new)
     return rows
@@ -368,7 +432,14 @@ def _update_existing(membership, s, row, job):
     return changed
 
 
-def register(*, membership, job, rows, request=None, save_health=False):
+def _pending(row):
+    return bool(row and row.get("include") and row.get("action") != "skip" and not row.get("done_id")
+                and not row.get("error"))
+
+
+def register(*, membership, job, rows, request=None, save_health=False, indexes=None):
+    """Register the ticked forms. indexes: only these rows now (the page sends big batches in parts so each request
+    stays short). Each row remembers it was done, so a part that is sent twice never registers anyone twice."""
     from apps.academics import services as ac
     from apps.academics.access import current_year
     from apps.core import audit
@@ -389,12 +460,18 @@ def register(*, membership, job, rows, request=None, save_health=False):
                          "at the top of this page, then register.")
     done, updated, skipped, errors, health_saved = [], [], 0, [], 0
     made = {}  # this run: (first, last) -> student, so the same child twice in one pile is one record
-    for i, row in enumerate(rows):
+    rows = [dict(r) if r else r for r in rows]
+    todo = range(len(rows)) if indexes is None else [i for i in indexes if 0 <= i < len(rows)]
+    for i in todo:
+        row = rows[i]
+        if row and row.get("done_id"):
+            continue
         if not row or not row.get("include") or row.get("action") == "skip":
             skipped += 1
             continue
         if not (row["first_name"] and row["last_name"] and row["gender"]):
             errors.append(f"Form {i + 1}: first name, surname and gender are needed.")
+            row["error"] = "missing"
             continue
         try:
             with transaction.atomic():
@@ -447,18 +524,28 @@ def register(*, membership, job, rows, request=None, save_health=False):
                 made[key] = s
                 item = {"id": s.pk, "name": s.full_name, "admission_number": s.admission_number}
                 (updated if existing is not None else done).append(item)
+                row["done_id"] = s.pk
         except Exception as exc:  # noqa: BLE001 - report per form, keep going
             errors.append(f"Form {i + 1} ({row.get('first_name', '')} {row.get('last_name', '')}): {exc}")
+            row["error"] = str(exc)[:200]
+    prev = job.results if indexes is not None and job.results and not job.results.get("final") else {}
+    results = {"registered": prev.get("registered", []) + done, "updated": prev.get("updated", []) + updated,
+               "skipped": prev.get("skipped", 0) + skipped, "errors": prev.get("errors", []) + errors,
+               "health_saved": prev.get("health_saved", 0) + health_saved, "at": timezone.now().isoformat()}
+    remaining = sum(1 for r in rows if _pending(r))
+    if remaining == 0:
+        results["final"] = True
     job.rows = rows
-    job.status = BatchJob.DONE if (done or updated) else job.status
-    job.results = {"registered": done, "updated": updated, "skipped": skipped, "errors": errors,
-                   "health_saved": health_saved, "at": timezone.now().isoformat()}
+    if remaining == 0 and (results["registered"] or results["updated"]):
+        job.status = BatchJob.DONE
+    job.results = results
     job.save(update_fields=["rows", "status", "results", "updated_at"])
-    if done or updated:
+    if remaining == 0 and (results["registered"] or results["updated"]):
+        done, updated, health_saved = results["registered"], results["updated"], results["health_saved"]
         audit.record("ai.batch_registered", request=request, school=membership.school, target=job,
                      summary=f"Registered {len(done)} and updated {len(updated)} students from admission forms "
                              f"read by Omega" + (f"; health details saved for {health_saved}" if health_saved else ""))
-    return job.results
+    return dict(job.results, remaining=remaining)
 
 
 # ------------------------------------------------------------------ thinking ahead

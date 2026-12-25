@@ -259,3 +259,92 @@ class DuplicateStopTests(SmartBase):
     def test_teacher_cannot_remove_duplicates(self):
         out, a = self.run_tool(self.tm, "remove_duplicate_students", {})
         self.assertIsNone(a)
+
+
+@override_settings(FILE_STORAGE="local")
+class BigBatchTests(SmartBase):
+    def zip_of(self, n, extra=()):
+        import io
+        import zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            for i in range(n):
+                z.writestr(f"Images/form{i:03d}.jpg", jpeg())
+            for name, data in extra:
+                z.writestr(name, data)
+        return buf.getvalue()
+
+    def test_zip_upload_is_unzipped_on_the_server_too(self):
+        self.login(self.head.user)
+        z = self.zip_of(3, [("Images/notes.txt", b"hi"), ("__MACOSX/._form000.jpg", b"x")])
+        r = self.client.post(reverse("ai:batch"), {"forms": [SimpleUploadedFile("Images.zip", z, "application/zip")]},
+                             HTTP_X_REQUESTED_WITH="fetch").json()
+        self.assertTrue(r["ok"], r)
+        job = BatchJob.objects.get(school=self.school)
+        self.assertEqual(len(job.files), 3)
+
+    def test_bad_zip_explains(self):
+        with self.assertRaises(batch.BatchError) as cm:
+            batch.start(membership=self.head, uploads=[SimpleUploadedFile("Images.zip", b"PK\x05\x06broken",
+                                                                          "application/zip")])
+        self.assertIn("normal zip", str(cm.exception))
+
+    def test_photos_sent_in_groups_up_to_the_limit(self):
+        self.login(self.head.user)
+        first = self.client.post(reverse("ai:batch"), {"more": "1", "forms": [
+            SimpleUploadedFile(f"{i}.jpg", jpeg(), "image/jpeg") for i in range(10)]},
+            HTTP_X_REQUESTED_WITH="fetch").json()
+        self.assertTrue(first["ok"], first)
+        for _ in range(2):
+            r = self.client.post(first["add"], {"forms": [SimpleUploadedFile(f"{i}.jpg", jpeg(), "image/jpeg")
+                                                          for i in range(10)]}).json()
+            self.assertTrue(r["ok"], r)
+        last = self.client.post(first["add"], {"forms": [SimpleUploadedFile(f"{i}.jpg", jpeg(), "image/jpeg")
+                                                         for i in range(7)]}).json()
+        self.assertEqual(last["count"], 37)
+        job = BatchJob.objects.get(school=self.school)
+        self.assertEqual(len(job.rows), 37)
+        with mock.patch.object(batch, "MAX_FORMS", 40):
+            r = self.client.post(first["add"], {"forms": [SimpleUploadedFile(f"{i}.jpg", jpeg(), "image/jpeg")
+                                                          for i in range(5)]}).json()
+        self.assertFalse(r["ok"])
+        self.assertIn("40", r["error"])
+
+    def test_register_in_parts_never_twice(self):
+        forms = [dict(FORM, first_name=f"Kid{i}", last_name="Part", guardian_phone=f"0803000{i:04d}")
+                 for i in range(20)]
+        job = self.read(forms)
+        self.login(self.head.user)
+        post = {"do": "save"}
+        for i, row in enumerate(job.rows):
+            post[f"r{i}_include"] = "1"
+            for k, v in row.items():
+                if isinstance(v, str):
+                    post[f"r{i}_{k}"] = v
+            post[f"r{i}_class"] = str(row.get("class_id") or "")
+        res = self.client.post(reverse("ai:batch_review", args=[job.pk]), post,
+                               HTTP_X_REQUESTED_WITH="fetch").json()
+        self.assertEqual(res["todo"], 20, res)
+        p1 = self.client.post(res["part"]).json()
+        self.assertEqual(p1["remaining"], 5, p1)
+        job.refresh_from_db()
+        self.assertNotEqual(job.status, BatchJob.DONE)
+        p2 = self.client.post(res["part"]).json()
+        self.assertEqual(p2["remaining"], 0, p2)
+        p3 = self.client.post(res["part"]).json()  # sent again by a flaky connection
+        self.assertEqual(p3["remaining"], 0)
+        self.assertEqual(Student.objects.filter(school=self.school, last_name="Part").count(), 20)
+        job.refresh_from_db()
+        self.assertEqual(job.status, BatchJob.DONE)
+        self.assertEqual(len(job.results["registered"]), 20)
+        page = self.client.get(reverse("ai:batch_review", args=[job.pk]))
+        self.assertContains(page, "Invite their parents")
+
+    def test_not_a_form_is_left_out_and_filter_shows(self):
+        forms = [dict(FORM, first_name=f"Kid{i}", last_name="Many") for i in range(16)] + \
+                [dict(FORM, first_name="", last_name="", is_form=False)]
+        job = self.read(forms)
+        self.assertFalse(job.rows[-1]["include"])
+        self.assertIn("doesn't look like an admission form", job.rows[-1]["warnings"][0])
+        self.login(self.head.user)
+        self.assertContains(self.client.get(reverse("ai:batch_review", args=[job.pk])), "Only forms that need a look")

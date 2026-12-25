@@ -72,18 +72,55 @@ def batch_home(request):
         wants_json = request.headers.get("x-requested-with") == "fetch"
         try:
             job = batch.start(membership=request.membership, uploads=request.FILES.getlist("forms"),
-                              class_id=int(cls) if cls else None, admission_year=year)
+                              class_id=int(cls) if cls else None, admission_year=year,
+                              more_coming=request.POST.get("more") == "1")
         except Exception as exc:  # noqa: BLE001 - BatchError / FileRejected: show the reason
             if wants_json:
                 return JsonResponse({"ok": False, "error": str(exc)})
             messages.error(request, str(exc))
             return redirect("ai:batch")
         if wants_json:
-            return JsonResponse({"ok": True, "url": reverse("ai:batch_review", args=[job.pk])})
+            return JsonResponse({"ok": True, "url": reverse("ai:batch_review", args=[job.pk]),
+                                 "add": reverse("ai:batch_add", args=[job.pk]), "count": len(job.files)})
         return redirect("ai:batch_review", pk=job.pk)
     jobs = BatchJob.objects.filter(school=request.school, user=request.user)[:10]
+    from apps.billing.services import credits_status
+    cr = credits_status(request.user, request.school)
     return render(request, "ai/batch_home.html", {"classes": _classes(request), "jobs": jobs,
-                                                  "this_year": datetime.date.today().year})
+                                                  "this_year": datetime.date.today().year,
+                                                  "max_forms": batch.MAX_FORMS, "chunk": batch.CHUNK,
+                                                  "credits_left": cr["school_left"] + cr["personal_left"]})
+
+
+@require_perm("students.manage")
+@require_POST
+def batch_add(request, pk):
+    """The next group of photos (the page sends big batches 10 at a time)."""
+    job = get_object_or_404(BatchJob, pk=pk, school=request.school)
+    try:
+        job = batch.add_files(membership=request.membership, job=job, uploads=request.FILES.getlist("forms"))
+    except Exception as exc:  # noqa: BLE001 - BatchError / FileRejected: show the reason
+        return JsonResponse({"ok": False, "error": str(exc)[:300]})
+    return JsonResponse({"ok": True, "count": len(job.files)})
+
+
+@require_perm("students.manage")
+@require_POST
+def batch_register_part(request, pk):
+    """Register the next REGISTER_CHUNK forms of a saved batch. The page calls this until nothing is left."""
+    job = get_object_or_404(BatchJob, pk=pk, school=request.school)
+    todo = [i for i, r in enumerate(job.rows) if batch._pending(r)][:batch.REGISTER_CHUNK]
+    if job.status == BatchJob.DONE or not todo:  # finished already (e.g. the last part was sent twice)
+        res = job.results or {}
+        return JsonResponse({"ok": True, "remaining": 0, "registered": len(res.get("registered", [])),
+                             "updated": len(res.get("updated", [])), "errors": res.get("errors", [])[-5:]})
+    try:
+        res = batch.register(membership=request.membership, job=job, rows=job.rows, request=request,
+                             save_health=bool((job.results or {}).get("save_health")), indexes=todo)
+    except batch.BatchError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)})
+    return JsonResponse({"ok": True, "remaining": res["remaining"], "registered": len(res["registered"]),
+                         "updated": len(res["updated"]), "errors": res["errors"][-5:]})
 
 
 @require_perm("students.manage")
@@ -114,6 +151,21 @@ def batch_review(request, pk):
                     if i < len(rows) and rows[i]:
                         rows[i]["class_id"] = choice
             do = "recheck"
+        if do == "save":  # the page then registers part by part with batch_register_part
+            for r in rows:
+                if r:
+                    r.pop("error", None)
+            job.rows = rows
+            prev = {k: v for k, v in (job.results or {}).items() if k != "final"}
+            job.results = dict(prev, save_health=request.POST.get("save_health") == "1")
+            job.save(update_fields=["rows", "results", "updated_at"])
+            from apps.academics.access import current_year
+            if current_year(request.school) is None and any(
+                    batch._pending(r) and (r.get("class_id") or job.class_id) for r in rows):
+                return JsonResponse({"ok": False, "error": "No school year is set, so students can't be put in "
+                                     "classes. Tap “Set the school year now” at the top of this page first."})
+            return JsonResponse({"ok": True, "todo": sum(1 for r in rows if batch._pending(r)),
+                                 "part": reverse("ai:batch_register_part", args=[job.pk])})
         if do == "recheck":
             for r in rows:
                 if r:

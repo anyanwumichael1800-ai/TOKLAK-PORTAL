@@ -1,14 +1,16 @@
 {% extends "app_base.html" %}
+{% load static %}
 {% block page_title %}Batch admission forms{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>✦ Batch admission forms</h1><p class="muted small" style="margin:0">Upload photos of many admission forms (or one PDF of scanned forms). Omega reads them all, then you check one table and register everyone at once.</p></div>
+<div class="page-head"><div><h1>✦ Batch admission forms</h1><p class="muted small" style="margin:0">Give Omega up to {{ max_forms }} admission forms: choose the photos, or one <strong>zip</strong> of them, or a PDF. Omega reads them all, then you check one table and register everyone with one Confirm.</p></div>
 <div class="toolbar" style="margin:0"><a class="btn btn-sm" href="{% url 'ai:home' %}">Back to Omega</a></div></div>
+{% if request.GET.from == "omega" %}<div class="alert alert-info">✦ Omega sent you here. Tap the box below and choose your zip (or all the photos) again, then tap <strong>Upload and read</strong>.</div>{% endif %}
 <form method="post" enctype="multipart/form-data" class="card" id="batch-form">{% csrf_token %}
-  <label>Forms (up to 30 photos, or a PDF)<br><input type="file" name="forms" accept="image/*,.pdf" multiple required></label>
-  <p class="small muted">Tip: on a phone, tap the box and choose several photos from your gallery at once. On a slow connection, send 10 at a time.</p>
+  <label>Forms: photos, a zip of photos, or a PDF (up to {{ max_forms }} forms)<br><input type="file" name="forms" accept="image/*,.pdf,.zip,application/zip" multiple required></label>
+  <p class="small muted">On a phone, tap the box and choose all the photos at once, or choose one zip file. Your phone makes each photo small first and sends them {{ chunk }} at a time, so even 200 forms upload fine on mobile data.</p>
   <label>Put them in class (you can change each one later)<br><select name="class_id"><option value="">Choose later</option>{% for c in classes %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></label>
   <label>Admission year<br><input type="number" name="admission_year" min="1950" max="2100" value="{{ this_year }}"></label>
-  <p class="small muted">Each form uses one AI credit. Health answers on the forms are ignored here; record them in Health &amp; Welfare.</p>
+  <p class="small muted">Each form uses one AI credit. You have <strong>{{ credits_left }}</strong> credit{{ credits_left|pluralize }} left this month.</p>
   <button class="btn btn-primary" id="batch-go">Upload and read</button>
   <div id="batch-progress" hidden style="margin-top:.7rem">
     <div class="setup-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span id="batch-bar" style="width:0%"></span></div>
@@ -18,7 +20,10 @@
 <script>
 (function () {
   var form = document.getElementById("batch-form");
-  if (!window.FormData || !window.XMLHttpRequest) return;  // very old phones: normal upload
+  if (!window.FormData || !window.XMLHttpRequest || !window.Promise) return;  // very old phones: normal upload
+  var MAX = {{ max_forms }}, CHUNK = {{ chunk }}, CREDITS = {{ credits_left }};
+  var ZIPJS = "{% static 'vendor/zip.min.js' %}";
+  var IMG = /\.(jpe?g|png|webp|heic|heif)$/i;
   function fmt(sec) {
     sec = Math.max(1, Math.round(sec));
     return sec < 60 ? sec + " s" : Math.floor(sec / 60) + " min " + (sec % 60 ? (sec % 60) + " s" : "");
@@ -26,6 +31,43 @@
   function status(pct, text) {
     document.getElementById("batch-bar").style.width = pct + "%";
     document.getElementById("batch-status").textContent = text;
+  }
+  function loadZipJs() {
+    if (window.zip) return Promise.resolve(window.zip);
+    return new Promise(function (ok, bad) {
+      var sc = document.createElement("script"); sc.src = ZIPJS;
+      sc.onload = function () { window.zip.configure({useWebWorkers: false}); ok(window.zip); };
+      sc.onerror = function () { bad(new Error("The unzip tool didn't load. Check your internet and try again.")); };
+      document.head.appendChild(sc);
+    });
+  }
+  function mimeOf(name) {
+    return /\.png$/i.test(name) ? "image/png" : /\.webp$/i.test(name) ? "image/webp" :
+      /\.hei[cf]$/i.test(name) ? "image/heic" : "image/jpeg";
+  }
+  // A zip is opened on the phone, one photo at a time (the whole zip is never loaded into memory).
+  function listZip(file) {
+    return loadZipJs().then(function (zip) {
+      var reader = new zip.ZipReader(new zip.BlobReader(file));
+      return reader.getEntries().then(function (entries) {
+        var photos = entries.filter(function (e) {
+          var base = e.filename.split("/").pop();
+          return !e.directory && IMG.test(base) && base.charAt(0) !== "." && e.filename.indexOf("__MACOSX") < 0;
+        }).sort(function (a, b) { return a.filename < b.filename ? -1 : 1; });
+        return photos.map(function (e) {
+          var base = e.filename.split("/").pop();
+          return {name: base, get: function () {
+            return e.getData(new zip.BlobWriter(mimeOf(base))).then(function (blob) {
+              return new File([blob], base, {type: mimeOf(base)});
+            });
+          }};
+        });
+      });
+    }).catch(function (err) {
+      throw new Error(/split|multi|disk|signature|central/i.test(String(err && err.message)) || !err.message
+        ? "That zip couldn't be opened. If your phone split it into parts, make one normal zip (My Files: select the photos, then Compress), or just choose the photos themselves."
+        : err.message);
+    });
   }
   // Make each photo small (2000 px) on the phone before sending: much faster on mobile data.
   function shrink(file) {
@@ -35,45 +77,89 @@
       var c = document.createElement("canvas");
       c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
       c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      if (bmp.close) bmp.close();
       return new Promise(function (ok) {
         c.toBlob(function (b) { ok(b && b.size < file.size ? new File([b], file.name.replace(/\.\w+$/, "") + ".jpg", {type: "image/jpeg"}) : file); }, "image/jpeg", 0.85);
       });
     }).catch(function () { return file; });
   }
-  form.addEventListener("submit", function (e) {
-    var files = Array.prototype.slice.call(form.querySelector("[name=forms]").files);
-    if (!files.length) return;
-    e.preventDefault();
-    var btn = document.getElementById("batch-go");
-    btn.disabled = true;
-    document.getElementById("batch-progress").hidden = false;
-    var done = 0;
-    status(2, "Preparing photos: 0 of " + files.length + "…");
-    Promise.all(files.map(function (f) {
-      return shrink(f).then(function (s) { done += 1; status(2 + 8 * done / files.length, "Preparing photos: " + done + " of " + files.length + "…"); return s; });
-    })).then(function (small) {
-      var data = new FormData(form);
+  function send(url, files, withFields) {
+    return new Promise(function (ok, bad) {
+      var data = withFields ? new FormData(form) : new FormData();
       data.delete("forms");
-      small.forEach(function (f) { data.append("forms", f, f.name); });
-      var xhr = new XMLHttpRequest(), started = Date.now();
-      xhr.open("POST", form.action || location.href);
+      if (!withFields) data.append("csrfmiddlewaretoken", form.querySelector("[name=csrfmiddlewaretoken]").value);
+      else data.append("more", "1");
+      files.forEach(function (f) { data.append("forms", f, f.name); });
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", url);
       xhr.setRequestHeader("X-Requested-With", "fetch");
-      xhr.upload.onprogress = function (ev) {
-        if (!ev.lengthComputable) return;
-        var frac = ev.loaded / ev.total, secs = (Date.now() - started) / 1000;
-        var left = frac > 0.02 ? secs * (1 - frac) / frac : null;
-        status(10 + 80 * frac, "Uploading " + Math.round(frac * 100) + "%" + (left !== null ? " · about " + fmt(left) + " left" : "…"));
-      };
-      xhr.upload.onload = function () { status(92, "Saving the forms… almost done"); };
+      xhr.timeout = 115000;
       xhr.onload = function () {
         var res = null;
         try { res = JSON.parse(xhr.responseText); } catch (err) { res = null; }
-        if (res && res.ok) { status(100, "Uploaded. Omega is starting to read them…"); location.href = res.url; return; }
-        btn.disabled = false;
-        status(0, "⚠ " + (res && res.error ? res.error : "The upload didn't finish (the server may be busy). Try again with fewer photos."));
+        if (res && res.ok) ok(res); else bad(new Error(res && res.error ? res.error : "The server didn't answer properly (it may be busy)."));
       };
-      xhr.onerror = function () { btn.disabled = false; status(0, "⚠ Network problem. Check your connection and try again."); };
+      xhr.onerror = function () { bad(new Error("Network problem. Check your connection.")); };
+      xhr.ontimeout = function () { bad(new Error("The upload took too long. Check your connection.")); };
       xhr.send(data);
+    });
+  }
+  form.addEventListener("submit", function (e) {
+    var chosen = Array.prototype.slice.call(form.querySelector("[name=forms]").files);
+    if (!chosen.length) return;
+    var pdfs = chosen.filter(function (f) { return /\.pdf$/i.test(f.name); });
+    if (pdfs.length) return;  // PDFs: the server splits the pages (normal upload)
+    e.preventDefault();
+    var btn = document.getElementById("batch-go"), job = null;
+    btn.disabled = true;
+    document.getElementById("batch-progress").hidden = false;
+    status(1, "Getting the photos ready…");
+    // Everything becomes a list of {name, get()} so zipped and chosen photos are handled the same way.
+    Promise.all(chosen.map(function (f) {
+      if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) { status(1, "Opening the zip on your phone…"); return listZip(f); }
+      return [{name: f.name, get: function () { return Promise.resolve(f); }}];
+    })).then(function (lists) {
+      var items = [].concat.apply([], lists);
+      if (!items.length) throw new Error("No photos were found. Choose photos of the forms, or a zip of them.");
+      if (items.length > MAX) throw new Error(items.length + " photos were found, but one batch takes up to " + MAX + ". Send the first " + MAX + " now and the rest in a second batch.");
+      if (items.length > CREDITS) {
+        if (!confirm(items.length + " forms need " + items.length + " AI credits, but you have " + CREDITS + " left this month. Omega will stop reading when they run out. Upload anyway?")) throw new Error("Stopped. Nothing was uploaded.");
+      }
+      var total = items.length, sent = 0, started = Date.now(), i = 0;
+      function nextGroup() {
+        if (i >= total) {
+          status(100, "All " + total + " photos uploaded. Omega is starting to read them…");
+          location.href = job.url; return null;
+        }
+        var group = items.slice(i, i + CHUNK);
+        i += group.length;
+        return group.reduce(function (p, it) {  // one photo at a time: little memory, even for 200
+          return p.then(function (acc) { return it.get().then(shrink).then(function (f) { acc.push(f); return acc; }); });
+        }, Promise.resolve([])).then(function (files) {
+          var tries = 0;
+          function attempt() {
+            return (job ? send(job.add, files, false) : send(form.action || location.href, files, true))
+              .catch(function (err) { tries += 1; if (tries < 3) return new Promise(function (ok) { setTimeout(ok, 3000); }).then(attempt); throw err; });
+          }
+          return attempt();
+        }).then(function (res) {
+          if (!job) job = res; else job.count = res.count;
+          sent = i;
+          var secs = (Date.now() - started) / 1000, left = secs * (total - sent) / sent;
+          status(2 + 96 * sent / total, "Uploaded " + sent + " of " + total + " photos" + (sent < total ? " · about " + fmt(left) + " left" : ""));
+          return nextGroup();
+        });
+      }
+      status(2, "Uploading 0 of " + total + " photos…");
+      return nextGroup();
+    }).catch(function (err) {
+      btn.disabled = false;
+      status(0, "⚠ " + err.message);
+      if (job) {
+        var a = document.createElement("a"); a.href = job.url; a.className = "btn btn-sm";
+        a.textContent = "Open the photos already sent (" + (job.count || "some") + ")";
+        document.getElementById("batch-status").appendChild(document.createTextNode(" ")); document.getElementById("batch-status").appendChild(a);
+      }
     });
   });
 })();

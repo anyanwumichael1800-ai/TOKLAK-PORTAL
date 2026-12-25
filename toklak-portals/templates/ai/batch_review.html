@@ -13,17 +13,18 @@
 {% if results.health_saved %}<p class="small muted">Health details saved for {{ results.health_saved }} student(s).</p>{% endif %}</div>{% endif %}
 {% if job.results.updated %}<div class="card"><h2>Updated (already in TOKLAK)</h2><ul class="activity">{% for s in job.results.updated %}<li><a href="{% url 'students:detail' s.id %}">{{ s.name }}</a> <span class="small muted">{{ s.admission_number }}</span></li>{% endfor %}</ul></div>{% endif %}
 {% if job.results.registered %}<div class="card"><h2>Registered</h2><ul class="activity">{% for s in job.results.registered %}<li><a href="{% url 'students:detail' s.id %}">{{ s.name }}</a> <span class="small muted">{{ s.admission_number }}</span></li>{% endfor %}</ul></div>{% endif %}
-{% if unread %}<div class="alert alert-info" id="reading"><div>Omega is reading the forms: <strong><span id="read-count">0</span> of {{ unread|length }}</strong> done · <span id="read-left">working out the time left…</span></div><div class="setup-bar" style="margin-top:.4rem"><span id="read-bar" style="width:0%"></span></div><div class="small muted">Keep this page open. Each form takes about 10–20 seconds.</div></div>{% endif %}
-<form method="post">{% csrf_token %}
+{% if unread %}<div class="alert alert-info" id="reading"><div>Omega is reading the forms: <strong><span id="read-count">0</span> of {{ unread|length }}</strong> done · <span id="read-left">working out the time left…</span></div><div class="setup-bar" style="margin-top:.4rem"><span id="read-bar" style="width:0%"></span></div><div class="small muted">Keep this page open (the screen stays on). Each form takes about 10–20 seconds{% if unread|length > 20 %}, so {{ unread|length }} forms take a while: if you leave, come back to this page and it carries on where it stopped{% endif %}.</div></div>{% endif %}
+<form method="post" id="review-form">{% csrf_token %}
 {% if summary and not unread %}<div class="alert {% if summary.need_look %}alert-warning{% else %}alert-success{% endif %}"><strong>{{ summary.ready|add:summary.need_look }} form(s) read: {{ summary.ready }} ready ✓{% if summary.need_look %}, {{ summary.need_look }} need a quick look (rows with ⚠ or yellow boxes){% endif %}.</strong></div>{% endif %}
 {% if groups and not done and not unread %}<div class="card"><h2>Classes on the forms</h2><p class="small muted" style="margin-top:0">Omega grouped the forms by what was written. One tap sets the class for every form in the group.</p>
 {% for g in groups %}<div style="padding:.5rem 0;border-top:1px solid var(--line)"><div>Written {{ g.label }} <span class="muted">({{ g.count }} form{{ g.count|pluralize }})</span>
 {% if g.current_name %} → <strong>{{ g.current_name }}</strong> ✓{% elif g.ambiguous %} → <strong style="color:var(--bad)">more than one class fits. Choose one:</strong>{% elif not g.choices %} → <span style="color:var(--bad)">no class fits. Choose one below in each row.</span>{% else %} → <strong style="color:var(--bad)">not set yet</strong>{% endif %}</div>
 <div class="toolbar" style="margin:.3rem 0 0;flex-wrap:wrap">{% for c in g.choices %}<button class="btn btn-sm {% if c.0 == g.current %}btn-primary{% endif %}" name="grp" value="{{ c.0 }}|{{ g.rows_csv }}">{% if c.0 == g.current %}✓ {% endif %}{{ c.1 }}</button>{% endfor %}</div></div>{% endfor %}</div>{% endif %}
 {% if family and not done and not unread %}<div class="alert alert-info">👪 Brothers and sisters found: forms with the same parent phone share one parent record, so the family is linked automatically.</div>{% endif %}
+{% if rows|length > 15 and not unread and not done %}<div class="toolbar" id="row-filter"><span class="small">Show:</span> <button type="button" class="btn btn-sm btn-primary" data-show="look">Only forms that need a look</button> <button type="button" class="btn btn-sm" data-show="all">All {{ rows|length }} forms</button></div>{% endif %}
 <div class="table-wrap"><table class="table small">
 <thead><tr><th>✓</th><th>Form</th><th>First name</th><th>Middle</th><th>Surname</th><th>Gender</th><th>Date of birth</th><th>Class</th><th>Parent / guardian</th><th>Phone</th><th>Other phone</th><th>Address</th><th>Checks</th></tr></thead>
-<tbody>{% for i, f, r in rows %}<tr id="row{{ i }}">
+<tbody>{% for i, f, r in rows %}<tr id="row{{ i }}" {% if r and not r.warnings and not r.uncertain and r.include %}data-ok="1"{% endif %}>
 {% if r %}
 <td><input type="checkbox" name="r{{ i }}_include" value="1" {% if r.include %}checked{% endif %} {% if job.status == "done" %}disabled{% endif %}></td>
 <td><a href="{% url 'file' f.file_id %}" target="_blank" rel="noopener">{{ forloop.counter }}. view</a>{% if r.class_written %}<br><span class="muted">wrote: {{ r.class_written }}</span>{% endif %}</td>
@@ -37,7 +38,8 @@
 <td><input name="r{{ i }}_guardian_phone" value="{{ r.guardian_phone }}" size="11" {% if "guardian_phone" in r.uncertain %}style="background:#f9dca4"{% endif %}></td>
 <td><input name="r{{ i }}_guardian_phone_2" value="{{ r.guardian_phone_2 }}" size="11"></td>
 <td><input name="r{{ i }}_address" value="{{ r.address }}" size="14"></td>
-<td>{% for w in r.warnings %}<div style="color:var(--bad)">⚠ {{ w }}</div>{% empty %}<span class="muted">✓</span>{% endfor %}
+<td>{% if r.done_id %}<div><strong>✓ Registered</strong> <a href="{% url 'students:detail' r.done_id %}">open</a></div>{% endif %}{% if r.error and r.error != "missing" %}<div style="color:var(--bad)">⚠ Not registered: {{ r.error }}</div>{% endif %}
+{% for w in r.warnings %}<div style="color:var(--bad)">⚠ {{ w }}</div>{% empty %}<span class="muted">✓</span>{% endfor %}
 {% for n in r.notes %}<div class="muted">✦ {{ n }}</div>{% endfor %}
 {% for k, v in family.items %}{% if k == i %}<div>👪 {{ v }}</div>{% endif %}{% endfor %}
 {% for k, v in same_child.items %}{% if k == i %}<div style="color:var(--bad)">⧉ {{ v }} <label class="small"><input type="checkbox" name="r{{ i }}_action" value="new_anyway" {% if r.action == "new_anyway" %}checked{% endif %}> different child</label></div>{% endif %}{% endfor %}
@@ -50,8 +52,60 @@
 {% if job.status != "done" and not unread %}
 {% if has_health %}<div class="card">{% if can_health %}<label><input type="checkbox" name="save_health" value="1" checked> 🩺 These forms have health details (blood group, genotype, allergies). Save them to each student's health profile.</label><div class="small muted">Only staff with Health permission can see health profiles. Nothing the school already recorded is overwritten.</div>{% else %}<span class="small muted">🩺 These forms have health details. Only staff with Health permission can save them, so they won't be saved by you.</span>{% endif %}</div>{% endif %}
 {% if summary %}<div class="card"><h2>When you press Register</h2><p style="margin:0">{{ summary.text }}</p>{% if no_year %}<p class="small" style="color:var(--bad);margin:.3rem 0 0">Set the school year first (button at the top), or the students can't go into classes.</p>{% endif %}</div>{% endif %}
-<div class="toolbar"><button class="btn" name="do" value="recheck">Check again</button><button class="btn btn-primary" name="do" value="register">✓ Confirm and register</button></div>{% endif %}
+<div class="toolbar"><button class="btn" name="do" value="recheck">Check again</button><button class="btn btn-primary" name="do" value="register" id="register-go">✓ Confirm and register</button></div>
+<div id="reg-progress" hidden><div class="setup-bar"><span id="reg-bar" style="width:0%"></span></div><p class="small" id="reg-status" aria-live="polite"></p></div>{% endif %}
 </form>
+<script>
+(function () {
+  var f = document.getElementById("row-filter");
+  if (f) {
+    var show = function (what) {
+      document.querySelectorAll("tr[data-ok]").forEach(function (tr) { tr.hidden = what === "look"; });
+      f.querySelectorAll("button").forEach(function (b) { b.classList.toggle("btn-primary", b.dataset.show === what); });
+    };
+    f.addEventListener("click", function (e) { if (e.target.dataset.show) show(e.target.dataset.show); });
+    show(document.querySelectorAll("tr[data-ok]").length < {{ rows|length }} ? "look" : "all");
+  }
+  var form = document.getElementById("review-form"), go = document.getElementById("register-go");
+  if (!form || !go || !window.fetch) return;
+  form.addEventListener("submit", function (e) {
+    if (!e.submitter || e.submitter.id !== "register-go") return;  // "Check again" and the class buttons: normal
+    e.preventDefault();
+    go.disabled = true;
+    var box = document.getElementById("reg-progress"), bar = document.getElementById("reg-bar"),
+        st = document.getElementById("reg-status");
+    box.hidden = false; st.textContent = "Saving your changes…";
+    var data = new FormData(form); data.set("do", "save");
+    var csrf = form.querySelector("[name=csrfmiddlewaretoken]").value;
+    var lock = null;
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { lock = l; }, function () {});
+    function stop(msg) { go.disabled = false; st.textContent = "⚠ " + msg; if (lock) lock.release(); }
+    fetch(location.href, {method: "POST", body: data, credentials: "same-origin",
+                          headers: {"X-Requested-With": "fetch"}}).then(function (r) { return r.json(); }).then(function (res) {
+      if (!res.ok) return stop(res.error);
+      var total = res.todo, tries = 0;
+      if (!total) { location.reload(); return; }
+      function part() {
+        return fetch(res.part, {method: "POST", credentials: "same-origin", headers: {"X-CSRFToken": csrf}})
+          .then(function (r) { return r.json(); }).then(function (p) {
+            if (!p.ok) return stop(p.error);
+            tries = 0;
+            var doneN = total - p.remaining;
+            bar.style.width = Math.round(100 * doneN / total) + "%";
+            st.textContent = "Registered " + doneN + " of " + total + "… keep this page open.";
+            if (p.remaining > 0) return part();
+            st.textContent = "All done ✓"; if (lock) lock.release(); location.reload();
+          }, function () {
+            tries += 1;
+            if (tries < 4) { st.textContent = "Connection slow, trying again…"; return new Promise(function (ok) { setTimeout(ok, 3000); }).then(part); }
+            stop("Network problem. Press Confirm again: nobody is registered twice, it carries on where it stopped.");
+          });
+      }
+      return part();
+    }, function () { stop("Network problem. Press Confirm again to carry on."); });
+  });
+})();
+</script>
 {% if unread %}<script>
 (function () {
   var todo = [{% for i in unread %}{{ i }}{% if not forloop.last %},{% endif %}{% endfor %}], done = 0;
@@ -68,6 +122,7 @@
   }
   progress();
   var csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {});  // don't let the phone sleep
   function next() {
     if (!todo.length) { location.reload(); return; }
     var n = todo.shift(), cell = document.querySelector("[data-read='" + n + "']");

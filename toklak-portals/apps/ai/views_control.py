@@ -90,36 +90,92 @@ def batch_home(request):
 def batch_review(request, pk):
     job = get_object_or_404(BatchJob, pk=pk, school=request.school)
     if request.method == "POST":
+        do = request.POST.get("do")
+        if do == "set_year":
+            try:
+                messages.success(request, batch.setup_year_now(request.membership, request=request))
+            except Exception as exc:  # noqa: BLE001 - BatchError / SetupError
+                messages.error(request, str(exc))
+            return redirect("ai:batch_review", pk=job.pk)
         rows = batch.rows_from_post(job, request.POST)
         allowed = set(_classes(request).values_list("pk", flat=True))
         for r in rows:
             cid = str((r or {}).get("class_id") or "")
-            if r and cid and not cid.startswith("new:") and (not cid.isdigit() or int(cid) not in allowed):
+            if r and cid and not cid.startswith(("new:", "asis:")) and (not cid.isdigit() or int(cid) not in allowed):
                 r["class_id"] = ""
-        if request.POST.get("do") == "recheck":
+        grp = request.POST.get("grp", "")
+        if grp:  # one tap settles every form in a group of the same written class
+            do = "group"
+            choice, _, csv = grp.rpartition("|")
+            idxs = {int(x) for x in csv.split(",") if x.isdigit()}
+            ok = choice.startswith(("new:", "asis:")) or (choice.isdigit() and int(choice) in allowed)
+            if ok:
+                for i in idxs:
+                    if i < len(rows) and rows[i]:
+                        rows[i]["class_id"] = choice
+            do = "recheck"
+        if do == "recheck":
             for r in rows:
                 if r:
                     r["warnings"] = batch.check_row(request.school, r)
             job.rows = rows
             job.save(update_fields=["rows", "updated_at"])
-            messages.info(request, "Checked again with your changes.")
+            if not grp:
+                messages.info(request, "Checked again with your changes.")
             return redirect("ai:batch_review", pk=job.pk)
         try:
-            res = batch.register(membership=request.membership, job=job, rows=rows, request=request)
+            res = batch.register(membership=request.membership, job=job, rows=rows, request=request,
+                                 save_health=request.POST.get("save_health") == "1")
         except batch.BatchError as exc:
             messages.error(request, str(exc))
             return redirect("ai:batch_review", pk=job.pk)
-        if res["registered"]:
-            messages.success(request, f"Registered {len(res['registered'])} student(s).")
+        if res["registered"] or res.get("updated"):
+            messages.success(request, f"Registered {len(res['registered'])} student(s)"
+                             + (f", updated {len(res['updated'])}" if res.get("updated") else "")
+                             + (f"; health details saved for {res['health_saved']}" if res.get("health_saved") else "")
+                             + ".")
         for e in res["errors"][:10]:
             messages.error(request, e)
         return redirect("ai:batch_review", pk=job.pk)
     rows = [(i, f, job.rows[i] if i < len(job.rows) else None) for i, f in enumerate(job.files)]
     from apps.academics.access import current_year
+    from apps.students.models import Student
+    read = [r for _, _, r in rows if r]
+    plain = [r for _, _, r in rows]
+    fam = batch.family_notes(plain)
+    dups = {i: Student.objects.filter(pk=r["dup_id"], school=request.school).first()
+            for i, _, r in rows if r and r.get("dup_id")}
+    groups = batch.class_groups(request.school, request.membership, plain, job.class_id) if not job.class_id else []
+    for g in groups:  # what the group is set to now (all its forms the same) or ''
+        now = {str(plain[i].get("class_id") or "") for i in g["rows"]}
+        g["current"] = now.pop() if len(now) == 1 else ""
+        g["current_name"] = batch.class_name_for(request.school, g["current"])
+        g["rows_csv"] = ",".join(str(i) for i in g["rows"])
+    done = job.status == BatchJob.DONE
+    results = job.results or {}
+    reg_ids = [x["id"] for x in results.get("registered", []) + results.get("updated", [])]
+    done_classes, invite_prompt = [], ""
+    if reg_ids:
+        from apps.academics.models import SchoolClass
+        yr = current_year(request.school)
+        if yr:
+            done_classes = list(SchoolClass.objects.filter(
+                school=request.school, enrollments__student_id__in=reg_ids, enrollments__academic_year=yr,
+                enrollments__status="active").distinct())
+        names = ", ".join(x["name"] for x in (results.get("registered", []) + results.get("updated", []))[:30])
+        invite_prompt = (f"Send FamilyLink invitations to the parents/guardians of these students I just registered "
+                         f"from admission forms: {names}. Skip any parent who is already invited or has no phone "
+                         f"or email, and tell me who was skipped.")
     return render(request, "ai/batch_review.html", {
         "no_year": current_year(request.school) is None,
+        "can_set_year": request.membership.has_perm("academics.manage"),
         "job": job, "rows": rows, "classes": _classes(request), "fields": batch.FIELDS,
-        "unread": [i for i, f, r in rows if not r]})
+        "unread": [i for i, f, r in rows if not r], "groups": groups, "family": fam, "dups": dups,
+        "summary": batch.summary(request.school, plain, job.class_id) if read and not done else None,
+        "has_health": any(any((r.get("health") or {}).values()) for r in read),
+        "can_health": request.membership.has_perm("health.manage"),
+        "done": done, "results": results, "reg_ids": reg_ids, "done_classes": done_classes,
+        "invite_prompt": invite_prompt})
 
 
 @require_perm("students.manage")

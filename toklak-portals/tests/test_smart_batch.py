@@ -1,0 +1,182 @@
+"""Smart batch: ready check, grouped class choices, notes, age checks, families, duplicates, health, summary,
+next steps; and the same thinking for one form in Omega chat."""
+import json
+from unittest import mock
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from django.urls import reverse
+
+from apps.academics.access import current_year
+from apps.academics.models import AcademicYear, SchoolClass, Term
+from apps.ai import batch
+from apps.ai.models import BatchJob
+from apps.students.models import Student
+
+from .test_omega_control import BatchTests, OmegaControlBase, chat_reply, jpeg
+
+FORM = dict(BatchTests.FORM, uncertain=[])
+
+
+def no_year(school):
+    Term.objects.filter(school=school).update(is_current=False)
+    AcademicYear.objects.filter(school=school).update(is_current=False)
+
+
+@override_settings(FILE_STORAGE="local")
+class SmartBatchTests(OmegaControlBase):
+    def read(self, forms):
+        job = batch.start(membership=self.head, uploads=[SimpleUploadedFile(f"{i}.jpg", jpeg(), "image/jpeg")
+                                                         for i in range(len(forms))])
+        with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "x"}), \
+                mock.patch("apps.ai.llm.chat", side_effect=[chat_reply(json.dumps(f)) for f in forms]):
+            for i in range(len(forms)):
+                batch.read_one(membership=self.head, job=job, n=i)
+        job.refresh_from_db()
+        return job
+
+    def post_rows(self, job, extra):
+        post = dict(extra)
+        for i, row in enumerate(job.rows):
+            post[f"r{i}_include"] = "1" if row.get("include", True) else ""
+            for k, v in row.items():
+                if isinstance(v, str) and k not in ("include",):
+                    post[f"r{i}_{k}"] = v
+            post[f"r{i}_class"] = str(row.get("class_id") or "")
+        return self.client.post(reverse("ai:batch_review", args=[job.pk]), post)
+
+    def test_ready_check_sets_school_year_with_one_tap(self):
+        no_year(self.school)
+        job = self.read([FORM])
+        self.login(self.head.user)
+        page = self.client.get(reverse("ai:batch_review", args=[job.pk]))
+        self.assertContains(page, "Yes, set the school year now")
+        self.client.post(reverse("ai:batch_review", args=[job.pk]), {"do": "set_year"})
+        y = current_year(self.school)
+        self.assertIsNotNone(y)
+        self.assertTrue(Term.objects.filter(school=self.school, academic_year=y, is_current=True).exists())
+
+    def test_grouped_class_choice_sets_every_form_and_keep_as_written(self):
+        forms = [dict(FORM, first_name="Ada", last_name="One", class_written="JSS TWO", guardian_phone="08011111111"),
+                 dict(FORM, first_name="Bola", last_name="Two", class_written="Jss2", guardian_phone="08022222222"),
+                 dict(FORM, first_name="Chi", last_name="Three", class_written="Primary Six",
+                      guardian_phone="08033333333")]
+        job = self.read(forms)
+        groups = batch.class_groups(self.school, self.head, job.rows)
+        jss = next(g for g in groups if g["key"].startswith("jss2"))
+        self.assertEqual(sorted(jss["rows"]), [0, 1])  # "JSS TWO" and "Jss2" are one group
+        self.login(self.head.user)
+        page = self.client.get(reverse("ai:batch_review", args=[job.pk]))
+        self.assertContains(page, "Classes on the forms")
+        self.assertContains(page, "as written")
+        self.post_rows(job, {"grp": f"asis:JSS TWO|{jss['rows_csv'] if 'rows_csv' in jss else '0,1'}"})
+        job.refresh_from_db()
+        self.assertEqual({job.rows[0]["class_id"], job.rows[1]["class_id"]}, {"asis:JSS TWO"})
+        self.assertNotEqual(job.rows[2]["class_id"], "asis:JSS TWO")
+        res = batch.register(membership=self.head, job=job, rows=job.rows)
+        self.assertEqual(len(res["registered"]), 3, res)
+        c = SchoolClass.objects.get(school=self.school, name="JSS TWO")
+        self.assertEqual(c.enrollments.count(), 2)
+
+    def test_siblings_share_parent_and_family(self):
+        forms = [dict(FORM, first_name="Eniola", guardian_phone="08154832278"),
+                 dict(FORM, first_name="Tolu", guardian_phone="08154832278", guardian_phone_2="")]
+        job = self.read(forms)
+        self.assertEqual(len(batch.family_notes(job.rows)), 2)
+        res = batch.register(membership=self.head, job=job, rows=job.rows)
+        self.assertEqual(len(res["registered"]), 2, res)
+        a = Student.objects.get(school=self.school, first_name="Eniola", last_name="Owolabi")
+        b = Student.objects.get(school=self.school, first_name="Tolu", last_name="Owolabi")
+        self.assertEqual(a.guardian_links.get().guardian_id, b.guardian_links.get().guardian_id)
+        self.assertIsNotNone(a.family_id)
+        self.assertEqual(a.family_id, b.family_id)
+        self.assertEqual(a.family.name, "Owolabi family")
+
+    def test_duplicate_suggests_update_and_fills_gaps_only(self):
+        s = Student.objects.filter(school=self.school, status="active").exclude(pk=self.student.pk).first()
+        s.address = "Old address"
+        s.save()
+        job = self.read([dict(FORM, first_name=s.first_name, last_name=s.last_name, address="New address")])
+        self.assertEqual(job.rows[0]["action"], "update")
+        self.assertEqual(job.rows[0]["dup_id"], s.pk)
+        before = Student.objects.filter(school=self.school).count()
+        res = batch.register(membership=self.head, job=job, rows=job.rows)
+        self.assertEqual(len(res["updated"]), 1, res)
+        self.assertEqual(Student.objects.filter(school=self.school).count(), before)
+        s.refresh_from_db()
+        self.assertEqual(s.address, "Old address")  # never overwritten
+
+    def test_duplicate_skip(self):
+        s = Student.objects.filter(school=self.school, status="active").first()
+        job = self.read([dict(FORM, first_name=s.first_name, last_name=s.last_name)])
+        rows = [dict(job.rows[0], action="skip")]
+        before = Student.objects.filter(school=self.school).count()
+        res = batch.register(membership=self.head, job=job, rows=rows)
+        self.assertEqual((res["skipped"], Student.objects.filter(school=self.school).count()), (1, before))
+
+    def test_health_saved_only_when_chosen(self):
+        from apps.ops.models import HealthProfile
+        job = self.read([dict(FORM, blood_group="o +", genotype="as", conditions="No")])
+        self.assertEqual(job.rows[0]["health"]["blood_group"], "O+")
+        self.assertEqual(job.rows[0]["health"]["conditions"], "")
+        res = batch.register(membership=self.head, job=job, rows=job.rows, save_health=True)
+        s = Student.objects.get(pk=res["registered"][0]["id"])
+        hp = HealthProfile.objects.get(student=s)
+        self.assertEqual((hp.blood_group, hp.genotype), ("O+", "AS"))
+        self.assertEqual(res["health_saved"], 1)
+
+    def test_notes_age_check_summary_and_next_steps(self):
+        jss = SchoolClass.objects.create(school=self.school, name="JSS 2", level="JSS 2")
+        job = self.read([dict(FORM, date_of_birth="2022-01-01", class_written="JSS 2",
+                              notes=["Date written 'AEC 10 2015' read as 10 December 2015"])])
+        self.assertEqual(job.rows[0]["class_id"], str(jss.pk))
+        self.assertTrue(any("unusual" in w for w in job.rows[0]["warnings"]), job.rows[0]["warnings"])
+        self.assertIn("AEC", job.rows[0]["notes"][0])
+        sm = batch.summary(self.school, job.rows)
+        self.assertIn("Register 1 student(s): 1 in JSS 2", sm["text"])
+        self.login(self.head.user)
+        page = self.client.get(reverse("ai:batch_review", args=[job.pk]))
+        self.assertContains(page, "When you press Register")
+        self.assertContains(page, "AEC 10 2015")
+        batch.register(membership=self.head, job=job, rows=job.rows)
+        page = self.client.get(reverse("ai:batch_review", args=[job.pk]))
+        self.assertContains(page, "Invite their parents to FamilyLink")
+        self.assertContains(page, "Print ID cards: JSS 2")
+
+    def test_age_note_values(self):
+        import datetime
+        ok = (datetime.date.today() - datetime.timedelta(days=int(365.25 * 12))).isoformat()
+        self.assertEqual(batch.age_note(ok, "JSS 2"), "")
+        self.assertIn("unusual", batch.age_note("2023-01-01", "SS 3"))
+        self.assertEqual(batch.age_note("", "JSS 2"), "")
+        self.assertEqual(batch.age_note(ok, "Blue House"), "")
+
+
+@override_settings(FILE_STORAGE="local")
+class SmartChatFormTests(OmegaControlBase):
+    def test_one_confirm_sets_year_matches_class_links_family_saves_health(self):
+        from apps.ops.models import HealthProfile
+        no_year(self.school)
+        SchoolClass.objects.create(school=self.school, name="JSS 2", level="JSS 2")
+        out = self.run_tool(self.head, "register_student", {
+            "first_name": "Eniola", "last_name": "Owolabi", "gender": "female", "class_name": "JSS TWO",
+            "guardian_phone": "08154832278", "blood_group": "O+", "genotype": "AS"})
+        a = self.conv.actions.latest("pk")
+        self.assertTrue(a.args["set_year"])
+        self.assertIn("First sets your school year", a.summary)
+        self.assertIn("JSS TWO", a.summary + str(out))
+        self.confirm(a)
+        s = Student.objects.get(school=self.school, first_name="Eniola", last_name="Owolabi")
+        self.assertIsNotNone(current_year(self.school))
+        self.assertEqual(s.enrollments.get().school_class.name, "JSS 2")
+        self.assertEqual(HealthProfile.objects.get(student=s).genotype, "AS")
+
+    def test_keep_class_as_written(self):
+        self.run_tool(self.head, "register_student", {
+            "first_name": "Ada", "last_name": "Obi", "gender": "female", "class_name": "Jss Two Gold",
+            "class_as_written": True})
+        a = self.conv.actions.latest("pk")
+        self.assertIn("as written", a.summary)
+        self.confirm(a)
+        s = Student.objects.get(school=self.school, first_name="Ada", last_name="Obi")
+        self.assertEqual(s.enrollments.get().school_class.name, "Jss Two Gold")

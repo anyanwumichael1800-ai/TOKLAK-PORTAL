@@ -1,7 +1,7 @@
 import logging
 
 from django.db.models import Count
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from apps.accounts.decorators import school_required
@@ -46,7 +46,16 @@ def home(request):
     from apps.growth.setup import checklist
     ctx["setup"] = checklist(request)
     if request.membership.is_head or request.membership.has_perm("school.settings"):
-        from apps.accounts.erasure import pending_for
+        from apps.accounts.erasure import pending_for, run_if_due
+        ran = run_if_due(request.school)
+        if ran == "closed":
+            from django.contrib.auth import logout
+            logout(request)
+            return redirect("/")
+        if ran == "cleared":
+            from django.contrib import messages
+            messages.success(request, "Start over is done: the school's data was cleared. Your school, staff, "
+                                      "settings and plan are kept.")
         ctx["erasure"] = pending_for(request.school)
     m = request.membership
     if m.is_head or m.has_perm("reports.view") or m.has_perm("attendance.take") or m.has_perm("finance.manage"):

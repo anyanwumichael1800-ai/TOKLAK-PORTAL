@@ -23,15 +23,15 @@
 <div class="card" style="margin-top:1rem;border-color:var(--bad)"><h2 style="margin-top:0;color:var(--bad)">Clear school data or close the account</h2>
 <p class="small"><strong>Start over</strong> clears students, parents, classes, school years, attendance, results, fees, messages and every other school record, but keeps the school, its staff, settings and plan. Use it after testing TOKLAK, to begin for real.<br>
 <strong>Close the school account</strong> deletes the school and everything in it, for good.</p>
-<p class="small">To keep you safe: two-step sign-in must be on, you must <strong>download the full export first</strong> (above, in the last 24 hours), and nothing happens for <strong>24 hours</strong>, so any admin can cancel. Everyone with admin rights is told.</p>
+<p class="small">To keep you safe: two-step sign-in must be on, you must <strong>download the full export first</strong> (above, in the last 24 hours), and nothing happens for <strong>10 minutes</strong>, so any admin can cancel. Everyone with admin rights is told.</p>
 {% if not has_2fa %}<p class="small">Turn on <a href="{% url 'accounts:twofactor' %}">two-step sign-in</a> first.</p>
 {% elif not exported %}<p class="small"><span class="badge badge-warn">Step 1</span> Download the full export above first.</p>
 {% else %}
-<form method="post" action="{% url 'accounts:erasure_request' %}" onsubmit="return confirm('This will delete school data after 24 hours unless someone cancels it. Continue?')">{% csrf_token %}
+<form method="post" action="{% url 'accounts:erasure_request' %}" onsubmit="return confirm('This will delete school data after 10 minutes unless someone cancels it. Continue?')">{% csrf_token %}
   <label style="display:block"><input type="radio" name="kind" value="start_over" checked> Start over: clear school data, keep the school and staff</label>
   <label style="display:block"><input type="radio" name="kind" value="close"> Close the school account: delete everything</label>
   <label style="display:block;margin-top:.5rem">Type the school's name to confirm: <strong>{{ request.school.name }}</strong><br><input name="typed_name" autocomplete="off" required style="width:100%"></label>
-  <button class="btn btn-danger" style="margin-top:.5rem">Schedule it (24-hour wait)</button>
+  <button class="btn btn-danger" style="margin-top:.5rem">Schedule it (10-minute wait)</button>
 </form>{% endif %}
 </div>
 {% endif %}

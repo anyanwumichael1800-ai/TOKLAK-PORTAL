@@ -72,6 +72,14 @@ def backup_status():
 @require_perm("school.settings")
 def data_management(request):
     from . import erasure
+    ran = erasure.run_if_due(request.school)
+    if ran == "closed":
+        from django.contrib.auth import logout
+        logout(request)
+        return redirect("/")
+    if ran == "cleared":
+        messages.success(request, "Start over is done: the school's data was cleared. Your school, staff, settings "
+                                  "and plan are kept.")
     st = backup_status()
     age = (timezone.localdate() - st["latest"]).days if st["latest"] else None
     return render(request, "accounts/data_management.html", {

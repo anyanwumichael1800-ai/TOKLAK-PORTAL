@@ -35,8 +35,8 @@ class ErasureTests(LearningBase):
         with self.assertRaises(erasure.ErasureError):
             erasure.request(membership=self.tm, kind="start_over", typed_name=self.school.name)
         e = erasure.request(membership=self.head, kind="start_over", typed_name=self.school.name.lower())
-        self.assertGreater(e.run_after, timezone.now() + datetime.timedelta(hours=23))
-        self.assertEqual(erasure.run_due(), 0)  # nothing before 24 hours
+        self.assertGreater(e.run_after, timezone.now() + datetime.timedelta(minutes=9))
+        self.assertEqual(erasure.run_due(), 0)  # nothing before 10 minutes
         erasure.cancel(erasure=e, user=self.head.user, membership=self.head)
         self.assertIsNone(erasure.pending_for(self.school))
 
@@ -88,3 +88,25 @@ class ErasureTests(LearningBase):
         self.assertContains(self.client.get(reverse("dashboard:home")), "Review or cancel")
         self.client.post(reverse("accounts:erasure_cancel"))
         self.assertIsNone(erasure.pending_for(self.school))
+
+
+class ErasureRunsOnVisitTests(ErasureTests):
+    def test_overdue_start_over_runs_when_an_admin_opens_the_page(self):
+        from django.urls import reverse
+
+        from apps.accounts.models import DataErasure
+        from apps.students.models import Student
+        self.exported()
+        e = erasure.request(membership=self.head, kind="start_over", typed_name=self.school.name)
+        DataErasure.objects.filter(pk=e.pk).update(run_after=timezone.now() - datetime.timedelta(hours=7))
+        self.login(self.head.user)
+        r = self.client.get(reverse("accounts:data_management"), follow=True)
+        self.assertContains(r, "Start over is done")
+        e.refresh_from_db()
+        self.assertIsNotNone(e.done_at, e.result)
+        self.assertFalse(Student.objects.filter(school=self.school).exists())
+
+    def test_not_due_yet_does_nothing(self):
+        self.exported()
+        erasure.request(membership=self.head, kind="start_over", typed_name=self.school.name)
+        self.assertEqual(erasure.run_if_due(self.school), "")

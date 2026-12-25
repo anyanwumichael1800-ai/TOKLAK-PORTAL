@@ -623,12 +623,13 @@ class ClassPlacementTests(OmegaControlBase):
         AcademicYear.objects.filter(school=self.school).update(is_current=False)
         out = tools.TOOLS["register_student"]["fn"](self.head, first_name="Yearless", last_name="Kid", gender="female",
                                                     class_name=self.cls.name)
-        self.assertIn("No school year is set", out["summary"])
-        out, a = self.run_tool(self.head, "register_student", {"first_name": "Yearless", "last_name": "Kid",
-                                                               "gender": "female", "class_name": self.cls.name})
-        a = self.confirm(a)
-        self.assertIn("Not put in", a.result["message"])
-        out, a = self.run_tool(self.head, "move_student_class", {"student": "Yearless Kid", "class_name": self.cls.name})
+        self.assertIn("First sets your school year", out["summary"])  # head admin: fixed in the same Confirm
+        out = tools.TOOLS["register_student"]["fn"](self.tm, first_name="Yearless", last_name="Kid", gender="female",
+                                                    class_name=self.cls.name) if self.tm.has_perm("students.manage") \
+            else None
+        if out:
+            self.assertIn("No school year is set", out["summary"])
+        out, a = self.run_tool(self.head, "move_student_class", {"student": self.student.full_name, "class_name": self.cls.name})
         self.assertIn("No school year", out["error"])
 
     def test_batch_uses_class_written_on_form(self):

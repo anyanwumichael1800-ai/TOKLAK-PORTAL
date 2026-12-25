@@ -390,12 +390,17 @@ def run_event(m, args, request=None):
        "guardian_phone": {"type": "string", "description": "parent/guardian phone = the form's emergency contact "
                                                           "number (first number if there are two)"},
        "guardian_phone_2": {"type": "string", "description": "second emergency/parent number, if any"},
-       "guardian_email": {"type": "string"}},
+       "guardian_email": {"type": "string"},
+       "class_as_written": {"type": "boolean", "description": "true only if the person chose to keep the class "
+                            "exactly as written on the form (a new class with that name) instead of your match"},
+       "blood_group": {"type": "string"}, "genotype": {"type": "string"},
+       "allergies": {"type": "string"}, "conditions": {"type": "string", "description": "medical conditions"}},
       perm="students.manage", module="students", action=True, required=("first_name", "last_name", "gender"))
 def register_student(m, first_name, last_name, gender, middle_name="", date_of_birth="", class_name="",
                      admission_number="", admission_year=None, address="", state_of_origin="", previous_school="",
                      guardian_name="", guardian_relationship="guardian", guardian_phone="", guardian_phone_2="",
-                     guardian_email=""):
+                     guardian_email="", class_as_written=False, blood_group="", genotype="", allergies="",
+                     conditions=""):
     from apps.familylink.models import GuardianRelationship
     from apps.students.services import split_phones
     if gender not in ("male", "female"):
@@ -411,9 +416,20 @@ def register_student(m, first_name, last_name, gender, middle_name="", date_of_b
             raise ToolError("Admission year should be a year like 2024.") from None
         if not 1950 <= year <= TODAY().year + 1:
             raise ToolError("Admission year should be a year like 2024.")
-    cls, new_class = class_or_new(m, class_name) if class_name else (None, None)
+    as_written = None
+    if class_name and class_as_written:
+        from apps.academics.models import SchoolClass
+        cls = SchoolClass.objects.filter(school=m.school, name__iexact=str(class_name).strip()).first()
+        new_class = None
+        if cls is None:
+            if not m.has_perm("academics.manage"):
+                raise ToolError("Only staff who manage academics can create a new class.")
+            as_written = str(class_name).strip()[:60]
+    else:
+        cls, new_class = class_or_new(m, class_name) if class_name else (None, None)
     from apps.academics.access import current_year
-    no_year = (cls is not None or new_class is not None) and current_year(m.school) is None
+    no_year = (cls is not None or new_class is not None or as_written) and current_year(m.school) is None
+    set_year = bool(no_year and m.has_perm("academics.manage"))
     phones = split_phones(guardian_phone) + split_phones(guardian_phone_2)
     rel = guardian_relationship if guardian_relationship in dict(GuardianRelationship.RELATIONSHIP_CHOICES) else "guardian"
     args = {"first_name": first_name.strip()[:80], "last_name": last_name.strip()[:80],
@@ -423,11 +439,24 @@ def register_student(m, first_name, last_name, gender, middle_name="", date_of_b
             "state_of_origin": str(state_of_origin).strip()[:60], "previous_school": str(previous_school).strip()[:150],
             "guardian_name": str(guardian_name).strip()[:150], "guardian_relationship": rel,
             "guardian_phone": phones[0] if phones else "", "guardian_phone_2": phones[1] if len(phones) > 1 else "",
-            "guardian_email": str(guardian_email).strip()[:254]}
+            "guardian_email": str(guardian_email).strip()[:254], "as_written": as_written, "set_year": set_year,
+            "health": {k: str(v or "").strip()[:200] for k, v in (("blood_group", blood_group), ("genotype", genotype),
+                                                                   ("allergies", allergies), ("conditions", conditions))
+                       if str(v or "").strip() and str(v).strip().lower() not in ("no", "none", "nil", "n/a")}}
     from . import control
     warnings = control.student_warnings(m.school, args["first_name"], args["last_name"], dob,
                                         [args["guardian_phone"], args["guardian_phone_2"]])
-    if no_year:
+    target = cls.name if cls else (new_class[0] if new_class else as_written)
+    if target:
+        from .batch import age_note
+        a = age_note(args["date_of_birth"], target)
+        if a:
+            warnings.append(a)
+    if class_name and target and class_key(class_name) != class_key(target):
+        warnings.append(f"The form says “{class_name}”; saving as {target}.")
+    elif class_name and target and str(class_name).strip() != target and not as_written:
+        warnings.append(f"The form says “{class_name}”, which is your class {target}.")
+    if no_year and not set_year:
         warnings.insert(0, f"No school year is set, so the student can't be put in {cls.name if cls else new_class[0]} "
                            "yet. Set the school year and term first (Set up my school), then move the student into "
                            "the class.")
@@ -443,9 +472,13 @@ def register_student(m, first_name, last_name, gender, middle_name="", date_of_b
     return proposal(args, control.with_warnings(f"Register {args['first_name']} {args['last_name']} ({gender}"
                           f"{f', born {dob:%d %b %Y}' if dob else ''}){f' in {cls.name}' if cls else ''}"
                           f"{f' in {new_class[0]} (a new class, created now)' if new_class else ''}"
+                          f"{f' in a new class named “{as_written}” (as written on the form)' if as_written else ''}"
                           f"{f', admitted {year}' if year else ''}"
                           f"{'' if admission_number else ' with the next admission number'}"
-                          f"{f'. Parent/guardian: {who} ({contact}), emergency contact' if who else ''}.", warnings),
+                          f"{f'. Parent/guardian: {who} ({contact}), emergency contact' if who else ''}"
+                          f"{'. Health details saved to their health profile' if args['health'] and m.has_perm('health.manage') else ''}"
+                          f"{'. First sets your school year (Sept–July, 3 terms), because your school has none yet' if set_year else ''}"
+                          f".", warnings),
                     [s for s in steps if s])
 
 
@@ -469,6 +502,23 @@ def run_register_student(m, args, request=None):
         if g is not None and g_new:
             also.append({"model": "familylink.Guardian", "pk": g.pk})
     note = ""
+    if args.get("set_year") and current_year(m.school) is None:
+        from .batch import setup_year_now
+        note_year = setup_year_now(m, request=request)
+        note = ""
+    else:
+        note_year = ""
+    if g_link := (s.guardian_links.select_related("guardian").first()):
+        from .batch import _family_for
+        _family_for(m, g_link.guardian, s, request=request)
+    if args.get("health"):
+        from .batch import _save_health
+        _save_health(m, s, args["health"])
+    if args.get("as_written") and not args.get("class_id"):
+        existing = SchoolClass.objects.filter(school=m.school, name__iexact=args["as_written"]).first()
+        args = dict(args, class_id=(existing or ac.save_class(
+            school=m.school, data={"name": args["as_written"], "level": args["as_written"], "is_active": True},
+            request=request)).pk)
     if args.get("new_class") and not args.get("class_id"):
         args = dict(args, class_id=create_standard_class(m, tuple(args["new_class"]), request=request).pk)
     if args.get("class_id"):
@@ -479,7 +529,8 @@ def run_register_student(m, args, request=None):
         else:
             note = (f". ⚠ Not put in {cls.name}: no school year is set. Set the school year (Set up my school), "
                     f"then say 'move {s.first_name} to {cls.name}'")
-    return {"message": f"Registered {s.full_name} ({s.admission_number}){note}.", "url": reverse("students:detail", args=[s.pk]),
+    return {"message": (f"{note_year} " if note_year else "") + f"Registered {s.full_name} ({s.admission_number}){note}.",
+            "url": reverse("students:detail", args=[s.pk]),
             "_created": {"model": "students.Student", "pk": s.pk, "also_delete": also}}
 
 

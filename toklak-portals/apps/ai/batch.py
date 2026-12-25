@@ -16,6 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 MAX_FORMS = 30
+HEALTH_FIELDS = ("blood_group", "genotype", "allergies", "conditions")
 READ_TIMEOUT = 50  # below the server's request limit, so a slow read fails cleanly instead of being cut off
 FIELDS = ["first_name", "middle_name", "last_name", "gender", "date_of_birth", "address", "state_of_origin",
           "previous_school", "guardian_name", "guardian_relationship", "guardian_phone", "guardian_phone_2",
@@ -123,7 +124,10 @@ EXTRACT_PROMPT = (
     "guardian_phone_2 (a second number if any), guardian_email, class_written (the class written on the form, "
     "e.g. 'JSS 2'), uncertain (list of the keys you are not sure about). Use '' for anything not on the form. "
     "When a full name is written in one line, Nigerian forms usually put the SURNAME first (often in capitals). "
-    "Do not invent anything. Ignore health/medical answers.")
+    "Do not invent anything. Also: blood_group (e.g. 'A+'), genotype (e.g. 'AS'), allergies, conditions (medical "
+    "conditions; '' if 'No'), from ticked boxes if the form has them. notes: a list of short plain sentences about "
+    "anything you interpreted, e.g. \"Date written 'AEC 10 2015' read as 10 December 2015\" or \"Phone number "
+    "partly crossed out; used 08154832278\".")
 
 
 def read_one(*, membership, job, n):
@@ -172,6 +176,12 @@ def read_one(*, membership, job, n):
         got = {}
     row = clean_row(got)
     row["uncertain"] = [k for k in (got.get("uncertain") or []) if k in FIELDS][:10]
+    row["notes"] = [str(n)[:200] for n in (got.get("notes") or []) if str(n).strip()][:5]
+    row["health"] = {k: str(got.get(k) or "").strip()[:200] for k in HEALTH_FIELDS}
+    row["health"]["blood_group"] = row["health"]["blood_group"].upper().replace(" ", "")[:5]
+    row["health"]["genotype"] = row["health"]["genotype"].upper().replace(" ", "")[:5]
+    if row["health"]["conditions"].lower() in ("no", "none", "nil", "n/a"):
+        row["health"]["conditions"] = ""
     row["class_written"] = str(got.get("class_written") or "")[:40]
     if row["class_written"] and not job.class_id:
         from apps.academics.models import SchoolClass
@@ -223,6 +233,14 @@ def check_row(school, row):
         pass
     w = control.student_warnings(school, row.get("first_name"), row.get("last_name"), dob,
                                  [row.get("guardian_phone"), row.get("guardian_phone_2")])
+    cname = class_name_for(school, row.get("class_id"))
+    a = age_note(row.get("date_of_birth"), cname) if cname else ""
+    if a:
+        w.append(a)
+    dup = existing_student(school, row)
+    row["dup_id"] = dup.pk if dup else ""
+    if dup and row.get("action") not in ("update", "register", "skip"):
+        row["action"] = "update"  # suggest updating the student who is already there
     missing = [label for key, label in (("first_name", "first name"), ("last_name", "surname"), ("gender", "gender"))
                if not row.get(key)]
     if missing:
@@ -239,20 +257,93 @@ def rows_from_post(job, post):
         new = clean_row({k: post.get(f"r{i}_{k}", old.get(k, "")) for k in FIELDS})
         new["include"] = post.get(f"r{i}_include") == "1"
         new["class_id"] = post.get(f"r{i}_class") or ""
-        new["uncertain"] = old.get("uncertain", [])
-        new["class_written"] = old.get("class_written", "")
+        new["action"] = post.get(f"r{i}_action") or old.get("action") or "register"
+        for k in ("uncertain", "class_written", "notes", "health", "dup_id"):
+            new[k] = old.get(k, [] if k in ("uncertain", "notes") else ({} if k == "health" else ""))
         rows.append(new)
     return rows
 
 
-def register(*, membership, job, rows, request=None):
+def _class_for(membership, class_id, request=None):
+    from apps.academics.models import SchoolClass
+
+    from .actions import create_standard_class, standard_class
+    cid = str(class_id)
+    if cid.startswith(("new:", "asis:")):
+        if not membership.has_perm("academics.manage"):
+            raise BatchError(f"class {cid.split(':', 1)[1]} doesn't exist yet")
+        name = cid.split(":", 1)[1].strip()[:60]
+        std = standard_class(name) if cid.startswith("new:") else None
+        if std:
+            return create_standard_class(membership, std, request=request)
+        existing = SchoolClass.objects.filter(school=membership.school, name__iexact=name).first()
+        if existing:
+            return existing
+        from apps.academics import services as ac
+        return ac.save_class(school=membership.school, data={"name": name, "level": name, "is_active": True},
+                             request=request)
+    return SchoolClass.objects.get(pk=int(cid), school=membership.school)
+
+
+def _family_for(membership, guardian, student, request=None):
+    """Brothers and sisters: when one parent now has two or more children here, keep them in one FamilyLink
+    family (made once, named after the surname)."""
+    from apps.familylink import services as fam
+    from apps.students.models import Student
+    kids = Student.objects.filter(school=membership.school, guardian_links__guardian=guardian).distinct()
+    if kids.count() < 2 and not guardian.family_id:
+        return None
+    family = guardian.family or next((k.family for k in kids if k.family_id), None)
+    if family is None:
+        family = fam.create_family(school=membership.school, name=f"{student.last_name} family",
+                                   address=student.address or "", request=request)
+    if guardian.family_id != family.pk:
+        guardian.family = family
+        guardian.save(update_fields=["family", "updated_at"])
+    kids.filter(family__isnull=True).update(family=family)
+    return family
+
+
+def _save_health(membership, student, health):
+    from apps.ops.models import HealthProfile
+    vals = {k: v for k, v in (health or {}).items() if v}
+    if not vals or not membership.has_perm("health.manage"):
+        return False
+    hp, _ = HealthProfile.objects.get_or_create(school=membership.school, student=student)
+    for k, v in vals.items():
+        if not getattr(hp, k):  # never overwrite what the school already recorded
+            setattr(hp, k, v)
+    hp.save()
+    return True
+
+
+def _update_existing(membership, s, row, job):
+    """Fill in what the school doesn't have yet for a student already registered; never overwrite."""
+    changed = []
+    for k in ("middle_name", "address", "state_of_origin", "previous_school", "gender"):
+        if row.get(k) and not getattr(s, k, ""):
+            setattr(s, k, row[k])
+            changed.append(k)
+    if row.get("date_of_birth") and not s.date_of_birth:
+        import datetime
+        s.date_of_birth = datetime.date.fromisoformat(row["date_of_birth"])
+        changed.append("date_of_birth")
+    if job.admission_year and not s.admission_year:
+        s.admission_year = job.admission_year
+        changed.append("admission_year")
+    if changed:
+        s.save(update_fields=changed + ["updated_at"])
+    return changed
+
+
+def register(*, membership, job, rows, request=None, save_health=False):
     from apps.academics import services as ac
     from apps.academics.access import current_year
-    from apps.academics.models import SchoolClass
     from apps.core import audit
     from apps.core.models import StoredFile
     from apps.records.models import StudentDocument
     from apps.students import services as stu
+    from apps.students.models import Student
 
     from .models import BatchJob
     if job.school_id != membership.school_id or not membership.has_perm("students.manage"):
@@ -260,12 +351,13 @@ def register(*, membership, job, rows, request=None):
     if job.status == BatchJob.DONE:
         raise BatchError("These forms were already registered.")
     year = current_year(membership.school)
-    if year is None and any(r and r.get("include") and (r.get("class_id") or job.class_id) for r in rows):
-        raise BatchError("No school year is set, so students can't be put in classes. Set the school year and "
-                         "current term first (Omega → Set up my school, or Academics), then register them.")
-    done, skipped, errors = [], 0, []
+    if year is None and any(r and r.get("include") and r.get("action") != "skip" and (r.get("class_id") or job.class_id)
+                            for r in rows):
+        raise BatchError("No school year is set, so students can't be put in classes. Tap “Set the school year now” "
+                         "at the top of this page, then register.")
+    done, updated, skipped, errors, health_saved = [], [], 0, [], 0
     for i, row in enumerate(rows):
-        if not row or not row.get("include"):
+        if not row or not row.get("include") or row.get("action") == "skip":
             skipped += 1
             continue
         if not (row["first_name"] and row["last_name"] and row["gender"]):
@@ -273,46 +365,221 @@ def register(*, membership, job, rows, request=None):
             continue
         try:
             with transaction.atomic():
-                data = {k: row[k] for k in ("first_name", "middle_name", "last_name", "gender", "address",
-                                            "state_of_origin", "previous_school") if row.get(k)}
-                if row.get("date_of_birth"):
-                    import datetime
-                    data["date_of_birth"] = datetime.date.fromisoformat(row["date_of_birth"])
-                if job.admission_year:
-                    data["admission_year"] = job.admission_year
-                s = stu.register_student(school=membership.school, data=data, request=request)
+                existing = None
+                if row.get("action") == "update" and row.get("dup_id"):
+                    existing = Student.objects.filter(pk=row["dup_id"], school=membership.school).first()
+                if existing is not None:
+                    s = existing
+                    _update_existing(membership, s, row, job)
+                else:
+                    data = {k: row[k] for k in ("first_name", "middle_name", "last_name", "gender", "address",
+                                                "state_of_origin", "previous_school") if row.get(k)}
+                    if row.get("date_of_birth"):
+                        import datetime
+                        data["date_of_birth"] = datetime.date.fromisoformat(row["date_of_birth"])
+                    if job.admission_year:
+                        data["admission_year"] = job.admission_year
+                    s = stu.register_student(school=membership.school, data=data, request=request)
                 if row.get("guardian_name") or row.get("guardian_phone") or row.get("guardian_email"):
-                    stu.add_first_guardian(student=s, name=row.get("guardian_name", ""),
-                                           phone=row.get("guardian_phone", ""),
-                                           phone_2=row.get("guardian_phone_2", ""),
-                                           email=row.get("guardian_email", ""),
-                                           relationship=row.get("guardian_relationship") or "guardian",
-                                           request=request)
+                    if existing is None or not s.guardian_links.exists():
+                        g, _ = stu.add_first_guardian(student=s, name=row.get("guardian_name", ""),
+                                               phone=row.get("guardian_phone", ""),
+                                               phone_2=row.get("guardian_phone_2", ""),
+                                               email=row.get("guardian_email", ""),
+                                               relationship=row.get("guardian_relationship") or "guardian",
+                                               request=request)
+                        if g is not None:
+                            _family_for(membership, g, s, request=request)
                 class_id = row.get("class_id") or job.class_id
                 if class_id and year:
-                    if str(class_id).startswith("new:"):
-                        from .actions import create_standard_class, standard_class
-                        std = standard_class(str(class_id)[4:])
-                        if not std or not membership.has_perm("academics.manage"):
-                            raise BatchError(f"class {str(class_id)[4:]} doesn't exist yet")
-                        cls = create_standard_class(membership, std, request=request)
-                    else:
-                        cls = SchoolClass.objects.get(pk=class_id, school=membership.school)
-                    ac.enroll(student=s, school_class=cls, year=year, request=request)
+                    cls = _class_for(membership, class_id, request=request)
+                    current = s.enrollments.filter(academic_year=year, status="active").first()
+                    if current is None or current.school_class_id != cls.pk:
+                        ac.enroll(student=s, school_class=cls, year=year, request=request)
+                if save_health and _save_health(membership, s, row.get("health")):
+                    health_saved += 1
                 stored = StoredFile.objects.filter(pk=job.files[i]["file_id"], school=membership.school).first()
                 if stored:
                     stored.purpose = "student_doc"
                     stored.save(update_fields=["purpose"])
                     StudentDocument.objects.create(school=membership.school, student=s, kind="other",
                                                    title="Admission form", file=stored, uploaded_by=membership.user)
-                done.append({"id": s.pk, "name": s.full_name, "admission_number": s.admission_number})
+                item = {"id": s.pk, "name": s.full_name, "admission_number": s.admission_number}
+                (updated if existing is not None else done).append(item)
         except Exception as exc:  # noqa: BLE001 - report per form, keep going
             errors.append(f"Form {i + 1} ({row.get('first_name', '')} {row.get('last_name', '')}): {exc}")
     job.rows = rows
-    job.status = BatchJob.DONE if done else job.status
-    job.results = {"registered": done, "skipped": skipped, "errors": errors, "at": timezone.now().isoformat()}
+    job.status = BatchJob.DONE if (done or updated) else job.status
+    job.results = {"registered": done, "updated": updated, "skipped": skipped, "errors": errors,
+                   "health_saved": health_saved, "at": timezone.now().isoformat()}
     job.save(update_fields=["rows", "status", "results", "updated_at"])
-    if done:
+    if done or updated:
         audit.record("ai.batch_registered", request=request, school=membership.school, target=job,
-                     summary=f"Registered {len(done)} students from admission forms read by Omega")
+                     summary=f"Registered {len(done)} and updated {len(updated)} students from admission forms "
+                             f"read by Omega" + (f"; health details saved for {health_saved}" if health_saved else ""))
     return job.results
+
+
+# ------------------------------------------------------------------ thinking ahead
+
+EXPECTED_AGE = {"kg": (2, 6), "nursery": (2, 6), "primary": (5, 7), "jss": (10, 13), "ss": (13, 16)}
+
+
+def class_name_for(school, class_id):
+    from apps.academics.models import SchoolClass
+    cid = str(class_id or "")
+    if cid.startswith(("new:", "asis:")):
+        return cid.split(":", 1)[1]
+    if cid.isdigit():
+        c = SchoolClass.objects.filter(pk=int(cid), school=school).first()
+        return c.name if c else ""
+    return ""
+
+
+def age_note(dob_iso, class_name):
+    """'She is 11, which fits JSS 2' / a warning if the age is far from the usual age for that class."""
+    import datetime
+    import re
+
+    from .actions import class_key
+    try:
+        dob = datetime.date.fromisoformat(dob_iso or "")
+    except ValueError:
+        return ""
+    m = re.fullmatch(r"(kg|nursery|primary|jss|ss)(\d+)[a-z]?", class_key(class_name))
+    if not m:
+        return ""
+    lo, hi = EXPECTED_AGE[m.group(1)]
+    n = int(m.group(2))
+    if m.group(1) in ("primary", "jss", "ss"):
+        lo, hi = lo + n - 1, hi + n
+    age = int((timezone.localdate() - dob).days // 365.25)
+    if age < lo - 1 or age > hi + 1:
+        return f"Age {age} is unusual for {class_name} (usually {lo}–{hi}). Check the date of birth or class."
+    return ""
+
+
+def class_groups(school, membership, rows, job_class_id=None):
+    """Forms grouped by the class written on them ('JSS TWO', 'Jss2' and 'JSS 2' are one group), each with
+    Omega's suggestion and the choices for one tap."""
+    from apps.academics.models import SchoolClass
+
+    from .actions import class_key, match_class, standard_class
+    classes = SchoolClass.objects.filter(school=school, is_active=True)
+    groups = {}
+    for i, r in enumerate(rows):
+        if not r or not r.get("class_written"):
+            continue
+        key = class_key(r["class_written"]) or r["class_written"].lower()
+        g = groups.setdefault(key, {"key": key, "written": {}, "rows": [], "choices": [], "suggest": ""})
+        g["written"][r["class_written"]] = g["written"].get(r["class_written"], 0) + 1
+        g["rows"].append(i)
+    can_create = membership.has_perm("academics.manage")
+    for g in groups.values():
+        sample = next(iter(g["written"]))
+        found = match_class(classes, sample)
+        std = standard_class(sample)
+        for c in found:
+            g["choices"].append((f"{c.pk}", f"{c.name} (your class)"))
+        if not found and std and can_create:
+            g["choices"].append((f"new:{std[0]}", f"Create {std[0]}"))
+        if can_create and not any(sample.strip().lower() == lbl.split(" (")[0].lower() for _, lbl in g["choices"]):
+            g["choices"].append((f"asis:{sample.strip()[:60]}", f"Create a class named “{sample.strip()[:60]}” (as written)"))
+        g["suggest"] = g["choices"][0][0] if len(found) == 1 or (not found and g["choices"]) else ""
+        g["count"] = len(g["rows"])
+        g["label"] = ", ".join(f"“{w}”" + (f" ×{n}" if n > 1 else "") for w, n in g["written"].items())
+        g["ambiguous"] = len(found) > 1
+    return sorted(groups.values(), key=lambda g: -g["count"])
+
+
+def family_notes(rows):
+    """Forms that share a parent phone: they'll be linked as one family."""
+    by_phone = {}
+    for i, r in enumerate(rows):
+        for p in (r or {}).get("guardian_phone"), (r or {}).get("guardian_phone_2"):
+            if p and len(p) >= 10:
+                by_phone.setdefault(p[-10:], set()).add(i)
+    notes = {}
+    for idxs in by_phone.values():
+        if len(idxs) > 1:
+            for i in idxs:
+                others = ", ".join(rows[j]["first_name"] or f"form {j + 1}" for j in sorted(idxs) if j != i)
+                notes[i] = f"Same parent as {others}: they'll be linked as one family."
+    return notes
+
+
+def existing_student(school, row):
+    from apps.students.models import Student
+    if not (row.get("first_name") and row.get("last_name")):
+        return None
+    return Student.objects.filter(school=school, first_name__iexact=row["first_name"],
+                                  last_name__iexact=row["last_name"]).first()
+
+
+def summary(school, rows, job_class_id=None):
+    from collections import Counter
+    out = {"register": 0, "update": 0, "skip": 0, "classes": Counter(), "new_classes": set(), "parents": set(),
+           "health": 0, "need_look": 0, "ready": 0}
+    for r in rows:
+        if not r:
+            continue
+        if r.get("warnings") or r.get("uncertain"):
+            out["need_look"] += 1
+        else:
+            out["ready"] += 1
+        if not r.get("include") or r.get("action") == "skip":
+            out["skip"] += 1
+            continue
+        out["update" if r.get("action") == "update" else "register"] += 1
+        cid = r.get("class_id") or (str(job_class_id) if job_class_id else "")
+        name = class_name_for(school, cid)
+        if name:
+            out["classes"][name] += 1
+        if str(cid).startswith(("new:", "asis:")):
+            out["new_classes"].add(name)
+        if r.get("guardian_phone") or r.get("guardian_name"):
+            out["parents"].add((r.get("guardian_phone") or r.get("guardian_name", "")).lower())
+        if any((r.get("health") or {}).values()):
+            out["health"] += 1
+    out["text"] = (f"Register {out['register']} student(s)"
+                   + (f", update {out['update']} already in TOKLAK" if out["update"] else "")
+                   + (": " + ", ".join(f"{n} in {c}" for c, n in out["classes"].most_common()) if out["classes"] else "")
+                   + (f"; new class(es): {', '.join(sorted(out['new_classes']))}" if out["new_classes"] else "")
+                   + f"; {len(out['parents'])} parent(s)" + (f"; skip {out['skip']}" if out["skip"] else "") + ".")
+    return out
+
+
+def setup_year_now(membership, request=None):
+    """The ready check's one-tap fix: this school year with the usual Nigerian terms; the term we're in (or the
+    next one) is made current."""
+    import datetime
+
+    from . import setup
+    if not membership.has_perm("academics.manage"):
+        raise BatchError("Ask the Head Admin to set the school year.")
+    from django.db.models import Q
+
+    from apps.academics import services as ac
+    from apps.academics.models import AcademicYear
+    cal = setup.nigerian_calendar()
+    today = timezone.localdate()
+    existing = (AcademicYear.objects.filter(school=membership.school, start_date__lte=today, end_date__gte=today).first()
+                or AcademicYear.objects.filter(school=membership.school).filter(
+                    Q(name=cal["name"]) | Q(start_date__gt=today)).order_by("start_date").first())
+    if existing is not None and existing.terms.exists():
+        # The school already made this year: just mark it (and the term we're in, or the next one) as current.
+        terms_ = list(existing.terms.order_by("start_date"))
+        term = next((t for t in terms_ if t.start_date <= today <= t.end_date), None) or \
+            next((t for t in terms_ if t.start_date > today), terms_[-1])
+        ac.set_current_term(term=term, request=request)
+        return f"School year {existing.name} is now the current year, with {term.name} as the current term."
+    terms = [{"name": n, "start": s.isoformat(), "end": e.isoformat()} for n, s, e in cal["terms"]]
+    current = next((t for t in terms if t["start"] <= today.isoformat() <= t["end"]), None) or \
+        next((t for t in terms if t["start"] > today.isoformat()), terms[-1])
+    current["current"] = True
+    if existing is not None:
+        cal = dict(cal, name=existing.name)
+    spec = setup.normalise(membership, {"year": {"name": cal["name"], "start": cal["start"].isoformat(),
+                                                 "end": cal["end"].isoformat()}, "terms": terms})
+    setup.apply(membership, spec, request=request)
+    return f"School year {cal['name']} is set, with {current['name']} as the current term."

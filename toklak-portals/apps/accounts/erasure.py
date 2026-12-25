@@ -1,7 +1,7 @@
 """Clearing a school's data: 'Start over' (keep the account) and 'Close school account' (delete everything).
 
 Safety: Head Admin only, two-step sign-in on, a full export downloaded in the last 24 hours, the school's name typed
-to confirm, then a 24-hour waiting period during which any admin (or the platform owner) can cancel. Everything is
+to confirm, then a 10-minute waiting period during which any admin (or the platform owner) can cancel. Everything is
 audited. Omega cannot start it."""
 import datetime
 import logging
@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 log = logging.getLogger(__name__)
-WAIT_HOURS = 24
+WAIT_MINUTES = 10  # the school asked for a short wait; anyone with admin rights can still cancel
 
 # Kept by "Start over": the school itself, its people with staff roles, settings, plan, audit trail.
 KEEP = {
@@ -63,6 +63,21 @@ def pending_for(school):
     return DataErasure.objects.filter(school=school, cancelled_at__isnull=True, done_at__isnull=True).first()
 
 
+def run_if_due(school):
+    """Run this school's erasure if its wait is over, so it never depends on the scheduled job alone (the next
+    admin visit does it). Returns "closed" when the school account itself was closed, "cleared" after Start over,
+    or ""."""
+    from .models import DataErasure
+    e = pending_for(school)
+    if e is None or e.run_after > timezone.now():
+        return ""
+    kind = e.kind
+    run(e)
+    if not DataErasure.objects.filter(pk=e.pk, done_at__isnull=False).exists():
+        return ""
+    return "closed" if kind == DataErasure.CLOSE else "cleared"
+
+
 def request(*, membership, kind, typed_name, request=None):
     from apps.core import audit
     from apps.notifications.services import notify
@@ -82,7 +97,7 @@ def request(*, membership, kind, typed_name, request=None):
     if pending_for(school):
         raise ErasureError("This is already scheduled. Cancel it first to change it.")
     e = DataErasure.objects.create(school=school, school_name=school.name, kind=kind, keep_staff=True,
-                                   requested_by=user, run_after=timezone.now() + datetime.timedelta(hours=WAIT_HOURS))
+                                   requested_by=user, run_after=timezone.now() + datetime.timedelta(minutes=WAIT_MINUTES))
     what = "clear all school data (Start over)" if kind == DataErasure.START_OVER else "close and DELETE the school account"
     audit.record(f"school.erasure_requested", request=request, school=school, target=school,
                  summary=f"{user.email} asked to {what}; runs after {e.run_after:%d %b %Y %H:%M}")

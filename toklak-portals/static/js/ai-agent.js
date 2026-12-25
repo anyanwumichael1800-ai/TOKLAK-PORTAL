@@ -189,7 +189,12 @@
     var thinking = document.createElement("div");
     thinking.className = "ai-msg ai-assistant ai-thinking"; thinking.textContent = spoken ? "Listening to you…" : "Working…";
     $("ai-log").appendChild(thinking);
-    request.then(function (res) {
+    var slowNote = setTimeout(function () { thinking.textContent = "Still working… big jobs can take up to a minute."; }, 20000);
+    var gaveUp = new Promise(function (_, reject) {
+      setTimeout(function () { reject(new Error("timeout")); }, 130000);  // the server stops at 120 s
+    });
+    Promise.race([request, gaveUp]).then(function (res) {
+      clearTimeout(slowNote);
       thinking.remove();
       state.busy = false;
       if (placeholder) { placeholder.remove(); if (res.heard) log("user", "🎤 " + res.heard); }
@@ -217,9 +222,13 @@
       if (spoken && V.on) { speak(res.message, res.reply).then(after); }
       else if (nav) { setTimeout(after, slow ? 600 : 50); }
       else after();
-    }).catch(function () {
+    }).catch(function (err) {
+      clearTimeout(slowNote);
       thinking.remove(); if (placeholder) placeholder.remove();
-      state.busy = false; V.talk = false; save(); log("assistant", "⚠ Couldn't reach the server.");
+      state.busy = false; V.talk = false; save();
+      log("assistant", err && err.message === "timeout"
+        ? "⚠ That took too long and stopped. Nothing waits for you to confirm, so nothing was changed. Please ask again; if it keeps happening, ask for a smaller part at a time."
+        : "⚠ Couldn't reach the server. Check your internet and try again.");
     });
   }
 

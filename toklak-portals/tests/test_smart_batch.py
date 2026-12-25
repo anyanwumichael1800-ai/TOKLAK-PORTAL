@@ -240,7 +240,22 @@ class DuplicateStopTests(SmartBase):
         self.assertEqual(StudentDocument.objects.filter(student=keep).count(), 2)
         self.assertContains(self.client.get(reverse("students:remove_duplicates")), "No duplicate students")
 
-    def test_omega_opens_duplicates_page(self):
+    def test_omega_removes_duplicates_with_one_confirm(self):
+        job = self.read([dict(FORM, first_name="Samuel", last_name="Abolade")])
+        batch.register(membership=self.head, job=job, rows=job.rows)
+        job2 = self.read([dict(FORM, first_name="Samuel", last_name="Abolade")])
+        batch.register(membership=self.head, job=job2, rows=[dict(job2.rows[0], action="new_anyway")])
+        self.assertEqual(Student.objects.filter(school=self.school, first_name="Samuel").count(), 2)
         out, a = self.run_tool(self.head, "remove_duplicate_students", {})
-        self.assertEqual(out.get("_navigate") or out.get("navigate") or reverse("students:remove_duplicates"),
-                         reverse("students:remove_duplicates"))
+        self.assertIsNotNone(a, out)
+        self.assertIn("keep", a.summary)
+        self.assertFalse(a.auto)
+        self.confirm(a)
+        self.assertEqual(Student.objects.filter(school=self.school, first_name="Samuel").count(), 1)
+        out, a = self.run_tool(self.head, "remove_duplicate_students", {})
+        self.assertIsNone(a)
+        self.assertIn("No duplicates", str(out))
+
+    def test_teacher_cannot_remove_duplicates(self):
+        out, a = self.run_tool(self.tm, "remove_duplicate_students", {})
+        self.assertIsNone(a)

@@ -6,7 +6,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from .actions import find_class, find_student
+from .actions import find_class, find_student, go, proposal
 from .tools import ToolError, tool
 
 KIND_WORDS = {
@@ -220,21 +220,49 @@ def remove_test_students(m, added="7days"):
 
 
 @tool("remove_duplicate_students", "When students were registered twice (same name appears more than once), or "
-      "the user asks to clean up duplicates: open the Duplicate students page. The first record of each student is "
-      "kept; copies are pre-ticked; the Head Admin types the number to confirm there.", {},
-      perm="students.manage", module="students")
+      "the user asks to remove/clean up duplicates: prepare the removal for the Head Admin's Confirm. The first "
+      "record of each student is kept, with anything missing (middle name, birthday, address, parent, forms) moved "
+      "across; copies that already have their own records are left alone.", {},
+      perm="students.manage", module="students", action=True)
 def remove_duplicate_students(m):
     from apps.students import cleanup
     if not m.is_head:
         raise ToolError("Only the Head Admin can remove duplicate students.")
     groups = cleanup.duplicate_groups(m.school)
-    n = sum(len(g["copies"]) for g in groups)
-    return {"_navigate": reverse("students:remove_duplicates"), "opened": "Duplicate students",
-            "found": f"{n} copy/copies of {len(groups)} student(s)",
-            "note": "Tell the user how many duplicates were found, that the first record is kept with anything "
-                    "missing copied over, and that they type the number and press Remove. Nothing is removed until "
-                    "they do."}
+    ids, lines, blocked = [], [], []
+    for g in groups:
+        for c in g["copies"]:
+            s = c["student"]
+            if c["history"]:
+                blocked.append(f"{s.full_name} ({s.admission_number}) has {', '.join(c['history'][:2])}")
+            elif c["middle_differs"]:
+                blocked.append(f"{s.full_name} ({s.admission_number}): middle names differ, so it may be another "
+                               f"child. Check it on the Duplicate students page")
+            else:
+                ids.append(s.pk)
+                lines.append(f"{s.full_name}: keep {g['keep'].admission_number}, remove {s.admission_number}")
+    if not ids:
+        raise ToolError("No duplicates that can be removed: each student appears once." if not blocked else
+                        "No duplicates that can be removed here. Left alone: " + "; ".join(blocked[:5]) +
+                        ". The Head Admin can check them on Students → Duplicates.")
+    summary = (f"Remove {len(ids)} duplicate student record(s), keeping the first record of each: "
+               + "; ".join(lines[:15]) + ("…" if len(lines) > 15 else "")
+               + ". Missing details and form photos move to the kept record. This can't be undone.")
+    if blocked:
+        summary += " Not touched: " + "; ".join(blocked[:5]) + "."
+    return proposal({"ids": ids}, summary, [go(reverse("students:remove_duplicates"), "Opening duplicate students")])
 
 
-RUNNERS = {"issue_certificate": run_issue_certificate, "revoke_certificate": run_revoke_certificate,
+def run_remove_duplicate_students(m, args, request=None):
+    from apps.students import cleanup
+    removed, kept = cleanup.remove_duplicates(membership=m, student_ids=args["ids"],
+                                              typed_count=str(len(args["ids"])), request=request)
+    msg = f"Removed {len(removed)} duplicate(s); the first record of each student was kept."
+    if kept:
+        msg += " Kept (they have records): " + "; ".join(kept[:5])
+    return {"message": msg, "url": reverse("students:list")}
+
+
+RUNNERS = {"remove_duplicate_students": run_remove_duplicate_students,
+           "issue_certificate": run_issue_certificate, "revoke_certificate": run_revoke_certificate,
            "add_alumnus": run_add_alumnus, "email_alumni": run_email_alumni}

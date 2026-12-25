@@ -34,7 +34,7 @@ RISKY = {
     "record_fee_payment", "add_fee_and_invoice", "record_expense", "store_sale", "results_workflow",
     "enter_scores", "change_member_role", "set_student_status", "invite_member", "set_join_code",
     "decide_join_request", "set_current_term", "set_current_year", "verify_guardian", "propose_announcement",
-    "ops_record_action", "revoke_certificate", "email_alumni",
+    "ops_record_action", "revoke_certificate", "email_alumni", "remove_duplicate_students",
 }
 
 

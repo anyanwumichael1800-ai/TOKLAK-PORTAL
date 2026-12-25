@@ -171,6 +171,7 @@ def batch_review(request, pk):
         "can_set_year": request.membership.has_perm("academics.manage"),
         "job": job, "rows": rows, "classes": _classes(request), "fields": batch.FIELDS,
         "unread": [i for i, f, r in rows if not r], "groups": groups, "family": fam, "dups": dups,
+        "same_child": batch.same_child_notes(plain),
         "summary": batch.summary(request.school, plain, job.class_id) if read and not done else None,
         "has_health": any(any((r.get("health") or {}).values()) for r in read),
         "can_health": request.membership.has_perm("health.manage"),

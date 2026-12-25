@@ -219,5 +219,22 @@ def remove_test_students(m, added="7days"):
                     "number to confirm, and press Remove. Nothing is removed until they do."}
 
 
+@tool("remove_duplicate_students", "When students were registered twice (same name appears more than once), or "
+      "the user asks to clean up duplicates: open the Duplicate students page. The first record of each student is "
+      "kept; copies are pre-ticked; the Head Admin types the number to confirm there.", {},
+      perm="students.manage", module="students")
+def remove_duplicate_students(m):
+    from apps.students import cleanup
+    if not m.is_head:
+        raise ToolError("Only the Head Admin can remove duplicate students.")
+    groups = cleanup.duplicate_groups(m.school)
+    n = sum(len(g["copies"]) for g in groups)
+    return {"_navigate": reverse("students:remove_duplicates"), "opened": "Duplicate students",
+            "found": f"{n} copy/copies of {len(groups)} student(s)",
+            "note": "Tell the user how many duplicates were found, that the first record is kept with anything "
+                    "missing copied over, and that they type the number and press Remove. Nothing is removed until "
+                    "they do."}
+
+
 RUNNERS = {"issue_certificate": run_issue_certificate, "revoke_certificate": run_revoke_certificate,
            "add_alumnus": run_add_alumnus, "email_alumni": run_email_alumni}

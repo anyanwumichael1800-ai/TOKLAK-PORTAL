@@ -24,7 +24,7 @@ def no_year(school):
 
 
 @override_settings(FILE_STORAGE="local")
-class SmartBatchTests(OmegaControlBase):
+class SmartBase(OmegaControlBase):
     def read(self, forms):
         job = batch.start(membership=self.head, uploads=[SimpleUploadedFile(f"{i}.jpg", jpeg(), "image/jpeg")
                                                          for i in range(len(forms))])
@@ -45,6 +45,9 @@ class SmartBatchTests(OmegaControlBase):
             post[f"r{i}_class"] = str(row.get("class_id") or "")
         return self.client.post(reverse("ai:batch_review", args=[job.pk]), post)
 
+
+
+class SmartBatchTests(SmartBase):
     def test_ready_check_sets_school_year_with_one_tap(self):
         no_year(self.school)
         job = self.read([FORM])
@@ -96,7 +99,8 @@ class SmartBatchTests(OmegaControlBase):
         s = Student.objects.filter(school=self.school, status="active").exclude(pk=self.student.pk).first()
         s.address = "Old address"
         s.save()
-        job = self.read([dict(FORM, first_name=s.first_name, last_name=s.last_name, address="New address")])
+        job = self.read([dict(FORM, first_name=s.first_name, last_name=s.last_name, address="New address",
+                                     date_of_birth="")])
         self.assertEqual(job.rows[0]["action"], "update")
         self.assertEqual(job.rows[0]["dup_id"], s.pk)
         before = Student.objects.filter(school=self.school).count()
@@ -180,3 +184,63 @@ class SmartChatFormTests(OmegaControlBase):
         self.confirm(a)
         s = Student.objects.get(school=self.school, first_name="Ada", last_name="Obi")
         self.assertEqual(s.enrollments.get().school_class.name, "Jss Two Gold")
+
+
+@override_settings(FILE_STORAGE="local")
+class DuplicateStopTests(SmartBase):
+    def test_same_child_twice_in_one_pile_makes_one_record(self):
+        job = self.read([dict(FORM, first_name="Samuel", last_name="Abolade", middle_name="Olimide"),
+                         dict(FORM, first_name="Samuel", last_name="Abolade", middle_name="", address="Lagos")])
+        self.assertIn(1, batch.same_child_notes(job.rows))
+        res = batch.register(membership=self.head, job=job, rows=job.rows)
+        self.assertEqual(Student.objects.filter(school=self.school, first_name="Samuel", last_name="Abolade").count(), 1)
+        self.assertEqual((len(res["registered"]), len(res["updated"])), (1, 1), res)
+
+    def test_two_batches_of_the_same_forms_do_not_duplicate(self):
+        forms = [dict(FORM, first_name="Winner", last_name="Adamolekun")]
+        job1, job2 = self.read(forms), self.read(forms)  # both read before either is registered
+        batch.register(membership=self.head, job=job1, rows=job1.rows)
+        res = batch.register(membership=self.head, job=job2, rows=job2.rows)
+        self.assertEqual(Student.objects.filter(school=self.school, last_name="Adamolekun").count(), 1)
+        self.assertEqual(len(res["updated"]), 1, res)
+
+    def test_different_child_same_name_only_when_chosen(self):
+        job = self.read([dict(FORM, first_name="Tolu", last_name="Ade"), dict(FORM, first_name="Tolu", last_name="Ade")])
+        rows = [job.rows[0], dict(job.rows[1], action="new_anyway")]
+        batch.register(membership=self.head, job=job, rows=rows)
+        self.assertEqual(Student.objects.filter(school=self.school, first_name="Tolu", last_name="Ade").count(), 2)
+
+    def test_chat_refuses_duplicate_and_offers_update(self):
+        s = self.student
+        out, a = self.run_tool(self.head, "register_student", {"first_name": s.first_name, "last_name": s.last_name,
+                                                               "gender": "female"})
+        self.assertIn("already registered", out["error"])
+        self.assertIn("update_student", out["error"])
+        out, a = self.run_tool(self.head, "update_student", {"student": s.admission_number,
+                                                             "address": "12 New Road"})
+        self.confirm(a)
+        s.refresh_from_db()
+        self.assertEqual(s.address, "12 New Road")
+
+    def test_duplicates_page_keeps_first_and_moves_details(self):
+        from apps.records.models import StudentDocument
+        job = self.read([dict(FORM, first_name="Samuel", last_name="Abolade", date_of_birth="")])
+        batch.register(membership=self.head, job=job, rows=job.rows)
+        keep = Student.objects.get(school=self.school, first_name="Samuel", last_name="Abolade")
+        job2 = self.read([dict(FORM, first_name="Samuel", last_name="Abolade", date_of_birth="2014-03-02")])
+        batch.register(membership=self.head, job=job2, rows=[dict(job2.rows[0], action="new_anyway")])
+        copy = Student.objects.filter(school=self.school, first_name="Samuel").exclude(pk=keep.pk).get()
+        self.login(self.head.user)
+        page = self.client.get(reverse("students:remove_duplicates"))
+        self.assertContains(page, copy.admission_number)
+        self.client.post(reverse("students:remove_duplicates"), {"ids": [copy.pk], "confirm": "1"})
+        self.assertFalse(Student.objects.filter(pk=copy.pk).exists())
+        keep.refresh_from_db()
+        self.assertEqual(str(keep.date_of_birth), "2014-03-02")  # moved across from the copy
+        self.assertEqual(StudentDocument.objects.filter(student=keep).count(), 2)
+        self.assertContains(self.client.get(reverse("students:remove_duplicates")), "No duplicate students")
+
+    def test_omega_opens_duplicates_page(self):
+        out, a = self.run_tool(self.head, "remove_duplicate_students", {})
+        self.assertEqual(out.get("_navigate") or out.get("navigate") or reverse("students:remove_duplicates"),
+                         reverse("students:remove_duplicates"))

@@ -347,3 +347,30 @@ def remove_test_students(request):
     rows = cleanup.candidates(request.school, cleanup.since_for(when))
     return render(request, "students/remove_test.html", {
         "rows": rows, "since": when, "removable": sum(1 for r in rows if not r["history"])})
+
+
+@require_perm("students.manage")
+def remove_duplicates(request):
+    """Head Admin: students registered twice. Keep the first record, remove the copies."""
+    from django.core.exceptions import PermissionDenied
+
+    from . import cleanup
+    if not request.membership.is_head:
+        raise PermissionDenied
+    if request.method == "POST":
+        try:
+            removed, kept = cleanup.remove_duplicates(membership=request.membership,
+                                                      student_ids=request.POST.getlist("ids"),
+                                                      typed_count=request.POST.get("confirm", ""), request=request)
+        except cleanup.CleanupError as exc:
+            messages.error(request, str(exc))
+        else:
+            if removed:
+                messages.success(request, f"Removed {len(removed)} duplicate(s). The first record of each student "
+                                          "was kept, with anything missing copied over.")
+            for k in kept[:10]:
+                messages.warning(request, f"Kept {k}.")
+        return redirect("students:remove_duplicates")
+    groups = cleanup.duplicate_groups(request.school)
+    return render(request, "students/remove_duplicates.html", {
+        "groups": groups, "removable": sum(1 for g in groups for c in g["copies"] if not c["history"])})

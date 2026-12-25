@@ -96,3 +96,83 @@ def remove(*, membership, student_ids, typed_count, request=None):
         audit.record("students.test_removed", request=request, school=membership.school, target=membership.school,
                      summary=f"Removed {len(removed)} test student(s): " + "; ".join(removed)[:400])
     return removed, kept
+
+
+# ------------------------------------------------------------------ duplicates
+
+def _norm(s):
+    return " ".join(str(s or "").lower().split())
+
+
+def duplicate_groups(school):
+    """Students registered more than once: same first name and surname (and the same date of birth when both have
+    one). The first registered is kept; the others are copies. A copy can be removed only if it has no real records
+    of its own."""
+    from apps.students.models import Student
+    groups = {}
+    for s in Student.objects.filter(school=school).order_by("created_at", "pk"):
+        groups.setdefault((_norm(s.first_name), _norm(s.last_name)), []).append(s)
+    out = []
+    for people in groups.values():
+        if len(people) < 2:
+            continue
+        keep, copies = people[0], []
+        for s in people[1:]:
+            if keep.date_of_birth and s.date_of_birth and keep.date_of_birth != s.date_of_birth:
+                continue  # different birthdays: probably two different children with the same name
+            copies.append({"student": s, "history": history_of(s), "middle_differs":
+                           bool(keep.middle_name and s.middle_name and _norm(keep.middle_name) != _norm(s.middle_name))})
+        if copies:
+            out.append({"keep": keep, "copies": copies})
+    return out
+
+
+@transaction.atomic
+def remove_duplicates(*, membership, student_ids, typed_count, request=None):
+    """Remove the ticked copies. Before a copy goes, anything the kept record is missing (middle name, date of birth,
+    address, parent) is copied over, and its uploaded forms move to the kept record."""
+    from apps.core import audit
+    from apps.familylink.models import Guardian
+    from apps.records.models import StudentDocument
+    if not membership.is_head:
+        raise CleanupError("Only the Head Admin can remove duplicate students.")
+    ids = {int(i) for i in student_ids}
+    if not ids:
+        raise CleanupError("Tick the copies to remove.")
+    if str(typed_count).strip() != str(len(ids)):
+        raise CleanupError(f"To confirm, type the number of copies you ticked ({len(ids)}).")
+    removed, kept = [], []
+    for g in duplicate_groups(membership.school):
+        keep = g["keep"]
+        for c in g["copies"]:
+            s = c["student"]
+            if s.pk not in ids:
+                continue
+            if history_of(s):
+                kept.append(f"{s.full_name} ({s.admission_number}): has {', '.join(history_of(s)[:3])}")
+                continue
+            changed = []
+            for f in ("middle_name", "date_of_birth", "address", "state_of_origin", "previous_school",
+                      "admission_year", "family_id"):
+                if getattr(s, f, None) and not getattr(keep, f, None):
+                    setattr(keep, f, getattr(s, f))
+                    changed.append(f)
+            if changed:
+                keep.save()
+            for link in s.guardian_links.select_related("guardian"):
+                if not keep.guardian_links.filter(guardian=link.guardian).exists():
+                    link.student = keep
+                    link.save(update_fields=["student", "updated_at"])
+            StudentDocument.objects.filter(school=membership.school, student=s).update(student=keep)
+            guardians = list(Guardian.objects.filter(relationships__student=s).distinct())
+            name, adm = s.full_name, s.admission_number
+            s.delete()
+            for gd in guardians:
+                if gd.user_id is None and not gd.relationships.exists():
+                    gd.delete()
+            removed.append(f"{name} ({adm}), kept {keep.admission_number}")
+    if removed:
+        audit.record("students.duplicates_removed", request=request, school=membership.school,
+                     target=membership.school,
+                     summary=f"Removed {len(removed)} duplicate student(s): " + "; ".join(removed)[:400])
+    return removed, kept

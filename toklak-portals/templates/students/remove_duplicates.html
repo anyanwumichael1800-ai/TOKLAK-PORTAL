@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% block page_title %}Duplicate students{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="breadcrumbs"><a href="{% url 'students:list' %}">Students</a></div><h1>Duplicate students</h1>
+<p class="muted small" style="margin:0">Students registered more than once (same first name and surname). The <strong>first</strong> record is kept. Copies are ticked for you; before a copy goes, anything the kept record is missing (middle name, date of birth, address, parent, the admission form) is moved across. Children with the same name but a different date of birth are not treated as duplicates.</p></div></div>
+<form method="post">{% csrf_token %}
+{% for g in groups %}<div class="card"><h2 style="margin-bottom:.3rem">{{ g.keep.full_name }}</h2>
+<p class="small" style="margin:0">✓ Keep: <a href="{% url 'students:detail' g.keep.pk %}">{{ g.keep.admission_number }}</a> <span class="muted">added {{ g.keep.created_at|date:"j M Y H:i" }}</span></p>
+{% for c in g.copies %}<div class="small" style="margin-top:.35rem">{% if c.history %}<span class="badge badge-warn">Can't remove</span>{% else %}<label><input type="checkbox" name="ids" value="{{ c.student.pk }}" class="pick" checked>{% endif %}
+Copy: <a href="{% url 'students:detail' c.student.pk %}">{{ c.student.admission_number }}</a> <span class="muted">added {{ c.student.created_at|date:"j M Y H:i" }}</span>{% if not c.history %}</label>{% endif %}
+{% if c.middle_differs %}<div style="color:var(--bad)">⚠ Middle names differ ({{ g.keep.middle_name }} / {{ c.student.middle_name }}). Untick if these are two children.</div>{% endif %}
+{% if c.history %}<div class="muted">This copy already has {{ c.history|join:", " }}. Mark it withdrawn, or move those records first.</div>{% endif %}</div>{% endfor %}
+</div>{% empty %}<div class="card"><p class="empty">✓ No duplicate students found.</p></div>{% endfor %}
+{% if removable %}<div class="card"><label>To confirm, type how many copies are ticked: <input name="confirm" inputmode="numeric" size="5" autocomplete="off" required></label>
+<button class="btn btn-danger" style="margin-left:.5rem">Remove ticked copies</button><p class="small muted" style="margin-bottom:0">This can't be undone. It is recorded in the audit log.</p></div>{% endif %}
+</form>
+{% endblock %}

@@ -304,6 +304,38 @@ def _family_for(membership, guardian, student, request=None):
     return family
 
 
+def _same_child(school, row):
+    """A student already here with the same first name and surname, unless both have birthdays that differ."""
+    import datetime
+
+    from apps.students.models import Student
+    try:
+        dob = datetime.date.fromisoformat(row.get("date_of_birth") or "")
+    except ValueError:
+        dob = None
+    for s in Student.objects.filter(school=school, first_name__iexact=row["first_name"].strip(),
+                                    last_name__iexact=row["last_name"].strip()).order_by("created_at"):
+        if dob and s.date_of_birth and s.date_of_birth != dob:
+            continue
+        return s
+    return None
+
+
+def same_child_notes(rows):
+    """The same child on two forms in one pile (two photos of one paper)."""
+    first = {}
+    notes = {}
+    for i, r in enumerate(rows):
+        if not r or not (r.get("first_name") and r.get("last_name")):
+            continue
+        k = (r["first_name"].lower(), r["last_name"].lower())
+        if k in first:
+            notes[i] = f"Same child as form {first[k] + 1}: only one record will be made (this form fills any gaps)."
+        else:
+            first[k] = i
+    return notes
+
+
 def _save_health(membership, student, health):
     from apps.ops.models import HealthProfile
     vals = {k: v for k, v in (health or {}).items() if v}
@@ -356,6 +388,7 @@ def register(*, membership, job, rows, request=None, save_health=False):
         raise BatchError("No school year is set, so students can't be put in classes. Tap “Set the school year now” "
                          "at the top of this page, then register.")
     done, updated, skipped, errors, health_saved = [], [], 0, [], 0
+    made = {}  # this run: (first, last) -> student, so the same child twice in one pile is one record
     for i, row in enumerate(rows):
         if not row or not row.get("include") or row.get("action") == "skip":
             skipped += 1
@@ -366,8 +399,15 @@ def register(*, membership, job, rows, request=None, save_health=False):
         try:
             with transaction.atomic():
                 existing = None
-                if row.get("action") == "update" and row.get("dup_id"):
-                    existing = Student.objects.filter(pk=row["dup_id"], school=membership.school).first()
+                key = (row["first_name"].strip().lower(), row["last_name"].strip().lower())
+                if row.get("action") != "new_anyway":
+                    # Checked again now, not only when the form was read: another batch or Omega chat may have
+                    # registered this child in the meantime. Same name (and no different birthday) = same child.
+                    existing = made.get(key)
+                    if existing is None and row.get("action") == "update" and row.get("dup_id"):
+                        existing = Student.objects.filter(pk=row["dup_id"], school=membership.school).first()
+                    if existing is None:
+                        existing = _same_child(membership.school, row)
                 if existing is not None:
                     s = existing
                     _update_existing(membership, s, row, job)
@@ -404,6 +444,7 @@ def register(*, membership, job, rows, request=None, save_health=False):
                     stored.save(update_fields=["purpose"])
                     StudentDocument.objects.create(school=membership.school, student=s, kind="other",
                                                    title="Admission form", file=stored, uploaded_by=membership.user)
+                made[key] = s
                 item = {"id": s.pk, "name": s.full_name, "admission_number": s.admission_number}
                 (updated if existing is not None else done).append(item)
         except Exception as exc:  # noqa: BLE001 - report per form, keep going
@@ -509,18 +550,17 @@ def family_notes(rows):
 
 
 def existing_student(school, row):
-    from apps.students.models import Student
     if not (row.get("first_name") and row.get("last_name")):
         return None
-    return Student.objects.filter(school=school, first_name__iexact=row["first_name"],
-                                  last_name__iexact=row["last_name"]).first()
+    return _same_child(school, row)
 
 
 def summary(school, rows, job_class_id=None):
     from collections import Counter
+    same = same_child_notes(rows)
     out = {"register": 0, "update": 0, "skip": 0, "classes": Counter(), "new_classes": set(), "parents": set(),
            "health": 0, "need_look": 0, "ready": 0}
-    for r in rows:
+    for idx, r in enumerate(rows):
         if not r:
             continue
         if r.get("warnings") or r.get("uncertain"):
@@ -530,7 +570,9 @@ def summary(school, rows, job_class_id=None):
         if not r.get("include") or r.get("action") == "skip":
             out["skip"] += 1
             continue
-        out["update" if r.get("action") == "update" else "register"] += 1
+        is_upd = (r.get("action") == "update" and r.get("dup_id")) or (idx in same and
+                                                                       r.get("action") != "new_anyway")
+        out["update" if is_upd else "register"] += 1
         cid = r.get("class_id") or (str(job_class_id) if job_class_id else "")
         name = class_name_for(school, cid)
         if name:

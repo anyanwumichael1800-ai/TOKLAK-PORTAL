@@ -174,8 +174,8 @@ class ChecksTests(OmegaControlBase):
         g = Guardian.objects.filter(school=self.school).exclude(phone="").first()
         out = tools.TOOLS["register_student"]["fn"](self.head, first_name=s.first_name, last_name=s.last_name,
                                                     gender=s.gender or "male",
-                                                    guardian_phone=g.phone if g else "0803")
-        self.assertIn("Possible duplicate", out["summary"])
+                                                    guardian_phone=g.phone if g else "0803", register_anyway=True)
+        self.assertIn("Possible duplicate", out["summary"])  # still shown when told it's a different child
         if g:
             self.assertIn("same family", out["summary"])
         out = tools.TOOLS["register_student"]["fn"](self.head, first_name="Brand", last_name="New", gender="male",

@@ -393,6 +393,8 @@ def run_event(m, args, request=None):
        "guardian_email": {"type": "string"},
        "class_as_written": {"type": "boolean", "description": "true only if the person chose to keep the class "
                             "exactly as written on the form (a new class with that name) instead of your match"},
+       "register_anyway": {"type": "boolean", "description": "true ONLY if the user said a student with the same "
+                           "name already in the school is a DIFFERENT child"},
        "blood_group": {"type": "string"}, "genotype": {"type": "string"},
        "allergies": {"type": "string"}, "conditions": {"type": "string", "description": "medical conditions"}},
       perm="students.manage", module="students", action=True, required=("first_name", "last_name", "gender"))
@@ -400,7 +402,7 @@ def register_student(m, first_name, last_name, gender, middle_name="", date_of_b
                      admission_number="", admission_year=None, address="", state_of_origin="", previous_school="",
                      guardian_name="", guardian_relationship="guardian", guardian_phone="", guardian_phone_2="",
                      guardian_email="", class_as_written=False, blood_group="", genotype="", allergies="",
-                     conditions=""):
+                     conditions="", register_anyway=False):
     from apps.familylink.models import GuardianRelationship
     from apps.students.services import split_phones
     if gender not in ("male", "female"):
@@ -408,6 +410,15 @@ def register_student(m, first_name, last_name, gender, middle_name="", date_of_b
     dob = _date(date_of_birth)
     if dob and dob > TODAY():
         raise ToolError("Date of birth can't be in the future.")
+    if not register_anyway:
+        from .batch import _same_child
+        twin = _same_child(m.school, {"first_name": first_name, "last_name": last_name,
+                                      "date_of_birth": dob.isoformat() if dob else ""})
+        if twin is not None:
+            raise ToolError(f"{twin.full_name} ({twin.admission_number}) is already registered, so registering "
+                            f"again would make a duplicate. Ask the user: update that record (update_student), "
+                            f"put them in a class (move_student_class), skip, or, only if it is a DIFFERENT child "
+                            f"with the same name, call register_student again with register_anyway=true.")
     year = None
     if admission_year not in (None, ""):
         try:
@@ -439,7 +450,8 @@ def register_student(m, first_name, last_name, gender, middle_name="", date_of_b
             "state_of_origin": str(state_of_origin).strip()[:60], "previous_school": str(previous_school).strip()[:150],
             "guardian_name": str(guardian_name).strip()[:150], "guardian_relationship": rel,
             "guardian_phone": phones[0] if phones else "", "guardian_phone_2": phones[1] if len(phones) > 1 else "",
-            "guardian_email": str(guardian_email).strip()[:254], "as_written": as_written, "set_year": set_year,
+            "guardian_email": str(guardian_email).strip()[:254], "as_written": as_written,
+            "register_anyway": bool(register_anyway), "set_year": set_year,
             "health": {k: str(v or "").strip()[:200] for k, v in (("blood_group", blood_group), ("genotype", genotype),
                                                                    ("allergies", allergies), ("conditions", conditions))
                        if str(v or "").strip() and str(v).strip().lower() not in ("no", "none", "nil", "n/a")}}
@@ -487,6 +499,12 @@ def run_register_student(m, args, request=None):
     from apps.academics.access import current_year
     from apps.academics.models import SchoolClass
     from apps.students import services as stu
+    if not args.get("register_anyway"):
+        from .batch import _same_child
+        twin = _same_child(m.school, args)
+        if twin is not None:  # registered by someone else (or another batch) since this was proposed
+            raise ToolError(f"Stopped: {twin.full_name} ({twin.admission_number}) was registered in the meantime. "
+                            "Nothing was saved, so there is no duplicate.")
     data = {k: args[k] for k in ("first_name", "last_name", "middle_name", "gender", "admission_year", "address",
                                  "state_of_origin", "previous_school") if args.get(k)}
     if args.get("date_of_birth"):
@@ -532,6 +550,78 @@ def run_register_student(m, args, request=None):
     return {"message": (f"{note_year} " if note_year else "") + f"Registered {s.full_name} ({s.admission_number}){note}.",
             "url": reverse("students:detail", args=[s.pk]),
             "_created": {"model": "students.Student", "pk": s.pk, "also_delete": also}}
+
+
+@tool("update_student", "Correct or fill in a registered student's details (name spelling, middle name, date of "
+      "birth, gender, address, state of origin, previous school, admission year) and add their parent/guardian if "
+      "they have none. Use this instead of registering a student again.",
+      {"student": {"type": "string", "description": "name or admission number"},
+       "first_name": {"type": "string"}, "middle_name": {"type": "string"}, "last_name": {"type": "string"},
+       "gender": {"type": "string", "enum": ["male", "female"]},
+       "date_of_birth": {"type": "string", "description": "YYYY-MM-DD"}, "address": {"type": "string"},
+       "state_of_origin": {"type": "string"}, "previous_school": {"type": "string"},
+       "admission_year": {"type": "integer"}, "guardian_name": {"type": "string"},
+       "guardian_phone": {"type": "string"}, "guardian_phone_2": {"type": "string"},
+       "guardian_email": {"type": "string"}},
+      perm="students.manage", module="students", action=True, required=("student",))
+def update_student(m, student, **fields):
+    s = find_student(m, student)
+    changes = {}
+    for k in ("first_name", "middle_name", "last_name", "address", "state_of_origin", "previous_school"):
+        v = str(fields.get(k) or "").strip()
+        if v and v != (getattr(s, k) or ""):
+            changes[k] = v[:255 if k == "address" else 150]
+    if fields.get("gender") in ("male", "female") and fields["gender"] != s.gender:
+        changes["gender"] = fields["gender"]
+    if fields.get("date_of_birth"):
+        dob = _date(fields["date_of_birth"])
+        if dob and dob > TODAY():
+            raise ToolError("Date of birth can't be in the future.")
+        if dob and dob != s.date_of_birth:
+            changes["date_of_birth"] = dob.isoformat()
+    if fields.get("admission_year"):
+        try:
+            y = int(str(fields["admission_year"])[:4])
+        except ValueError:
+            raise ToolError("Admission year should be a year like 2024.") from None
+        if y != s.admission_year:
+            changes["admission_year"] = y
+    guardian = {k: str(fields.get(k) or "").strip() for k in ("guardian_name", "guardian_phone", "guardian_phone_2",
+                                                              "guardian_email") if str(fields.get(k) or "").strip()}
+    if guardian and s.guardian_links.exists():
+        guardian = {}  # parents are edited in FamilyLink; we only add one when there is none
+    if not changes and not guardian:
+        raise ToolError(f"Nothing to change: {s.full_name}'s record already says that.")
+    parts = [f"{k.replace('_', ' ')} → {v}" for k, v in changes.items()]
+    if guardian:
+        parts.append(f"add parent/guardian {guardian.get('guardian_name') or guardian.get('guardian_phone')}")
+    return proposal({"student_id": s.pk, "changes": changes, "guardian": guardian},
+                    f"Update {s.full_name} ({s.admission_number}): " + "; ".join(parts) + ".",
+                    [go(reverse("students:detail", args=[s.pk]), f"Opening {s.full_name}'s record")])
+
+
+def run_update_student(m, args, request=None):
+    import datetime
+
+    from apps.core import audit
+    from apps.students import services as stu
+    from apps.students.models import Student
+    s = Student.objects.get(pk=args["student_id"], school=m.school)
+    ch = dict(args.get("changes") or {})
+    if "date_of_birth" in ch:
+        ch["date_of_birth"] = datetime.date.fromisoformat(ch["date_of_birth"])
+    for k, v in ch.items():
+        setattr(s, k, v)
+    if ch:
+        s.save(update_fields=list(ch.keys()) + ["updated_at"])
+    g = args.get("guardian") or {}
+    if g and not s.guardian_links.exists():
+        stu.add_first_guardian(student=s, name=g.get("guardian_name", ""), phone=g.get("guardian_phone", ""),
+                               phone_2=g.get("guardian_phone_2", ""), email=g.get("guardian_email", ""),
+                               request=request)
+    audit.record("students.updated", request=request, school=m.school, target=s,
+                 summary=f"Omega updated {s.full_name}: {', '.join(ch.keys()) or 'added a parent'}")
+    return {"message": f"Updated {s.full_name}.", "url": reverse("students:detail", args=[s.pk])}
 
 
 @tool("move_student_class", "Move a student to another class for this year.",
@@ -1338,6 +1428,7 @@ RUNNERS = {
     "set_timetable_slot": run_set_timetable_slot,
     "send_message": run_send_message, "propose_announcement": run_announcement, "propose_event": run_event,
     "register_student": run_register_student, "move_student_class": run_move_student_class,
+    "update_student": run_update_student,
     "set_student_status": run_set_student_status, "invite_member": run_invite_member,
     "change_member_role": run_change_member_role, "verify_guardian": run_verify_guardian,
     "create_class": run_create_class, "take_attendance": run_take_attendance, "enter_scores": run_enter_scores,
